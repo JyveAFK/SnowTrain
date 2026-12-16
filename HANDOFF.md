@@ -56,6 +56,10 @@ trees, drive), `tools/scene_check.gd` (main scene headless for a minute).
   and about 14% over 25 m (deepest about 50 m, highest about 65 m; `route_check.gd` prints
   this). The ground is simply levelled there. Tunnels (milestone 5) and bridges or viaducts
   (not yet on the list) are where these should go; `RailRoute.cut_at()` says where.
+- **The line stays above the snow line** on seed 1 (1120 to 1260 m over the first 30 km).
+  It prefers to, and the low basins are too far down to reach within the grade. To get the
+  occasional dip below, lower the snow-line cost in `RailRoute._look()` or let the planner
+  aim for a low basin now and then.
 - **The line only goes one way from a buffer stop.** No junctions or sidings yet; reversing
   works (R when stopped) but the line behind the start is a dead end.
 - **No cant (banking) on curves**, and the train does not lean. Speed is not limited on

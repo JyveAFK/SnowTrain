@@ -83,6 +83,8 @@ roughly along a slowly wandering heading so it goes somewhere. Curves ease in an
 never tighter than 280 m. The track height follows the smoothed ground with gentle changes of
 grade. It starts at a buffer stop on the flattest spot near `vc2Start`.
 
+![The first 30 km of line (tools/route_map.gd): red where the cutting or embankment is over 12 m](docs/route_map.jpg)
+
 **The ground** under the track is levelled as it is built: `SnowMountainSettings.height()`
 asks the route, which makes a flat bed about 8 m wide, then slopes back to the natural ground
 (wider slopes for deeper cuttings and higher embankments). No trees grow within 10 m and
