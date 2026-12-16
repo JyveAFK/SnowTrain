@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://addons/noise_terrain/noise_terrain.gd" id="1_terrain"]
 [ext_resource type="Resource" path="res://game/mountains.tres" id="2_mountains"]
@@ -8,6 +8,11 @@
 [ext_resource type="Script" path="res://addons/noise_terrain/noise_terrain_sky.gd" id="6_skyctl"]
 [ext_resource type="Script" path="res://game/fly_camera.gd" id="7_camera"]
 [ext_resource type="Script" path="res://game/hud.gd" id="8_hud"]
+[ext_resource type="Script" path="res://game/railway.gd" id="9_railway"]
+[ext_resource type="Script" path="res://game/train.gd" id="10_train"]
+[ext_resource type="PackedScene" path="res://game/loco.tscn" id="11_loco"]
+[ext_resource type="PackedScene" path="res://game/carriage.tscn" id="12_carriage"]
+[ext_resource type="Script" path="res://game/chase_camera.gd" id="13_chase"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -39,6 +44,34 @@ fog_sky_affect = 0.0
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
 shader = ExtResource("3_snowground")
 
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_ballast"]
+noise_type = 2
+frequency = 0.09
+
+[sub_resource type="Gradient" id="Gradient_ballast"]
+offsets = PackedFloat32Array(0, 0.45, 0.8, 1)
+colors = PackedColorArray(0.3, 0.29, 0.29, 1, 0.52, 0.5, 0.49, 1, 0.78, 0.8, 0.84, 1, 0.95, 0.96, 1, 1)
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_ballast"]
+width = 256
+height = 256
+seamless = true
+color_ramp = SubResource("Gradient_ballast")
+noise = SubResource("FastNoiseLite_ballast")
+
+[sub_resource type="StandardMaterial3D" id="Material_ballast"]
+albedo_texture = SubResource("NoiseTexture2D_ballast")
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Material_sleeper"]
+albedo_color = Color(0.3, 0.22, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Material_rail"]
+albedo_color = Color(0.45, 0.4, 0.37, 1)
+metallic = 0.6
+roughness = 0.4
+
 [node name="Main" type="Node3D"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
@@ -51,10 +84,9 @@ light_energy = 1.25
 shadow_enabled = true
 directional_shadow_max_distance = 1500.0
 
-[node name="NoiseTerrain" type="Node3D" parent="." node_paths=PackedStringArray("target")]
+[node name="NoiseTerrain" type="Node3D" parent="."]
 script = ExtResource("1_terrain")
 settings = ExtResource("2_mountains")
-target = NodePath("../FlyCamera")
 water = false
 tree_mesh = ExtResource("4_tree")
 forest_floor_color = Color(0.66, 0.72, 0.8, 1)
@@ -67,9 +99,38 @@ sun = NodePath("../Sun")
 world_environment = NodePath("../WorldEnvironment")
 cloud_height = 4200.0
 
+[node name="Railway" type="Node3D" parent="." node_paths=PackedStringArray("nodTerrain")]
+script = ExtResource("9_railway")
+nodTerrain = NodePath("../NoiseTerrain")
+matBallast = SubResource("Material_ballast")
+matSleeper = SubResource("Material_sleeper")
+matRail = SubResource("Material_rail")
+
+[node name="Train" type="Node3D" parent="." node_paths=PackedStringArray("nodRailway")]
+script = ExtResource("10_train")
+nodRailway = NodePath("../Railway")
+
+[node name="Loco" parent="Train" instance=ExtResource("11_loco")]
+
+[node name="Carriage1" parent="Train" instance=ExtResource("12_carriage")]
+
+[node name="Carriage2" parent="Train" instance=ExtResource("12_carriage")]
+
+[node name="Carriage3" parent="Train" instance=ExtResource("12_carriage")]
+
+[node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("nodTrain", "nodTerrain", "camOther")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1250, 0)
+current = true
+fov = 60.0
+near = 0.3
+far = 80000.0
+script = ExtResource("13_chase")
+nodTrain = NodePath("../Train")
+nodTerrain = NodePath("../NoiseTerrain")
+camOther = NodePath("../FlyCamera")
+
 [node name="FlyCamera" type="Camera3D" parent="." node_paths=PackedStringArray("nodTerrain")]
 transform = Transform3D(0.8660254, 0, -0.5, -0.05226423, 0.9945219, -0.0905243, 0.4972609, 0.1045285, 0.8612812, 0, 1180, 0)
-current = true
 fov = 65.0
 near = 0.5
 far = 80000.0
@@ -78,7 +139,7 @@ nodTerrain = NodePath("../NoiseTerrain")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="Info" type="Label" parent="HUD" node_paths=PackedStringArray("nodTerrain", "nodCamera")]
+[node name="Info" type="Label" parent="HUD" node_paths=PackedStringArray("nodTerrain", "nodTrain")]
 offset_left = 12.0
 offset_top = 8.0
 offset_right = 12.0
@@ -87,4 +148,4 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 script = ExtResource("8_hud")
 nodTerrain = NodePath("../../NoiseTerrain")
-nodCamera = NodePath("../../FlyCamera")
+nodTrain = NodePath("../../Train")

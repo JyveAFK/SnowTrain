@@ -1,0 +1,197 @@
+extends SceneTree
+## Builds the placeholder train scenes, game/loco.tscn (a small tank engine) and
+## game/carriage.tscn (a coach with a snowy roof), from simple shapes. Each is a TrainCar
+## root with plain MeshInstance3D children, so they can be changed in the editor afterwards,
+## or swapped for real models (keep the root's TrainCar script and settings).
+## Re-running this overwrites both scenes.
+## godot --headless --path . -s tools/build_train.gd
+
+const COL_GREEN := Color(0.13, 0.36, 0.25)
+const COL_RED := Color(0.62, 0.12, 0.1)
+const COL_BLACK := Color(0.06, 0.06, 0.07)
+const COL_BRASS := Color(0.8, 0.62, 0.28)
+const COL_SNOW := Color(0.93, 0.95, 1.0)
+const COL_CREAM := Color(0.93, 0.87, 0.72)
+const COL_TEAL := Color(0.16, 0.38, 0.45)
+const COL_GLASS := Color(0.12, 0.16, 0.2)
+const COL_LAMP := Color(1.0, 0.86, 0.55)
+
+var _dicMaterials := {}
+
+
+func _init() -> void:
+	var intErrors := 0
+	intErrors += _save(_build_loco(), "res://game/loco.tscn")
+	intErrors += _save(_build_carriage(), "res://game/carriage.tscn")
+	quit(1 if intErrors > 0 else 0)
+
+
+func _save(nodRoot: Node3D, strPath: String) -> int:
+	for nodChild: Node in nodRoot.find_children("*", "", true, false):
+		nodChild.owner = nodRoot
+	var scnPacked := PackedScene.new()
+	var intErr := scnPacked.pack(nodRoot)
+	if intErr == OK:
+		intErr = ResourceSaver.save(scnPacked, strPath)
+	print("[build_train] %s: %s" % [strPath, "saved" if intErr == OK else error_string(intErr)])
+	nodRoot.free()
+	return 0 if intErr == OK else 1
+
+
+# ---------------------------------------------------------------- loco (front is -Z)
+
+func _build_loco() -> Node3D:
+	var nodRoot := _car("Loco", 12.0, 7.0, 0.75)
+	_box(nodRoot, "Frame", Vector3(2.3, 0.35, 11.0), Vector3(0, 1.15, 0), COL_BLACK)
+	_box(nodRoot, "FrontBeam", Vector3(2.7, 0.5, 0.25), Vector3(0, 1.1, -5.6), COL_RED)
+	_box(nodRoot, "RearBeam", Vector3(2.7, 0.5, 0.25), Vector3(0, 1.1, 5.6), COL_RED)
+	for fltX: float in [-0.85, 0.85]:
+		for fltZ: float in [-5.85, 5.85]:
+			_cylinder(nodRoot, "Buffer", 0.17, 0.4, Vector3(fltX, 1.1, fltZ), "z", COL_BLACK)
+	_box(nodRoot, "Running board", Vector3(2.8, 0.08, 7.0), Vector3(0, 1.36, -1.9), COL_BLACK)
+	_cylinder(nodRoot, "Boiler", 0.85, 4.6, Vector3(0, 2.2, -1.7), "z", COL_GREEN)
+	_cylinder(nodRoot, "Smokebox", 0.88, 1.3, Vector3(0, 2.2, -4.6), "z", COL_BLACK)
+	_cylinder(nodRoot, "Smokebox door", 0.72, 0.1, Vector3(0, 2.2, -5.27), "z", Color(0.1, 0.1, 0.11))
+	for fltZ: float in [-3.5, -2.2, -0.9]:
+		_cylinder(nodRoot, "Band", 0.87, 0.08, Vector3(0, 2.2, fltZ), "z", COL_BRASS)
+	_cylinder(nodRoot, "Chimney", 0.27, 1.1, Vector3(0, 3.4, -4.6), "y", COL_BLACK)
+	_cylinder(nodRoot, "Chimney cap", 0.36, 0.18, Vector3(0, 3.95, -4.6), "y", COL_BLACK)
+	_cylinder(nodRoot, "Snow on the chimney", 0.3, 0.06, Vector3(0, 4.07, -4.6), "y", COL_SNOW)
+	_sphere(nodRoot, "Dome", 0.45, Vector3(0, 3.0, -2.4), COL_BRASS)
+	_sphere(nodRoot, "Whistle", 0.12, Vector3(0, 3.15, 0.3), COL_BRASS)
+	_box(nodRoot, "Lamp", Vector3(0.35, 0.35, 0.25), Vector3(0, 3.25, -5.15), COL_LAMP, true)
+	for fltX: float in [-1.0, 1.0]:
+		_box(nodRoot, "Side tank", Vector3(0.55, 1.2, 3.6), Vector3(fltX * 1.0, 1.95, -1.6), COL_GREEN)
+		_box(nodRoot, "Tank snow", Vector3(0.57, 0.06, 3.62), Vector3(fltX * 1.0, 2.58, -1.6), COL_SNOW)
+		_cylinder(nodRoot, "Piston", 0.3, 1.3, Vector3(fltX * 1.12, 1.05, -4.0), "z", COL_BLACK)
+	# Cab.
+	_box(nodRoot, "Cab front", Vector3(2.6, 2.2, 0.15), Vector3(0, 2.45, 0.75), COL_GREEN)
+	_box(nodRoot, "Cab back", Vector3(2.6, 2.2, 0.15), Vector3(0, 2.45, 3.3), COL_GREEN)
+	for fltX: float in [-1.25, 1.25]:
+		_box(nodRoot, "Cab side", Vector3(0.12, 1.1, 2.6), Vector3(fltX, 1.9, 2.02), COL_GREEN)
+		_box(nodRoot, "Cab pillar", Vector3(0.12, 2.2, 0.3), Vector3(fltX, 2.45, 3.15), COL_GREEN)
+		_box(nodRoot, "Cab window", Vector3(0.7, 0.6, 0.17), Vector3(fltX * 0.55, 2.95, 0.75), COL_GLASS)
+	_box(nodRoot, "Cab roof", Vector3(2.9, 0.15, 3.1), Vector3(0, 3.6, 2.02), COL_BLACK)
+	_box(nodRoot, "Cab roof snow", Vector3(2.8, 0.1, 3.0), Vector3(0, 3.71, 2.02), COL_SNOW)
+	_box(nodRoot, "Bunker", Vector3(2.5, 1.5, 1.9), Vector3(0, 2.1, 4.5), COL_GREEN)
+	_box(nodRoot, "Coal", Vector3(2.2, 0.3, 1.7), Vector3(0, 2.9, 4.5), COL_BLACK)
+	# Wheels: three coupled driving wheels and a small pair at each end.
+	for fltX: float in [-0.75, 0.75]:
+		for fltZ: float in [-2.3, -0.75, 0.8]:
+			_wheel(nodRoot, 0.75, Vector3(fltX, 0.75, fltZ), COL_RED)
+		_wheel(nodRoot, 0.42, Vector3(fltX, 0.42, -4.3), COL_RED)
+		_wheel(nodRoot, 0.42, Vector3(fltX, 0.42, 3.9), COL_RED)
+		_box(nodRoot, "Coupling rod", Vector3(0.06, 0.1, 3.3), Vector3(fltX * 1.42, 0.75, -0.75), Color(0.55, 0.55, 0.58))
+	return nodRoot
+
+
+# ---------------------------------------------------------------- carriage (front is -Z)
+
+func _build_carriage() -> Node3D:
+	var nodRoot := _car("Carriage", 14.0, 9.5, 0.45)
+	_box(nodRoot, "Underframe", Vector3(2.4, 0.3, 13.4), Vector3(0, 1.15, 0), COL_BLACK)
+	for fltZ: float in [-6.85, 6.85]:
+		for fltX: float in [-0.85, 0.85]:
+			_cylinder(nodRoot, "Buffer", 0.16, 0.35, Vector3(fltX, 1.1, fltZ), "z", COL_BLACK)
+	_box(nodRoot, "Lower body", Vector3(2.7, 1.2, 13.2), Vector3(0, 1.9, 0), COL_TEAL)
+	_box(nodRoot, "Waist band", Vector3(2.74, 0.1, 13.24), Vector3(0, 2.52, 0), COL_BRASS)
+	_box(nodRoot, "Upper body", Vector3(2.7, 1.3, 13.2), Vector3(0, 3.2, 0), COL_CREAM)
+	_box(nodRoot, "Windows", Vector3(2.72, 0.75, 11.6), Vector3(0, 3.2, 0), COL_GLASS, true)
+	for intI: int in 7:
+		_box(nodRoot, "Pillar", Vector3(2.75, 0.77, 0.3), Vector3(0, 3.2, -5.8 + float(intI) * (11.6 / 6.0)), COL_CREAM)
+	_box(nodRoot, "Roof", Vector3(2.85, 0.18, 13.6), Vector3(0, 3.93, 0), Color(0.3, 0.3, 0.32))
+	_box(nodRoot, "Roof snow", Vector3(2.7, 0.16, 13.4), Vector3(0, 4.08, 0), COL_SNOW)
+	for fltZ: float in [-4.75, 4.75]:
+		_box(nodRoot, "Bogie", Vector3(2.1, 0.45, 2.6), Vector3(0, 0.62, fltZ), COL_BLACK)
+		for fltX: float in [-0.75, 0.75]:
+			for fltDz: float in [-0.9, 0.9]:
+				_wheel(nodRoot, 0.45, Vector3(fltX, 0.45, fltZ + fltDz), COL_BLACK)
+	return nodRoot
+
+
+# ---------------------------------------------------------------- helpers
+
+func _car(strName: String, fltLength: float, fltBogies: float, fltWheel: float) -> Node3D:
+	var nodRoot := Node3D.new()
+	nodRoot.name = strName
+	nodRoot.set_script(load("res://game/train_car.gd"))
+	nodRoot.set("fltLength", fltLength)
+	nodRoot.set("fltBogieSpacing", fltBogies)
+	nodRoot.set("fltWheelRadius", fltWheel)
+	return nodRoot
+
+
+func _material(colAlbedo: Color, bolGlow: bool) -> StandardMaterial3D:
+	var strKey := "%s%s" % [colAlbedo.to_html(), bolGlow]
+	if _dicMaterials.has(strKey):
+		return _dicMaterials[strKey]
+	var matNew := StandardMaterial3D.new()
+	matNew.albedo_color = colAlbedo
+	matNew.roughness = 0.55
+	if colAlbedo == COL_BRASS:
+		matNew.metallic = 0.8
+		matNew.roughness = 0.35
+	if colAlbedo == COL_GLASS:
+		matNew.roughness = 0.1
+		matNew.metallic_specular = 0.9
+	if bolGlow and colAlbedo == COL_LAMP:
+		matNew.emission_enabled = true
+		matNew.emission = COL_LAMP
+		matNew.emission_energy_multiplier = 2.0
+	_dicMaterials[strKey] = matNew
+	return matNew
+
+
+func _add(nodParent: Node3D, strName: String, mshShape: PrimitiveMesh, vc3At: Vector3, colAlbedo: Color, bolGlow: bool = false) -> MeshInstance3D:
+	var nodMesh := MeshInstance3D.new()
+	nodMesh.name = strName
+	mshShape.material = _material(colAlbedo, bolGlow)
+	nodMesh.mesh = mshShape
+	nodMesh.position = vc3At
+	nodParent.add_child(nodMesh, true)
+	return nodMesh
+
+
+func _box(nodParent: Node3D, strName: String, vc3Size: Vector3, vc3At: Vector3, colAlbedo: Color, bolGlow: bool = false) -> MeshInstance3D:
+	var mshBox := BoxMesh.new()
+	mshBox.size = vc3Size
+	return _add(nodParent, strName, mshBox, vc3At, colAlbedo, bolGlow)
+
+
+## strAxis: which way the cylinder's length runs ("x", "y" or "z").
+func _cylinder(nodParent: Node3D, strName: String, fltRadius: float, fltLength: float, vc3At: Vector3, strAxis: String, colAlbedo: Color) -> MeshInstance3D:
+	var mshCyl := CylinderMesh.new()
+	mshCyl.top_radius = fltRadius
+	mshCyl.bottom_radius = fltRadius
+	mshCyl.height = fltLength
+	mshCyl.radial_segments = 20
+	mshCyl.rings = 1
+	var nodMesh := _add(nodParent, strName, mshCyl, vc3At, colAlbedo)
+	if strAxis == "z":
+		nodMesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	elif strAxis == "x":
+		nodMesh.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	return nodMesh
+
+
+func _sphere(nodParent: Node3D, strName: String, fltRadius: float, vc3At: Vector3, colAlbedo: Color) -> MeshInstance3D:
+	var mshSphere := SphereMesh.new()
+	mshSphere.radius = fltRadius
+	mshSphere.height = fltRadius * 2.0
+	mshSphere.radial_segments = 16
+	mshSphere.rings = 8
+	return _add(nodParent, strName, mshSphere, vc3At, colAlbedo)
+
+
+## A wheel turning about x (spun by TrainCar.roll()), with a crank pin so it can be seen to turn.
+func _wheel(nodParent: Node3D, fltRadius: float, vc3At: Vector3, colAlbedo: Color) -> void:
+	var nodWheel := Node3D.new()
+	nodWheel.name = "Wheel"
+	nodWheel.position = vc3At
+	nodWheel.set_meta("radius", fltRadius)
+	nodWheel.add_to_group("wheels", true)
+	nodParent.add_child(nodWheel, true)
+	var fltOut := signf(vc3At.x)
+	_cylinder(nodWheel, "Tyre", fltRadius, 0.14, Vector3(fltOut * 0.02, 0, 0), "x", colAlbedo)
+	_cylinder(nodWheel, "Hub", fltRadius * 0.3, 0.2, Vector3(fltOut * 0.05, 0, 0), "x", COL_BLACK)
+	_box(nodWheel, "Crank", Vector3(0.1, fltRadius * 0.9, 0.14), Vector3(fltOut * 0.12, fltRadius * 0.45, 0), Color(0.55, 0.55, 0.58))

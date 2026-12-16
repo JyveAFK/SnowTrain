@@ -2,10 +2,11 @@ class_name FlyCamera
 extends Camera3D
 ## Free-flight camera for looking round the mountains (from the NoiseTerrain demo camera).
 ## Right mouse button held (or Tab to toggle) to look, WASD to fly, Q / E down / up,
-## Shift to go fast, mouse wheel to change speed. Keeps above the ground.
+## Shift to go fast, mouse wheel to change speed. Keeps above the ground. Does nothing while
+## another camera is current (C swaps with the chase camera).
 ##
-## Drop it in: make it a Camera3D in the main scene with this script, tick `current`, and
-## point `nodTerrain` at the NoiseTerrain. Move and aim it in the editor to set where you start.
+## Drop it in: make it a Camera3D in the main scene with this script and point `nodTerrain`
+## at the NoiseTerrain. Tick `current` to start in it instead of the chase camera.
 
 @export_group("Flying")
 @export var fltSpeed: float = 60.0 # m/s
@@ -28,6 +29,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(evtInput: InputEvent) -> void:
+	if not current:
+		return
 	if evtInput is InputEventMouseButton:
 		var evtButton := evtInput as InputEventMouseButton
 		if evtButton.button_index == MOUSE_BUTTON_RIGHT:
@@ -50,6 +53,8 @@ func _set_looking(bolOn: bool) -> void:
 
 
 func _process(fltDelta: float) -> void:
+	if not current:
+		return
 	var vc3Move := Vector3.ZERO
 	if Input.is_key_pressed(KEY_W): vc3Move.z -= 1.0
 	if Input.is_key_pressed(KEY_S): vc3Move.z += 1.0

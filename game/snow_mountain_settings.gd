@@ -63,6 +63,10 @@ extends NoiseTerrainSettings
 ## Share of the ground (below the tree line) that grows trees, 0 to 1.
 @export_range(0.0, 1.0) var fltTreeCover: float = 0.3
 
+## The railway line, set by the Railway node before the ground is built: the ground is
+## levelled under it and trees keep off it. Null = no railway (plain mountains).
+var objRoute: RailRoute
+
 var _nseFloor := FastNoiseLite.new()
 var _nseValley := FastNoiseLite.new()
 var _nseWarpX := FastNoiseLite.new()
@@ -94,6 +98,20 @@ func valley_side(fltX: float, fltZ: float) -> float:
 	var fltWz := fltZ + _nseWarpZ.get_noise_2d(fltX, fltZ) * fltValleyWind
 	var fltV := absf(_nseValley.get_noise_2d(fltWx, fltWz))
 	return smoothstep(fltValleyFloorWidth, fltValleyFloorWidth + fltValleySideWidth, fltV)
+
+
+## Ground height without the railway's levelling (what the route planner reads).
+## Safe on any thread after prepare().
+func natural_height(fltX: float, fltZ: float) -> float:
+	return super.height(fltX, fltZ)
+
+
+## Ground height with the railway bed levelled in. Safe on any thread after prepare().
+func height(fltX: float, fltZ: float) -> float:
+	var fltH := super.height(fltX, fltZ)
+	if objRoute == null:
+		return fltH
+	return objRoute.shape_ground(fltX, fltZ, fltH)
 
 
 ## Height of the valley floor under a point (m), as if the mountains were not there.
@@ -133,12 +151,17 @@ func moisture(fltX: float, fltZ: float) -> float:
 	return clampf(_nseSnow.get_noise_2d(fltX, fltZ) * 0.9 + 0.72, 0.45, 1.0)
 
 
-## Clumps of trees: forest grows where this is above about 0.46 (full at 0.6).
+## Clumps of trees: forest grows where this is above about 0.46 (full at 0.6). None close
+## to the railway.
 func tree_moisture(fltX: float, fltZ: float) -> float:
+	if objRoute != null and objRoute.keeps_trees_off(fltX, fltZ):
+		return 0.0
 	var fltC := _nseClump.get_noise_2d(fltX, fltZ) * 0.9 + 0.5
 	return fltC + (fltTreeCover - 0.5) * 0.5
 
 
-## Ice on frozen ponds (COLOR.b for the terrain shader).
+## Ice on frozen ponds (COLOR.b for the terrain shader); none on the track bed.
 func ground_extra(fltX: float, fltZ: float) -> float:
+	if objRoute != null and objRoute.bed_query(fltX, fltZ).x < objRoute.fltFormationHalfWidth + 6.0:
+		return 0.0
 	return pond_amount(fltX, fltZ, valley_side(fltX, fltZ))

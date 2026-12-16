@@ -4,7 +4,16 @@ extends SceneTree
 ## "-- --view=name:x:y:z:pitch:yaw" renders your own views (world position, degrees;
 ## repeatable; a negative y means "this many metres above the ground").
 ## "--quick" builds less detail, for a fast look.
+## "--train" renders the train shots instead: "--shot=name:distance:view" for your own, where
+## distance is metres along the line and view is chase, side, front, above or rails.
 
+var arrTrainShots: Array = [
+	["train_chase", 2400.0, "chase"],
+	["train_side", 2400.0, "side"],
+	["train_front", 5200.0, "front"],
+	["train_above", 5200.0, "above"],
+	["track_close", 3300.0, "rails"],
+]
 var arrShots: Array = [
 	["valley", Vector3(0, -30, 0), Vector3(-6, 30, 0)],
 	["valley_back", Vector3(0, -30, 0), Vector3(-6, 210, 0)],
@@ -24,6 +33,8 @@ func _run() -> void:
 	var nodCamera: Camera3D = nodScene.get_node("FlyCamera")
 	nodCamera.set_process(false)
 	nodCamera.set_process_unhandled_input(false)
+	var bolTrain := false
+	var arrCustomTrain: Array = []
 	var strOut := "user://shots"
 	var arrCustom: Array = []
 	for strArg: String in OS.get_cmdline_user_args():
@@ -32,6 +43,12 @@ func _run() -> void:
 			arrCustom.append([arrV[0], Vector3(float(arrV[1]), float(arrV[2]), float(arrV[3])), Vector3(float(arrV[4]), float(arrV[5]), 0.0)])
 		if strArg.begins_with("--out="):
 			strOut = strArg.trim_prefix("--out=")
+		if strArg == "--train":
+			bolTrain = true
+		if strArg.begins_with("--shot="):
+			var arrT := strArg.trim_prefix("--shot=").split(":")
+			arrCustomTrain.append([arrT[0], float(arrT[1]), arrT[2]])
+			bolTrain = true
 		if strArg == "--quick":
 			nodTerrain.view_cells = 3
 			nodTerrain.max_lod = 4
@@ -41,6 +58,10 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(strOut)
 	for intI: int in 5:
 		await process_frame
+	if bolTrain:
+		await _train_shots(nodScene, arrCustomTrain if not arrCustomTrain.is_empty() else arrTrainShots, strOut)
+		quit()
+		return
 	for arrShot: Array in arrShots:
 		var vc3P: Vector3 = arrShot[1]
 		var vc2O := nodTerrain.get_origin()
@@ -63,3 +84,64 @@ func _run() -> void:
 		imgShot.save_png(strPath)
 		print("[screenshot] %s: %d cells, loaded in %.1f s -> %s" % [arrShot[0], nodTerrain.get_cell_count(), (Time.get_ticks_msec() - intStart) / 1000.0, ProjectSettings.globalize_path(strPath)])
 	quit()
+
+
+## Puts the train at each distance and shoots it with the chase camera, or with the fly
+## camera placed round the train.
+func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
+	var nodTerrain: NoiseTerrain = nodScene.get_node("NoiseTerrain")
+	var nodRailway: Railway = nodScene.get_node("Railway")
+	var nodTrain: Train = nodScene.get_node("Train")
+	var camChase: ChaseCamera = nodScene.get_node("ChaseCamera")
+	var camFly: Camera3D = nodScene.get_node("FlyCamera")
+	while not nodRailway.bolReady:
+		await process_frame
+	for arrShot: Array in arrList:
+		var fltAt: float = arrShot[1]
+		while nodRailway.objRoute.get_length() < fltAt + 3000.0:
+			await process_frame
+		nodTrain.set_physics_process(false) # Hold it still while the ground loads.
+		nodTrain.objDrive.fltDistance = fltAt
+		nodTrain.objDrive.fltSpeed = 0.0
+		nodTrain.objDrive.fltLever = 0.0
+		nodRailway.fltFocus = fltAt
+		var strView: String = arrShot[2]
+		camChase.make_current()
+		for intI: int in 10:
+			await process_frame
+		if strView != "chase":
+			camFly.make_current()
+			camFly.set_process(false)
+			var vc3Train := nodTrain.global_position
+			var vc3Fwd := nodTrain.get_forward()
+			var vc3Flat := Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized()
+			var vc3Side := vc3Flat.cross(Vector3.UP)
+			var vc3Mid := vc3Train - vc3Flat * nodTrain.get_train_length() * 0.45
+			match strView:
+				"side":
+					# Inside the strip kept clear of trees, so the forest doesn't hide the train.
+					camFly.global_position = vc3Train + vc3Flat * 7.0 + vc3Side * 7.5 + Vector3.UP * 3.0
+					camFly.look_at(vc3Mid + Vector3.UP * 1.5)
+				"front":
+					camFly.global_position = vc3Train + vc3Flat * 32.0 - vc3Side * 14.0 + Vector3.UP * 6.0
+					camFly.look_at(vc3Train - vc3Flat * 15.0 + Vector3.UP * 2.0)
+				"above":
+					camFly.global_position = vc3Train - vc3Flat * 500.0 + vc3Side * 250.0 + Vector3.UP * 420.0
+					camFly.look_at(vc3Train + vc3Flat * 600.0)
+				"rails":
+					var vc3Ahead := vc3Train + vc3Flat * 40.0
+					camFly.global_position = vc3Ahead + vc3Side * 3.5 + Vector3.UP * 1.6
+					camFly.look_at(vc3Train + Vector3.UP * 1.5)
+			var fltGround := nodTerrain.get_height(camFly.global_position.x, camFly.global_position.z)
+			camFly.global_position.y = maxf(camFly.global_position.y, fltGround + 1.0)
+		var intStart := Time.get_ticks_msec()
+		for intI: int in 4:
+			await process_frame
+		while nodTerrain.is_loading():
+			await process_frame
+		for intI: int in 30:
+			await process_frame
+		var imgShot := root.get_texture().get_image()
+		var strPath := "%s/%s.png" % [strOut, arrShot[0]]
+		imgShot.save_png(strPath)
+		print("[screenshot] %s at %.0f m: loaded in %.1f s -> %s" % [arrShot[0], fltAt, (Time.get_ticks_msec() - intStart) / 1000.0, ProjectSettings.globalize_path(strPath)])
