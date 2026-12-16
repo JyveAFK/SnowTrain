@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SnowMountainSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/snow_mountain_settings.gd" id="1_snowmt"]
+
+[resource]
+script = ExtResource("1_snowmt")
+seed = 3
+sea_level = -1000.0
+tree_line = 1350.0
+snow_line = 1000.0

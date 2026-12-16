@@ -1,0 +1,90 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://addons/noise_terrain/noise_terrain.gd" id="1_terrain"]
+[ext_resource type="Resource" path="res://game/mountains.tres" id="2_mountains"]
+[ext_resource type="Shader" path="res://shaders/snow_terrain.gdshader" id="3_snowground"]
+[ext_resource type="ArrayMesh" path="res://game/snowy_tree.tres" id="4_tree"]
+[ext_resource type="Shader" path="res://addons/noise_terrain/shaders/sky_clouds.gdshader" id="5_sky"]
+[ext_resource type="Script" path="res://addons/noise_terrain/noise_terrain_sky.gd" id="6_skyctl"]
+[ext_resource type="Script" path="res://game/fly_camera.gd" id="7_camera"]
+[ext_resource type="Script" path="res://game/hud.gd" id="8_hud"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("5_sky")
+shader_parameter/zenith_color = Color(0.3, 0.47, 0.72, 1)
+shader_parameter/horizon_color = Color(0.74, 0.82, 0.9, 1)
+shader_parameter/ground_color = Color(0.55, 0.6, 0.66, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ShaderMaterial_sky")
+process_mode = 2
+radiance_size = 1
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.85
+tonemap_mode = 2
+tonemap_white = 1.4
+glow_enabled = true
+glow_intensity = 0.25
+glow_bloom = 0.05
+fog_enabled = true
+fog_light_color = Color(0.76, 0.84, 0.93, 1)
+fog_sun_scatter = 0.12
+fog_density = 4.5e-05
+fog_sky_affect = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
+shader = ExtResource("3_snowground")
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8660254, 0.25, -0.4330127, 0, 0.8660254, 0.5, 0.5, -0.4330127, 0.75, 0, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 1500.0
+
+[node name="NoiseTerrain" type="Node3D" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("1_terrain")
+settings = ExtResource("2_mountains")
+target = NodePath("../FlyCamera")
+water = false
+tree_mesh = ExtResource("4_tree")
+forest_floor_color = Color(0.66, 0.72, 0.8, 1)
+terrain_material = SubResource("ShaderMaterial_ground")
+
+[node name="NoiseTerrainSky" type="Node" parent="." node_paths=PackedStringArray("terrain", "sun", "world_environment")]
+script = ExtResource("6_skyctl")
+terrain = NodePath("../NoiseTerrain")
+sun = NodePath("../Sun")
+world_environment = NodePath("../WorldEnvironment")
+cloud_height = 4200.0
+
+[node name="FlyCamera" type="Camera3D" parent="." node_paths=PackedStringArray("nodTerrain")]
+transform = Transform3D(0.8660254, 0, -0.5, -0.05226423, 0.9945219, -0.0905243, 0.4972609, 0.1045285, 0.8612812, 0, 1180, 0)
+current = true
+fov = 65.0
+near = 0.5
+far = 80000.0
+script = ExtResource("7_camera")
+nodTerrain = NodePath("../NoiseTerrain")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Info" type="Label" parent="HUD" node_paths=PackedStringArray("nodTerrain", "nodCamera")]
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 12.0
+offset_bottom = 8.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+script = ExtResource("8_hud")
+nodTerrain = NodePath("../../NoiseTerrain")
+nodCamera = NodePath("../../FlyCamera")
