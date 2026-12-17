@@ -44,7 +44,11 @@ patchy grass with clumps of trees.
 5. Track: `TrackMesh` sweeps ballast, sleepers and rails in 200 m chunks (`Railway`), placed
    in scene space so they follow the floating origin. Buffer stop at distance 0.
 6. Train: `Train` + `TrainCar` (loco and 3 carriages, scenes made by `tools/build_train.gd`),
-   `TrainDrive` does the sums (also used by `tools/route_check.gd`).
+   `TrainDrive` does the sums (also used by `tools/route_check.gd`). Each car's meshes sit in
+   a ModelSlot "Model" (`train/engine`, `train/carriage`); with your own model in, TrainCar
+   takes wheels ("Wheel..." nodes, a "roll" animation) and its length and bogie spacing
+   (coupling and bogie markers) from it, and the slot moves `Loco/Smoke` to `SmokeMarker`.
+   Checked by `tools/train_model_check.gd`.
 7. Chase camera: `ChaseCamera`, behind the last car; C swaps with the fly camera. The terrain
    follows whichever camera is current (`target` left empty).
 
@@ -239,7 +243,9 @@ every ground, crossing and station check passes.
   works (F when stopped) but the line behind the start is a dead end.
 - **No cant (banking) on curves**, and the train does not lean. Speed is not limited on
   curves; the curves are gentle enough at 80 km/h.
-- **Placeholder train models** made of boxes and cylinders; no sound yet (smoke added since; the lamp glows).
+- **Placeholder train models** made of boxes and cylinders, now swappable for your own through
+  ModelOverride (`train/engine`, `train/carriage`; see the README); no sound yet (smoke added
+  since; the lamp glows). The `CabView` marker isn't used yet.
 - **Ground detail under the track:** see "Ground beside the track" above (fixed 17 Dec).
   Ground cells built before the line reached them (more than 9 km away, coarse) are not
   levelled; they are swapped for fresh, levelled cells as you get closer.

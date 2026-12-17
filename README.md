@@ -234,8 +234,17 @@ the ground, never over the lower track), `bridge/abutment` (each end) and
 
 **The train** (`game/train.gd`, sums in `game/train_drive.gd`) is placed by distance along
 the line: each car sits on its two bogie points, so it turns and tilts with the track, and the
-wheels turn. The loco and carriage are simple shapes made by `tools/build_train.gd`, to swap
-for real models later (keep the `TrainCar` script on the root).
+wheels turn. The loco and carriage are simple shapes made by `tools/build_train.gd`, inside a
+ModelSlot ("Model") so your own models replace them from the Models dock: ids `train/engine`
+and `train/carriage` (or just drop `user_models/scenes/train/engine.glb` in). Your model's
+origin is the middle of the car at rail-top height, front towards -Z. Nodes named `Wheel...`
+(origin on the axle) spin as the train moves, or give it an AnimationPlayer with a `roll`
+animation (one turn of the driving wheels, rods and all), played forwards and back with the
+train. Optional markers (empties) it can carry: `SmokeMarker` (the smoke moves there),
+`CouplingFront` / `CouplingBack` (set the car length, so a longer coach is spaced right),
+`BogieFront` / `BogieBack` (the pivots over the rails) and `CabView` (for a cab camera later);
+the placeholder's are used for any it leaves out. With no model of yours, the placeholders
+show as before.
 
 ## Tools
 
@@ -270,7 +279,10 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `title_shots.gd` (needs a display): title screen shots for several choices to
   `user://shots`, `-- --options` for the options card too.
 - `build_train.gd`: rebuilds `game/loco.tscn` and `game/carriage.tscn` (overwrites edits;
-  keeps the loco's Smoke node).
+  keeps the loco's Smoke node). Its header lists what your own train models should have.
+- `train_model_check.gd`: the loco and carriage with their placeholders, then with a stand-in
+  own engine made in a temporary folder: placeholder removed, wheels and the roll animation
+  turn, smoke on SmokeMarker, length from the coupling markers. Puts your models settings back.
 - `height_check.gd`: how the valley floors sit against the snow line, steepness, tree and
   ice cover, and spots to start the camera (`-- --size=20000 --step=100`).
 - `build_tree.gd`: rebuilds `game/snowy_tree.tres` from `game/snowy_tree.gd`.
