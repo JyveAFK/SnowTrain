@@ -68,8 +68,9 @@ func _process(_fltDelta: float) -> void:
 	if camNow is FlyCamera:
 		var vc3World := nodTerrain.to_world(camNow.global_position)
 		arrLines.append("flying at %.0f, %.0f, %.0f m up, %.0f m/s" % [vc3World.x, vc3World.z, vc3World.y, (camNow as FlyCamera).fltSpeed])
-		arrLines.append("Right mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: fly speed   C: back to the train")
+		arrLines.append("Right mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: fly speed   C: back to the chase view")
 	else:
 		arrLines.append("W / S: power up / down (down past coast = brake)   Space: brake   X: coast   F: change direction when stopped   R: back to the last station")
-		arrLines.append("Right mouse: look round   Wheel: closer / further   V: keep the view   C: fly camera")
+		var strView := (camNow as ChaseCamera).get_view_name() if camNow is ChaseCamera else "train"
+		arrLines.append("%s view   C: next view (chase, front, rear, fly)   Right mouse: look round   Wheel: closer / further   V: keep the view" % strView.capitalize())
 	text = "\n".join(arrLines)

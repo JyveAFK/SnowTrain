@@ -61,6 +61,13 @@ func _process(_fltDelta: float) -> void:
 	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, size.y - _pnlCard.size.y - 18.0)
 
 
+## The card's rectangle on screen (empty while it is hidden), for the dials beside it.
+func get_card_rect() -> Rect2:
+	if _pnlCard == null or not _pnlCard.visible:
+		return Rect2()
+	return Rect2(_pnlCard.position, _pnlCard.size)
+
+
 ## The card's lines: a heading, then the rest.
 func describe() -> Array[String]:
 	var objTrain := nodJourney.nodTrain

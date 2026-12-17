@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://game/journey.gd" id="15_journey"]
 [ext_resource type="Script" path="res://game/ui/journey_panel.gd" id="16_panel"]
 [ext_resource type="Script" path="res://game/ui/loading_screen.gd" id="17_loading"]
+[ext_resource type="Script" path="res://game/ui/train_dials.gd" id="18_dials"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -178,6 +179,18 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("16_panel")
 nodJourney = NodePath("../../Journey")
+
+[node name="Dials" type="Control" parent="HUD" node_paths=PackedStringArray("nodTrain", "nodPanel")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("18_dials")
+nodTrain = NodePath("../../Train")
+nodPanel = NodePath("../JourneyPanel")
 
 [node name="Loading" type="CanvasLayer" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodTrain")]
 layer = 30

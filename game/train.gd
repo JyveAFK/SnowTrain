@@ -104,6 +104,29 @@ func get_forward() -> Vector3:
 	return nodRailway.objRoute.sample_forward(objDrive.fltDistance)
 
 
+## Scene position of the bed (centre line) fltBehind metres behind the front of the loco,
+## along the track the train is on (negative: ahead of it).
+func get_scene_point(fltBehind: float) -> Vector3:
+	return nodRailway.to_scene(nodRailway.objRoute.sample_point(objDrive.fltDistance - fltBehind))
+
+
+## Unit direction the loco points (towards the front of the train) fltBehind metres behind
+## the front of the loco.
+func get_scene_forward(fltBehind: float) -> Vector3:
+	return nodRailway.objRoute.sample_forward(objDrive.fltDistance - fltBehind)
+
+
+## Rise over run fltBehind metres behind the front of the loco, going the way the loco
+## points (positive: the loco end is higher).
+func get_grade_at(fltBehind: float) -> float:
+	return nodRailway.objRoute.grade_at(objDrive.fltDistance - fltBehind)
+
+
+## True while the end of the train the chase camera sits behind is in a tunnel.
+func tail_in_tunnel() -> bool:
+	return false
+
+
 func _unhandled_input(evtInput: InputEvent) -> void:
 	if not _driving() or not (evtInput is InputEventKey):
 		return
