@@ -138,12 +138,20 @@ grade. It starts at a buffer stop on the flattest spot near `vc2Start`.
 ![The first 30 km of line (tools/route_map.gd): red where the cutting or embankment is over 12 m](docs/route_map.jpg)
 
 **The ground** under the track is levelled as it is built: `SnowMountainSettings.height()`
-asks the route, which makes a flat bed about 8 m wide, then slopes back to the natural ground
-(wider slopes for deeper cuttings and higher embankments). No trees grow within 10 m and
-frozen ponds are dry under the track. The first 9 km is planned before any ground is built;
+asks the route, which makes a flat bed about 14 m wide, 0.3 m below the track bed so the
+ballast stands proud (wide enough that the terrain's triangles, a vertex every 2.7 m close
+up and 5.3 m further out, can't rise over the sleepers). Cuttings and embankments then have
+faces of a fixed slope (`fltSlopeSteepness`, 0.65 rise per metre across, like FloatingIslands'
+`edge_steepness`) reaching out to meet the hillside, with the foot and the top rounded off,
+so the grid never draws a knife edge. Only earthworks too deep to fit within 120 m of the
+line get steeper faces. A trodden band of grey snow (dirt below the snow line) runs about
+9 m either side; the ground colour gets it from a low moisture value there. These settings
+are on the Railway, under "Ground beside the track". No trees grow within 10 m and frozen
+ponds are dry under the track. The first 9 km is planned before any ground is built;
 after that the line stays further ahead than the ground is drawn in detail.
 
-**The track** (`game/track_mesh.gd`) is ballast (snowy grey), wooden sleepers every 0.65 m
+**The track** (`game/track_mesh.gd`) is ballast (snowy grey) with a gravel shoulder out to
+about 4 m each side, wooden sleepers every 0.65 m
 and two flat-bottom rails at standard gauge, swept along the line in 200 m chunks from 1.5 km
 behind the train to 3 km ahead. Chunks follow the terrain's floating origin.
 
@@ -158,7 +166,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 
 - `check_scripts.gd`: loads every script and shader, prints any that fail, exits 1 if any did.
 - `route_check.gd`: plans 30 km of line and checks grade and curve limits, that the ground is
-  levelled under it and free of trees, that it goes somewhere, and drives a train along it
+  levelled under it and free of trees, that the ground as the terrain cells draw it stays
+  clear of the sleepers (prints how steep and how sharply bent the earthwork sides get), that it goes somewhere, and drives a train along it
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
   --verbose --every=500` for a profile along the line.
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned

@@ -1,7 +1,9 @@
 extends SceneTree
 ## Plans the railway line headless and checks it: grade and curve limits, cuttings and
 ## embankments, height against the snow line, that the levelled ground meets the bed and no
-## trees grow on it, and drives a train along it (full power, then a brake to a stop).
+## trees grow on it, that the ground as the finest terrain cells draw it (a vertex every
+## 2.67 m, triangles split as NoiseTerrain splits them) stays clear of the sleepers, how
+## steep the cutting and embankment sides get, and drives a train along it (full power, then a brake to a stop).
 ## Exits 1 if a check fails.
 ## godot --headless --path . -s tools/route_check.gd [-- --km=30 --seed=1 --valley=4 --verbose --every=500]
 ## --mountains=N uses that type of mountains (GameSettings.ARR_MOUNTAINS, 0 to 3) and its
@@ -10,6 +12,11 @@ extends SceneTree
 
 const FLT_MAX_GRADE := 0.035
 const FLT_MIN_RADIUS := 280.0
+## m between vertices in the finest terrain cells and the next two levels out (the next one
+## also draws the edge of a finest cell that borders it).
+const ARR_GRID: Array[float] = [4096.0 / 32.0 / 48.0, 4096.0 / 16.0 / 48.0, 4096.0 / 8.0 / 48.0]
+const FLT_SLEEPER_END := 1.3 # m from the centre line.
+const FLT_SLEEPER_BOTTOM := 0.3 # m above the bed.
 
 var _intFailed := 0
 var _bolVerbose := false
@@ -72,6 +79,13 @@ func _run() -> void:
 	var fltLow := INF
 	var fltHigh := -INF
 	var fltWorstGround := 0.0
+	var arrWorstDrawn: Array[float] = [-INF, -INF, -INF]
+	var arrBuried: Array[float] = [0.0, 0.0, 0.0]
+	var fltSteepestSide := 0.0
+	var intSideSamples := 0
+	var intSteepSides := 0
+	var fltSharpest := 0.0
+	var intCreases := 0
 	var intTrees := 0
 	var fltS := 0.0
 	var vc3Start := objRoute.sample_point(0.0)
@@ -94,28 +108,89 @@ func _run() -> void:
 		if vc3P.y < resSettings.snow_line:
 			fltBelowSnow += 10.0
 		fltFurthest = maxf(fltFurthest, Vector2(vc3P.x - vc3Start.x, vc3P.z - vc3Start.z).length())
-		# The levelled ground right under the centre line and 2 m to the side.
+		# The levelled ground right under the centre line, 2 m to the side and across the shoulder.
 		var vc3Fwd := objRoute.sample_forward(fltS)
 		var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
-		for fltOff: float in [0.0, 2.0, -2.0]:
+		var fltFlat := objRoute.fltFormationHalfWidth + objRoute.fltShoulderWidth - 0.5
+		for fltOff: float in [0.0, 2.0, -2.0, fltFlat, -fltFlat]:
 			var vc3Q := vc3P + vc3Side * fltOff
-			fltWorstGround = maxf(fltWorstGround, absf(resSettings.height(vc3Q.x, vc3Q.z) - (vc3P.y - 0.05)))
+			fltWorstGround = maxf(fltWorstGround, absf(resSettings.height(vc3Q.x, vc3Q.z) - (vc3P.y - objRoute.fltFormationDrop)))
 			if resSettings.tree_moisture(vc3Q.x, vc3Q.z) > 0.0:
 				intTrees += 1
+		# The ground as the terrain cells draw it, at the sleeper ends.
+		for intG: int in ARR_GRID.size():
+			for fltOff: float in [FLT_SLEEPER_END, -FLT_SLEEPER_END]:
+				var vc3Q := vc3P + vc3Side * fltOff
+				var fltOver := _drawn_height(resSettings, vc3Q.x, vc3Q.z, ARR_GRID[intG]) - vc3P.y
+				arrWorstDrawn[intG] = maxf(arrWorstDrawn[intG], fltOver)
+				if fltOver > FLT_SLEEPER_BOTTOM:
+					arrBuried[intG] += 5.0
+		# The sides of the earthworks every 50 m, out to where the ground is natural again:
+		# how steep (where steeper than the hillside was) and how sharp the bends in them are
+		# (a sharp crease along a diagonal is what the grid draws as jagged teeth).
+		if int(fltS) % 50 == 0:
+			for fltDir: float in [1.0, -1.0]:
+				var arrH: Array[float] = []
+				var arrN: Array[float] = []
+				var fltD := fltFlat - 2.0
+				while fltD <= RailRoute.FLT_REACH + 2.0:
+					var vc3A := vc3P + vc3Side * (fltD * fltDir)
+					arrH.append(resSettings.height(vc3A.x, vc3A.z))
+					arrN.append(resSettings.natural_height(vc3A.x, vc3A.z))
+					fltD += 2.0
+				for intK: int in range(1, arrH.size() - 1):
+					if absf(arrH[intK] - arrN[intK]) < 0.5:
+						continue
+					intSideSamples += 1
+					var fltRise := absf(arrH[intK + 1] - arrH[intK]) / 2.0
+					if fltRise > absf(arrN[intK + 1] - arrN[intK]) / 2.0 + 0.02:
+						fltSteepestSide = maxf(fltSteepestSide, fltRise)
+						if fltRise > 1.0:
+							intSteepSides += 1
+					var fltCrease := absf(arrH[intK + 1] - 2.0 * arrH[intK] + arrH[intK - 1]) - absf(arrN[intK + 1] - 2.0 * arrN[intK] + arrN[intK - 1])
+					fltSharpest = maxf(fltSharpest, fltCrease)
+					if fltCrease > 0.5:
+						intCreases += 1
 		fltS += 10.0
 	print("[route_check] length %.1f km, %.1f km from the start in a straight line" % [fltLength / 1000.0, fltFurthest / 1000.0])
 	print("[route_check] bed %.0f m to %.0f m, %.0f%% below the snow line (%.0f m)" % [fltLow, fltHigh, fltBelowSnow * 100.0 / fltLength, resSettings.snow_line])
 	print("[route_check] steepest grade %.2f%% (limit %.1f%%), tightest curve %.0f m radius (limit %.0f m)" % [fltMaxGrade * 100.0, FLT_MAX_GRADE * 100.0, 1.0 / maxf(fltMaxCurve, 0.00001), FLT_MIN_RADIUS])
 	print("[route_check] deepest cutting %.1f m, highest embankment %.1f m; %.1f%% of the line over 12 m, %.1f%% over 25 m" % [fltMaxCut, fltMaxFill, fltBigEarthworks * 100.0 / fltLength, fltHugeEarthworks * 100.0 / fltLength])
 	print("[route_check] levelled ground off the bed by up to %.2f m; %d tree spots on the line" % [fltWorstGround, intTrees])
+	for intG: int in ARR_GRID.size():
+		print("[route_check] ground drawn with a vertex every %.1f m: up to %.2f m above the bed at the sleeper ends; over the sleeper bottoms (%.2f m) on %.2f%% of the line" % [
+			ARR_GRID[intG], arrWorstDrawn[intG], FLT_SLEEPER_BOTTOM, arrBuried[intG] * 100.0 / fltLength])
+	print("[route_check] earthwork sides: steepest %.2f rise per m across where steeper than the hillside was (limit %.2f, plus the hillside's own slope); %.1f%% of side samples over 1.0" % [
+		fltSteepestSide, objRoute.fltSlopeSteepness, float(intSteepSides) * 100.0 / maxf(float(intSideSamples), 1.0)])
+	print("[route_check] earthwork creases: sharpest bend %.2f m over 4 m beyond the hillside's own; %.2f%% of side samples over 0.5 m" % [
+		fltSharpest, float(intCreases) * 100.0 / maxf(float(intSideSamples), 1.0)])
 	_expect(fltMaxGrade <= FLT_MAX_GRADE + 0.0005, "grade within the limit")
 	_expect(fltMaxCurve <= 1.0 / FLT_MIN_RADIUS + 0.00001, "curves within the limit")
 	_expect(fltWorstGround < 0.05, "ground levelled under the track")
+	_expect(arrBuried[0] == 0.0 and arrBuried[1] == 0.0, "drawn ground clear of the sleepers (finest two levels)")
 	_expect(intTrees == 0, "no trees on the track")
 	_expect(fltFurthest > fltLength * 0.3, "line goes somewhere (does not curl up)")
 	_drive(objRoute)
 	print("[route_check] %s" % ["all checks passed" if _intFailed == 0 else "%d checks FAILED" % _intFailed])
 	quit(1 if _intFailed > 0 else 0)
+
+
+## Ground height as NoiseTerrain cells draw it: vertices every fltGrid metres on
+## the world grid, each square split from its (+x, z) corner to its (x, +z) corner.
+func _drawn_height(resSettings: SnowMountainSettings, fltX: float, fltZ: float, fltGrid: float) -> float:
+	var fltGx := fltX / fltGrid
+	var fltGz := fltZ / fltGrid
+	var fltX0 := floorf(fltGx)
+	var fltZ0 := floorf(fltGz)
+	var fltFx := fltGx - fltX0
+	var fltFz := fltGz - fltZ0
+	var fltH10 := resSettings.height((fltX0 + 1.0) * fltGrid, fltZ0 * fltGrid)
+	var fltH01 := resSettings.height(fltX0 * fltGrid, (fltZ0 + 1.0) * fltGrid)
+	if fltFx + fltFz <= 1.0:
+		var fltH00 := resSettings.height(fltX0 * fltGrid, fltZ0 * fltGrid)
+		return fltH00 + fltFx * (fltH10 - fltH00) + fltFz * (fltH01 - fltH00)
+	var fltH11 := resSettings.height((fltX0 + 1.0) * fltGrid, (fltZ0 + 1.0) * fltGrid)
+	return fltH11 + (1.0 - fltFx) * (fltH01 - fltH11) + (1.0 - fltFz) * (fltH10 - fltH11)
 
 
 ## Full power from a stand for 6 minutes, then brake to a stop; the same sums as Train.

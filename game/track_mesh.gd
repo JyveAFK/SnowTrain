@@ -2,8 +2,9 @@ class_name TrackMesh
 extends RefCounted
 ## Builds one chunk of track (a stretch of a RailRoute) as a mesh with three surfaces:
 ## ballast, sleepers and two rails, swept along the line every FLT_SAMPLE metres.
-## Heights are relative to the route's bed (the levelled ground): the ballast is buried a
-## little at its edges, sleepers sit on it and the rail tops are FLT_RAIL_TOP above the bed.
+## Heights are relative to the route's bed (the levelled ground sits RailRoute.fltFormationDrop
+## below it): the ballast's shoulders dip under the ground at their edges, sleepers sit on
+## the ballast and the rail tops are FLT_RAIL_TOP above the bed.
 ##
 ## Drop it in: you don't; the Railway node calls build() for each chunk. Vertices are made
 ## relative to vc2At (world x, z of the chunk's own origin) so they stay precise far from
@@ -16,7 +17,11 @@ const FLT_RAIL_TOP := 0.6 # m above the bed (where the wheels run).
 const FLT_RAIL_OFFSET := 0.7535 # m from the centre line to each rail's centre (1435 mm gauge).
 
 ## Ballast cross-section (metres across, metres up from the bed), left to right over the top.
-const ARR_BALLAST: Array[Vector2] = [Vector2(-2.75, -0.3), Vector2(-1.75, 0.3), Vector2(-1.4, 0.33), Vector2(1.4, 0.33), Vector2(1.75, 0.3), Vector2(2.75, -0.3)]
+## Past the ballast's foot a gravel shoulder runs out to about 4 m each side, a little above
+## the levelled ground (RailRoute.fltFormationDrop, 0.3 m below the bed), then dips under it,
+## so it covers any raggedness where the ground mesh meets the track.
+const ARR_BALLAST: Array[Vector2] = [Vector2(-4.5, -0.6), Vector2(-3.9, -0.22), Vector2(-2.6, -0.15), Vector2(-1.75, 0.3), Vector2(-1.4, 0.33),
+		Vector2(1.4, 0.33), Vector2(1.75, 0.3), Vector2(2.6, -0.15), Vector2(3.9, -0.22), Vector2(4.5, -0.6)]
 ## Rail cross-section (flat-bottom rail), clockwise from the left of the foot, up from the
 ## sleeper top. Closed.
 const ARR_RAIL: Array[Vector2] = [Vector2(-0.07, 0.0), Vector2(-0.07, 0.015), Vector2(-0.012, 0.035), Vector2(-0.012, 0.115),

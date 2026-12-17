@@ -34,6 +34,17 @@ signal route_ready
 ## Milliseconds per frame spent planning more line.
 @export var fltPlanBudgetMs: float = 2.0
 
+@export_group("Ground beside the track")
+## Extra flat ground beyond the ballast (m each side); keep it at least one terrain vertex
+## spacing (2.7 m) so the ground mesh can't rise over the sleepers.
+@export var fltShoulderWidth: float = 3.0
+## How far the levelled ground sits below the bed (m).
+@export var fltFormationDrop: float = 0.3
+## Steepest side of a cutting or embankment (rise over run); lower is smoother and wider.
+@export_range(0.2, 1.5) var fltSlopeSteepness: float = 0.65
+## Where the trodden band beside the line fades out (m from the centre line).
+@export var fltTrodHalfWidth: float = 9.0
+
 @export_group("Track")
 ## Metres of track per chunk.
 @export var fltChunkLength: float = 200.0
@@ -96,6 +107,10 @@ func _begin() -> void:
 		push_warning("Railway: the ground is already being built; the first cells will not be levelled.")
 	var intStart := Time.get_ticks_msec()
 	objRoute = make_route(resSettings, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost)
+	objRoute.fltShoulderWidth = fltShoulderWidth
+	objRoute.fltFormationDrop = fltFormationDrop
+	objRoute.fltSlopeSteepness = fltSlopeSteepness
+	objRoute.fltTrodHalfWidth = fltTrodHalfWidth
 	var intNextKm := 1
 	while objRoute.get_length() < fltPlanAhead:
 		objRoute.plan_step()

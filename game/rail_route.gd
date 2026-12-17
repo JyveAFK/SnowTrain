@@ -25,12 +25,14 @@ extends RefCounted
 
 const FLT_STEP := 10.0 # m between route nodes.
 const FLT_BUCKET := 64.0 # m, grid square for looking up the track near a point.
-const FLT_REACH := 80.0 # m, furthest from the centre line that the track changes the ground.
+const FLT_REACH := 120.0 # m, furthest from the centre line that the track changes the ground.
 const INT_COMMIT := 5 # Nodes laid per look-ahead choice.
 const FLT_LOOK_STEP := 25.0 # m between look-ahead samples.
 const INT_LOOK_SAMPLES := 12 # Samples per look-ahead curve (three curves, 900 m in all).
 const INT_BED_LOOK := 30 # Nodes of ground ahead used for the bed height (300 m).
 const INT_BED_BACK := 20 # And behind (200 m).
+const FLT_FACE_FOOT := 6.0 # m over which a cutting or embankment face steepens from flat.
+const FLT_FACE_ROUND := 8.0 # m, how much the line where a face meets the hillside is rounded.
 const INT_STRIDE := 7 # Floats per segment in a bucket: ax, az, bx, bz, bed a, bed b, index.
 
 # Planner settings (the Railway copies its exports in before start()).
@@ -38,7 +40,21 @@ var intSeed := 1
 var fltMaxGrade := 0.035 # Rise over run.
 var fltMinRadius := 280.0 # m
 var fltGradeEase := 0.002 # Most the grade changes per node (vertical curves).
-var fltFormationHalfWidth := 4.2 # m each side of the centre line where the ground is flat.
+var fltFormationHalfWidth := 4.2 # m each side of the centre line under the ballast and its shoulder.
+## Extra flat ground beyond the formation (m each side). At least one terrain vertex spacing
+## (2.7 m in the finest cells), so a ground triangle can't reach from the bed up onto the
+## cutting slope and lift its surface over the sleeper ends.
+var fltShoulderWidth := 3.0
+## How far the levelled ground sits below the bed (m), so the ballast stands proud of it.
+var fltFormationDrop := 0.3
+## Slope of a cutting or embankment face (rise over run). Like FloatingIslands'
+## edge_steepness: the face reaches out as far as it needs to keep to it, so the terrain
+## grid never draws a knife edge (jagged teeth along the top). Only the deepest earthworks,
+## whose faces would reach past FLT_REACH, get steeper than this.
+var fltSlopeSteepness := 0.65
+## Width of the trodden band either side of the line in the ground colour (m from the centre
+## line where it fades out, see SnowMountainSettings.moisture()).
+var fltTrodHalfWidth := 9.0
 var fltTreeClearance := 10.0 # m each side kept free of trees.
 var fltSnowLine := 1000.0 # m, the planner prefers to stay above this.
 var fltWander := 1.1 # Radians the preferred heading drifts either way.
@@ -355,18 +371,42 @@ func bed_query(fltX: float, fltZ: float) -> Vector2:
 	return Vector2(fltBest, fltBestBed)
 
 
-## The ground at a world point once the track bed is levelled in: flat across the formation,
-## then easing back to the natural height fltH over a slope that is wider the deeper the
-## cutting or the higher the embankment.
+## The ground at a world point once the track bed is levelled in: flat across the formation
+## and its shoulder (fltFormationDrop below the bed), then a cutting or embankment face at
+## fltSlopeSteepness out to where it meets the natural ground fltH. The foot of the face and
+## the line where it meets the hillside are rounded off (no knife edges for the terrain grid
+## to draw as jagged teeth). A face too deep to reach the hillside within FLT_REACH is made
+## steeper so it does.
 func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
 	var vc2Q := bed_query(fltX, fltZ)
 	if vc2Q.x >= FLT_REACH:
 		return fltH
-	var fltFormation := vc2Q.y - 0.05
-	var fltWidth := fltFormationHalfWidth + 3.0 + 1.6 * minf(absf(fltH - fltFormation), 45.0)
-	if vc2Q.x >= fltWidth:
-		return fltH
-	return lerpf(fltFormation, fltH, smoothstep(fltFormationHalfWidth, fltWidth, vc2Q.x))
+	var fltFormation := vc2Q.y - fltFormationDrop
+	var fltOut := vc2Q.x - (fltFormationHalfWidth + fltShoulderWidth)
+	if fltOut <= 0.0:
+		return fltFormation
+	var fltDepth := fltH - fltFormation # + cutting, - embankment.
+	var fltRoom := FLT_REACH - (fltFormationHalfWidth + fltShoulderWidth) - FLT_FACE_FOOT - FLT_FACE_ROUND
+	var fltSteep := maxf(fltSlopeSteepness, absf(fltDepth) / fltRoom)
+	# The face, eased in over its first FLT_FACE_FOOT metres so the foot is not a crease.
+	var fltRun := fltOut * fltOut / (2.0 * FLT_FACE_FOOT) if fltOut < FLT_FACE_FOOT else fltOut - FLT_FACE_FOOT * 0.5
+	var fltFace := fltRun * fltSteep
+	# Rounded where the face meets the hillside (smooth min / max).
+	var fltK := clampf(absf(fltDepth), 0.01, FLT_FACE_ROUND)
+	if fltDepth >= 0.0:
+		return _smooth_min(fltH, fltFormation + fltFace, fltK)
+	return -_smooth_min(-fltH, -(fltFormation - fltFace), fltK)
+
+
+static func _smooth_min(fltA: float, fltB: float, fltK: float) -> float:
+	var fltT := maxf(fltK - absf(fltA - fltB), 0.0) / fltK
+	return minf(fltA, fltB) - fltT * fltT * fltK * 0.25
+
+
+## 1 on the trodden band beside the line, fading to 0 at fltTrodHalfWidth.
+func trodden(fltX: float, fltZ: float) -> float:
+	var fltD := bed_query(fltX, fltZ).x
+	return smoothstep(fltTrodHalfWidth, fltFormationHalfWidth + 0.5, fltD)
 
 
 ## True within fltTreeClearance of the track (no trees are grown there).
