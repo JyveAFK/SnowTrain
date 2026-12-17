@@ -1,16 +1,16 @@
 class_name ViewHud
 extends Label
-## On-screen read-out for looking round the mountains: frame rate, build progress, where you
-## are, the ground height under you against the snow line, and the controls.
+## On-screen read-out: frame rate, build progress, the train (speed, lever, grade, distance,
+## height against the snow line), the camera, and the controls.
 ## [ and ] move the drawn snow line down / up by `fltSnowLineStep` while you look (only the
 ## ground colour moves; trees keep to the settings' tree_line). The value is printed so you
 ## can copy it into game/mountains.tres (snow_line).
 ##
-## Drop it in: a Label under a CanvasLayer in the main scene, with `nodTerrain` and
-## `nodCamera` pointed at the NoiseTerrain and the camera.
+## Drop it in: a Label under a CanvasLayer in the main scene, with `nodTerrain` pointed at
+## the NoiseTerrain and `nodTrain` at the Train (optional). It reads whichever camera is in use.
 
 @export var nodTerrain: NoiseTerrain
-@export var nodCamera: Camera3D
+@export var nodTrain: Train
 @export var fltSnowLineStep: float = 25.0 # m per key press.
 
 var _intDone := 0
@@ -38,18 +38,35 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 
 
 func _process(_fltDelta: float) -> void:
-	if nodTerrain == null or nodCamera == null:
+	if nodTerrain == null:
 		return
-	var vc3World := nodTerrain.to_world(nodCamera.global_position)
+	var camNow := get_viewport().get_camera_3d()
+	if camNow == null:
+		return
 	var strState := "ready"
 	if nodTerrain.is_loading():
 		strState = "building the mountains %d / %d (%d%%)" % [_intDone, _intTotal, _intDone * 100 / maxi(_intTotal, 1)]
-	var strGround := ""
-	if nodTerrain.get_cell_count() > 0:
-		var fltGround := nodTerrain.get_height(nodCamera.global_position.x, nodCamera.global_position.z)
-		var fltAbove := fltGround - _fltSnowLine
-		strGround = "ground %.0f m, %.0f m %s the snow line" % [fltGround, absf(fltAbove), "above" if fltAbove >= 0.0 else "below"]
-	var fltSpeed := (nodCamera as FlyCamera).fltSpeed if nodCamera is FlyCamera else 0.0
-	text = "%d fps   %s\nposition %.0f, %.0f   height %.0f m   %s\nsnow line %.0f m ([ / ] to move)   fly speed %.0f m/s\nRight mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: speed" % [
-		Engine.get_frames_per_second(), strState, vc3World.x, vc3World.z, vc3World.y, strGround,
-		_fltSnowLine, fltSpeed]
+	var arrLines: Array[String] = ["%d fps   %s" % [Engine.get_frames_per_second(), strState]]
+	if nodTrain != null and nodTrain.visible:
+		var objDrive := nodTrain.objDrive
+		var strLever := "coast"
+		if objDrive.fltLever > 0.01:
+			strLever = "power %d%%" % roundi(objDrive.fltLever * 100.0)
+		elif objDrive.fltLever < -0.01:
+			strLever = "brake %d%%" % roundi(-objDrive.fltLever * 100.0)
+		var objRoute := nodTrain.nodRailway.objRoute
+		var fltGrade := objRoute.grade_at(objDrive.fltDistance) * float(objDrive.intDirection) * 100.0
+		var fltRail := objRoute.sample_point(objDrive.fltDistance).y
+		var fltAbove := fltRail - _fltSnowLine
+		arrLines.append("%3.0f km/h %s   %s   %s %.1f%%   %.2f km along the line" % [
+			objDrive.fltSpeed * 3.6, "forwards" if objDrive.intDirection > 0 else "BACKWARDS", strLever,
+			"uphill" if fltGrade > 0.05 else ("downhill" if fltGrade < -0.05 else "level"), absf(fltGrade), objDrive.fltDistance / 1000.0])
+		arrLines.append("track %.0f m up, %.0f m %s the snow line ([ / ] to move it to %.0f m)" % [fltRail, absf(fltAbove), "above" if fltAbove >= 0.0 else "below", _fltSnowLine])
+	if camNow is FlyCamera:
+		var vc3World := nodTerrain.to_world(camNow.global_position)
+		arrLines.append("flying at %.0f, %.0f, %.0f m up, %.0f m/s" % [vc3World.x, vc3World.z, vc3World.y, (camNow as FlyCamera).fltSpeed])
+		arrLines.append("Right mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: fly speed   C: back to the train")
+	else:
+		arrLines.append("W / S: power up / down (down past coast = brake)   Space: brake   X: coast   R: change direction when stopped")
+		arrLines.append("Right mouse: look round   Wheel: closer / further   V: keep the view   C: fly camera")
+	text = "\n".join(arrLines)
