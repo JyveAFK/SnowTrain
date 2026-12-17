@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/train_car.gd" id="1_cd5s7"]
+[ext_resource type="Script" path="res://game/engine_smoke.gd" id="2_smoke"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bdm56"]
 albedo_color = Color(0.06, 0.06, 0.07, 1)
@@ -794,3 +795,7 @@ mesh = SubResource("BoxMesh_3fi4v")
 [node name="Coupling rod2" type="MeshInstance3D" parent="." unique_id=737478388]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.065, 0.75, -0.75)
 mesh = SubResource("BoxMesh_tar2n")
+
+[node name="Smoke" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.15, -4.6)
+script = ExtResource("2_smoke")

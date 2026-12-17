@@ -1,0 +1,61 @@
+class_name OptionsMenu
+extends PanelContainer
+## The options card: engine smoke, chase camera distance, detail, the on-screen read-out and
+## fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
+## detail, camera and read-out take effect from the next ride. Follows SolarPunk Glider's
+## options card.
+##
+## Drop it in: the title menu makes one and listens for `closed`.
+
+signal closed
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_theme_stylebox_override("panel", Ui.card_style(0.92))
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BOTH
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	custom_minimum_size = Vector2(620.0, 0.0)
+	var vbxOuter := VBoxContainer.new()
+	vbxOuter.add_theme_constant_override("separation", 12)
+	add_child(vbxOuter)
+	vbxOuter.add_child(Ui.title("Options", 36))
+
+	vbxOuter.add_child(Ui.row("Engine smoke", Ui.options(GameSettings.ARR_SMOKE_NAMES, GameSettings.intSmoke, func(intI: int) -> void:
+		GameSettings.intSmoke = intI
+		_changed())))
+	vbxOuter.add_child(Ui.row("Chase camera", Ui.options(GameSettings.ARR_CAMERA_NAMES, GameSettings.intCameraDistance, func(intI: int) -> void:
+		GameSettings.intCameraDistance = intI
+		_changed())))
+	vbxOuter.add_child(Ui.row("Detail", Ui.options(GameSettings.ARR_DETAIL_NAMES, GameSettings.intDetail, func(intI: int) -> void:
+		GameSettings.intDetail = intI
+		_changed())))
+	var chkReadout := CheckBox.new()
+	chkReadout.text = "Show the read-out (speed, lever, grade)"
+	chkReadout.button_pressed = GameSettings.bolShowReadout
+	chkReadout.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolShowReadout = bolOn
+		_changed())
+	vbxOuter.add_child(chkReadout)
+	if not OS.has_feature("web"):
+		var chkFullscreen := CheckBox.new()
+		chkFullscreen.text = "Fullscreen"
+		chkFullscreen.button_pressed = GameSettings.bolFullscreen
+		chkFullscreen.toggled.connect(func(bolOn: bool) -> void:
+			GameSettings.bolFullscreen = bolOn
+			_changed())
+		vbxOuter.add_child(chkFullscreen)
+	vbxOuter.add_child(Ui.text("Detail sets how far the mountains are drawn in fine detail,\nfrom the next ride. The smoke changes at once.", 15))
+
+	var btnBack := Ui.button("Back", func() -> void: closed.emit(), 50.0)
+	vbxOuter.add_child(btnBack)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			btnBack.grab_focus.call_deferred())
+
+
+func _changed() -> void:
+	GameSettings.apply()
+	GameSettings.save_settings()

@@ -1,0 +1,170 @@
+class_name EngineSmoke
+extends GPUParticles3D
+## Soft puffs of smoke and steam from the loco's chimney. They are left behind in the world
+## as the train moves, so they trail back over the carriages and drift off on the breeze.
+## Reacts to the driving: a lazy white wisp when standing or coasting, grey puffs in time
+## with the wheels (four chuffs a turn of the driving wheels) when working, more and
+## faster the harder the lever is pushed, blending into a steady plume at speed.
+## The Smoke option (GameSettings.intSmoke) thins it or turns it off.
+##
+## Drop it in: a GPUParticles3D under the loco at the top of the chimney with this script
+## (game/loco.tscn has one, "Smoke"). It finds the Train above it by itself; with no Train
+## (the title screen) it puffs as if working at `fltWorkWithoutTrain`. Everything it needs
+## (process and draw materials) is made in code unless you set your own.
+
+@export_group("Look")
+## Most puffs alive at once.
+@export var intMaxPuffs: int = 260
+## Seconds a puff lasts.
+@export var fltPuffLife: float = 8.0
+## Puff size as it leaves the chimney, and how many times bigger it grows (m).
+@export var fltPuffSize: float = 1.8
+@export var fltPuffGrowth: float = 4.0
+## Colour when idling (mostly steam) and when working hard (smoke).
+@export var colIdle: Color = Color(0.96, 0.96, 0.98, 0.75)
+@export var colWorking: Color = Color(0.55, 0.55, 0.58, 0.9)
+## Steady breeze the puffs drift on (m/s², world).
+@export var vc3Breeze: Vector3 = Vector3(0.5, 0.0, 0.25)
+
+@export_group("Driving")
+## Share of the puffs sent up when idling (0 to 1).
+@export_range(0.0, 1.0) var fltIdleAmount: float = 0.18
+## Speed puffs leave the chimney idling and at full power (m/s).
+@export var fltIdleSpeed: float = 1.3
+@export var fltWorkingSpeed: float = 6.5
+## Radius of the driving wheels (m), for the chuff beat.
+@export var fltDriverRadius: float = 0.75
+## Chuffs per second above which the beat blurs into a steady plume.
+@export var fltBlurChuffs: float = 7.0
+## How hard the engine works when there is no Train (title screen), 0 to 1, and how fast
+## it pretends to go (m/s) for the beat.
+@export_range(0.0, 1.0) var fltWorkWithoutTrain: float = 0.0
+@export var fltSpeedWithoutTrain: float = 0.0
+
+var _nodTrain: Train
+var _matProcess: ParticleProcessMaterial
+var _fltPhase := 0.0 # Chuff beat, in chuffs.
+
+
+func _ready() -> void:
+	GameSettings.setup()
+	local_coords = false # Puffs stay where they were let go, so they trail behind.
+	amount = intMaxPuffs
+	lifetime = fltPuffLife
+	preprocess = 2.0
+	fixed_fps = 0
+	draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Room for puffs left well behind a moving train (local box, the node is on the loco).
+	visibility_aabb = AABB(Vector3(-250.0, -30.0, -250.0), Vector3(500.0, 150.0, 500.0))
+	if process_material == null:
+		process_material = _make_process_material()
+	_matProcess = process_material as ParticleProcessMaterial
+	if draw_pass_1 == null:
+		draw_pass_1 = _make_puff_mesh()
+	var nodUp := get_parent()
+	while nodUp != null and not (nodUp is Train):
+		nodUp = nodUp.get_parent()
+	_nodTrain = nodUp as Train
+
+
+func _process(fltDelta: float) -> void:
+	var fltAmount: float = GameSettings.ARR_SMOKE_AMOUNT[GameSettings.intSmoke]
+	emitting = fltAmount > 0.0
+	if not emitting or _matProcess == null:
+		return
+	var fltWork := fltWorkWithoutTrain
+	var fltSpeed := fltSpeedWithoutTrain
+	if _nodTrain != null:
+		fltWork = _nodTrain.objDrive.fltPowerNow
+		fltSpeed = _nodTrain.objDrive.fltSpeed
+	# Four chuffs per turn of the driving wheels.
+	var fltChuffRate := fltSpeed / (TAU * fltDriverRadius) * 4.0
+	_fltPhase = fposmod(_fltPhase + fltChuffRate * fltDelta, 1.0)
+	var fltPulse := pow(0.5 + 0.5 * cos(TAU * _fltPhase), 6.0) # A short burst each chuff.
+	# The beat shows while working, and blurs into a steady plume as the chuffs get quick.
+	var fltBeat := fltWork * clampf(1.0 - fltChuffRate / fltBlurChuffs, 0.0, 1.0) * clampf(fltChuffRate * 2.0, 0.0, 1.0)
+	var fltRate := lerpf(fltIdleAmount, 1.0, fltWork)
+	fltRate *= lerpf(1.0, 0.1 + 1.8 * fltPulse, fltBeat)
+	amount_ratio = clampf(fltRate * fltAmount, 0.0, 1.0)
+	var fltOut := lerpf(fltIdleSpeed, fltWorkingSpeed, fltWork) * (1.0 + fltPulse * fltBeat * 0.8)
+	_matProcess.initial_velocity_min = fltOut * 0.8
+	_matProcess.initial_velocity_max = fltOut * 1.2
+	_matProcess.color = colIdle.lerp(colWorking, fltWork)
+
+
+func _make_process_material() -> ParticleProcessMaterial:
+	var matNew := ParticleProcessMaterial.new()
+	matNew.direction = Vector3.UP
+	matNew.spread = 10.0
+	matNew.initial_velocity_min = fltIdleSpeed * 0.8
+	matNew.initial_velocity_max = fltIdleSpeed * 1.2
+	matNew.gravity = Vector3(0.0, 1.0, 0.0) + vc3Breeze # Warm smoke rises, then drifts.
+	matNew.damping_min = 0.6
+	matNew.damping_max = 1.0
+	matNew.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	matNew.emission_sphere_radius = 0.2
+	matNew.angle_min = -180.0
+	matNew.angle_max = 180.0
+	matNew.angular_velocity_min = -20.0
+	matNew.angular_velocity_max = 20.0
+	# The curve runs 0 to 1 (the full grown size), so scale_min / max are the grown size.
+	matNew.scale_min = fltPuffSize * fltPuffGrowth * 0.8
+	matNew.scale_max = fltPuffSize * fltPuffGrowth * 1.2
+	var crvGrow := Curve.new()
+	crvGrow.add_point(Vector2(0.0, 0.6 / fltPuffGrowth))
+	crvGrow.add_point(Vector2(0.25, 0.45))
+	crvGrow.add_point(Vector2(1.0, 1.0))
+	var texGrow := CurveTexture.new()
+	texGrow.curve = crvGrow
+	matNew.scale_curve = texGrow
+	# Fades in quickly, thins out slowly.
+	var grdFade := Gradient.new()
+	grdFade.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	grdFade.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	grdFade.add_point(0.06, Color(1.0, 1.0, 1.0, 1.0))
+	grdFade.add_point(0.5, Color(0.97, 0.97, 0.98, 0.75))
+	var texFade := GradientTexture1D.new()
+	texFade.gradient = grdFade
+	matNew.color_ramp = texFade
+	matNew.color = colIdle
+	matNew.turbulence_enabled = true
+	matNew.turbulence_noise_strength = 0.6
+	matNew.turbulence_noise_scale = 6.0
+	matNew.turbulence_influence_min = 0.02
+	matNew.turbulence_influence_max = 0.06
+	return matNew
+
+
+## A camera-facing quad with a soft round puff on it, lit by the sun so it takes the time
+## of day's colour.
+func _make_puff_mesh() -> QuadMesh:
+	var texPuff := GradientTexture2D.new()
+	texPuff.fill = GradientTexture2D.FILL_RADIAL
+	texPuff.fill_from = Vector2(0.5, 0.5)
+	texPuff.fill_to = Vector2(0.5, 0.0)
+	texPuff.width = 64
+	texPuff.height = 64
+	var grdPuff := Gradient.new()
+	grdPuff.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	grdPuff.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	grdPuff.add_point(0.45, Color(1.0, 1.0, 1.0, 0.8))
+	grdPuff.add_point(0.75, Color(1.0, 1.0, 1.0, 0.3))
+	texPuff.gradient = grdPuff
+	var matPuff := StandardMaterial3D.new()
+	matPuff.albedo_texture = texPuff
+	matPuff.vertex_color_use_as_albedo = true
+	matPuff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matPuff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	matPuff.billboard_keep_scale = true # Or the puffs never grow.
+	matPuff.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	matPuff.disable_receive_shadows = true
+	matPuff.roughness = 1.0
+	matPuff.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	matPuff.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP # Soft, as light passes through.
+	matPuff.proximity_fade_enabled = true
+	matPuff.proximity_fade_distance = 1.5
+	var mshQuad := QuadMesh.new()
+	mshQuad.size = Vector2.ONE
+	mshQuad.material = matPuff
+	return mshQuad

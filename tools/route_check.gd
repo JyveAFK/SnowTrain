@@ -4,6 +4,9 @@ extends SceneTree
 ## trees grow on it, and drives a train along it (full power, then a brake to a stop).
 ## Exits 1 if a check fails.
 ## godot --headless --path . -s tools/route_check.gd [-- --km=30 --seed=1 --valley=4 --verbose --every=500]
+## --mountains=N uses that type of mountains (GameSettings.ARR_MOUNTAINS, 0 to 3) and its
+## planner valley preference (unless --valley is given); --world-seed=N sets the terrain seed
+## (game/mountains.tres has 3). The title screen uses the same number for both seeds.
 
 const FLT_MAX_GRADE := 0.035
 const FLT_MIN_RADIUS := 280.0
@@ -20,7 +23,9 @@ func _init() -> void:
 func _run() -> void:
 	var fltKm := 30.0
 	var intSeed := 1
-	var fltValley := 4.0
+	var fltValley := -1.0
+	var intMountains := -1
+	var intWorldSeed := -1
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--km="):
 			fltKm = float(strArg.trim_prefix("--km="))
@@ -32,7 +37,18 @@ func _run() -> void:
 			fltValley = float(strArg.trim_prefix("--valley="))
 		if strArg.begins_with("--seed="):
 			intSeed = int(strArg.trim_prefix("--seed="))
+		if strArg.begins_with("--mountains="):
+			intMountains = int(strArg.trim_prefix("--mountains="))
+		if strArg.begins_with("--world-seed="):
+			intWorldSeed = int(strArg.trim_prefix("--world-seed="))
 	var resSettings: SnowMountainSettings = load("res://game/mountains.tres")
+	if intMountains >= 0 or intWorldSeed >= 0:
+		resSettings = resSettings.duplicate(true) as SnowMountainSettings
+		GameSettings.configure_world(resSettings, intWorldSeed if intWorldSeed >= 0 else resSettings.seed, intMountains if intMountains >= 0 else 1)
+	if fltValley < 0.0:
+		fltValley = GameSettings.planner_valley_cost(intMountains if intMountains >= 0 else 1)
+	print("[route_check] terrain seed %d, route seed %d, %s, valley preference %.1f" % [resSettings.seed, intSeed,
+		GameSettings.ARR_MOUNTAIN_NAMES[intMountains if intMountains >= 0 else 1].get_slice(":", 0), fltValley])
 	await resSettings.prepare()
 	var objRoute := Railway.make_route(resSettings, intSeed, Vector2.ZERO, FLT_MAX_GRADE, FLT_MIN_RADIUS, fltValley)
 	var intStart := Time.get_ticks_msec()

@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://game/loco.tscn" id="11_loco"]
 [ext_resource type="PackedScene" path="res://game/carriage.tscn" id="12_carriage"]
 [ext_resource type="Script" path="res://game/chase_camera.gd" id="13_chase"]
+[ext_resource type="Script" path="res://game/main.gd" id="14_main"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -72,7 +73,14 @@ albedo_color = Color(0.45, 0.4, 0.37, 1)
 metallic = 0.6
 roughness = 0.4
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodReadout")]
+script = ExtResource("14_main")
+nodTerrain = NodePath("NoiseTerrain")
+nodRailway = NodePath("Railway")
+nodSun = NodePath("Sun")
+nodEnvironment = NodePath("WorldEnvironment")
+nodChaseCamera = NodePath("ChaseCamera")
+nodReadout = NodePath("HUD/Info")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")

@@ -1,0 +1,395 @@
+class_name TitleScene
+extends Node3D
+## The title screen: the little train standing at the start of the line, a wisp of steam
+## from its chimney, the camera slowly circling it, and the title menu on the left.
+## The view is the real place for the chosen seed and type of mountains: the same world
+## settings and route planner as the ride (GameSettings, RailRoute), so the line, the
+## ground round the train and the mountains behind change as you change the choices
+## (rebuilt on a worker thread a moment after you stop changing them). The time of day
+## eases the sun and sky across. All aboard saves the choices and loads the main scene.
+##
+## Drop it in: this script on the title scene's root (game/title.tscn). The Sun,
+## WorldEnvironment, NoiseTerrainSky and camera are the scene's own nodes, set in the editor;
+## this script only sets the sun's angle and colour and the sky colours for the time of day
+## (GameSettings.apply_time) and moves the camera. Put the train cars (TrainCar scenes, loco
+## first) under the node `nodCars` points at.
+##
+## The ground here is one mesh in rings round the train, fine near it and coarse far off,
+## drawn with the game's snow shader; trees are scattered within `fltTreeRadius`.
+
+const STR_MAIN_SCENE := "res://game/main.tscn"
+
+@export var nodSun: DirectionalLight3D
+@export var nodEnvironment: WorldEnvironment
+@export var camTitle: Camera3D
+## Holds the TrainCar scenes, loco first.
+@export var nodCars: Node3D
+## The world settings the ride uses (copied, then set up for the choices).
+@export var resMountains: SnowMountainSettings = preload("res://game/mountains.tres")
+@export var shdGround: Shader = preload("res://shaders/snow_terrain.gdshader")
+@export var mshTree: Mesh
+@export var matBallast: Material
+@export var matSleeper: Material
+@export var matRail: Material
+
+@export_group("View")
+## Where the front of the loco stands, metres along the line from the buffer stop.
+@export var fltTrainAt: float = 60.0
+## Camera distance from the middle of the train, height above the rails (m), and seconds
+## for one slow circle.
+@export var fltOrbitDistance: float = 28.0
+@export var fltOrbitHeight: float = 7.0
+@export var fltOrbitTime: float = 150.0
+## How hard the loco is working while it stands (0 to 1): just a wisp.
+@export_range(0.0, 1.0) var fltSmokeWork: float = 0.08
+
+@export_group("Ground")
+## Ground drawn out to this far (m), in this many rings and spokes.
+@export var fltViewRadius: float = 24000.0
+@export var intRings: int = 112
+@export var intSpokes: int = 192
+## Spacing of the rings next to the train (m).
+@export var fltInnerSpacing: float = 2.0
+## Trees are scattered within this distance (m), at most one per this many metres.
+@export var fltTreeRadius: float = 1100.0
+@export var fltTreeSpacing: float = 13.0
+## Tree height range (m).
+@export var vc2TreeHeight: Vector2 = Vector2(9.0, 17.0)
+
+var _nodTitle: TitleMenu
+var _mshGround: MeshInstance3D
+var _mshTrack: MeshInstance3D
+var _mmiTrees: MultiMeshInstance3D
+var _matGround: ShaderMaterial
+var _arrCars: Array[TrainCar] = []
+
+var _resWorld: SnowMountainSettings # The built world's settings (read for camera clearance).
+var _objRoute: RailRoute
+var _vc2Centre := Vector2.ZERO # World x, z at the scene origin.
+var _fltTime := 0.0
+var _vc3Focus := Vector3.ZERO # Middle of the train (scene).
+var _vc3Along := Vector3.FORWARD
+
+var _intBuiltSeed := -1
+var _intBuiltType := -1
+var _fltWait := 0.0 # Seconds left before a rebuild (so spinning the seed doesn't rebuild each step).
+var _intTask := -1 # WorkerThreadPool task id, -1 = none.
+var _dicResult := {} # Filled by the worker.
+var _intTimeShown := -1
+var _dicTimeShown := {}
+var _twnTime: Tween
+var _bolLeaving := false
+
+
+func _ready() -> void:
+	GameSettings.setup()
+	for nodChild: Node in nodCars.get_children():
+		if nodChild is TrainCar:
+			_arrCars.append(nodChild as TrainCar)
+	var nodSmoke := nodCars.find_child("Smoke", true, false) as EngineSmoke
+	if nodSmoke != null:
+		nodSmoke.fltWorkWithoutTrain = fltSmokeWork
+	nodCars.visible = false
+	_matGround = _make_ground_material()
+	_mshGround = MeshInstance3D.new()
+	_mshGround.name = "Ground"
+	_mshGround.material_override = _matGround
+	add_child(_mshGround)
+	_mshTrack = MeshInstance3D.new()
+	_mshTrack.name = "Track"
+	add_child(_mshTrack)
+	_mmiTrees = MultiMeshInstance3D.new()
+	_mmiTrees.name = "Trees"
+	add_child(_mmiTrees)
+	var nodLayer := CanvasLayer.new()
+	add_child(nodLayer)
+	_nodTitle = TitleMenu.new()
+	_nodTitle.name = "TitleMenu"
+	nodLayer.add_child(_nodTitle)
+	_nodTitle.drive_pressed.connect(_on_drive)
+	_apply_time_of_day(true)
+	_start_build()
+
+
+func _exit_tree() -> void:
+	if _intTask >= 0:
+		WorkerThreadPool.wait_for_task_completion(_intTask)
+		_intTask = -1
+
+
+func _process(fltDelta: float) -> void:
+	_fltTime += fltDelta
+	if _intTimeShown != GameSettings.intTimeOfDay:
+		_apply_time_of_day(false)
+	if nodSun != null:
+		_matGround.set_shader_parameter("sun_direction", nodSun.global_transform.basis.z)
+	if GameSettings.intWorldSeed != _intBuiltSeed or GameSettings.intMountainType != _intBuiltType:
+		_fltWait -= fltDelta
+		if _fltWait <= 0.0 and _intTask < 0:
+			_start_build()
+	else:
+		_fltWait = 0.4
+	if _intTask >= 0 and WorkerThreadPool.is_task_completed(_intTask):
+		WorkerThreadPool.wait_for_task_completion(_intTask)
+		_intTask = -1
+		_show_build(_dicResult)
+	_place_camera()
+
+
+# ------------------------------------------------------------------ building the view
+
+func _start_build() -> void:
+	if _bolLeaving:
+		return
+	_intBuiltSeed = GameSettings.intWorldSeed
+	_intBuiltType = GameSettings.intMountainType
+	_fltWait = 0.4
+	var resNew := resMountains.duplicate(true) as SnowMountainSettings
+	GameSettings.configure_world(resNew, _intBuiltSeed, _intBuiltType)
+	await resNew.prepare()
+	var dicJob := {"settings": resNew, "seed": _intBuiltSeed, "valley_cost": GameSettings.planner_valley_cost(_intBuiltType)}
+	_dicResult = {}
+	_intTask = WorkerThreadPool.add_task(_build_job.bind(dicJob), false, "SnowTrain title view")
+
+
+## Runs on a worker thread: plans the start of the line and works out the ground mesh and
+## the trees. Touches nothing in the scene.
+func _build_job(dicJob: Dictionary) -> void:
+	var intStart := Time.get_ticks_msec()
+	var resWorld: SnowMountainSettings = dicJob.settings
+	var objRoute := Railway.make_route(resWorld, dicJob.seed, Vector2.ZERO, 0.035, 280.0, dicJob.valley_cost)
+	while objRoute.get_length() < fltTrainAt + 450.0:
+		objRoute.plan_step()
+	var vc3Mid := objRoute.sample_point(fltTrainAt - 20.0)
+	var vc2Centre := Vector2(vc3Mid.x, vc3Mid.z)
+
+	# Ground: rings round the centre, spaced fltInnerSpacing apart near it and growing
+	# outwards to fltViewRadius.
+	var fltK := _ring_growth()
+	var fltA := fltInnerSpacing / fltK
+	var intVerts := (intRings + 1) * intSpokes
+	var arrPos := PackedVector3Array()
+	arrPos.resize(intVerts)
+	var arrCol := PackedColorArray()
+	arrCol.resize(intVerts)
+	for intR: int in intRings + 1:
+		var fltRadius := fltA * (exp(fltK * float(intR)) - 1.0)
+		for intS: int in intSpokes:
+			var fltAng := TAU * float(intS) / float(intSpokes)
+			var fltX := cos(fltAng) * fltRadius
+			var fltZ := sin(fltAng) * fltRadius
+			var fltWx := vc2Centre.x + fltX
+			var fltWz := vc2Centre.y + fltZ
+			arrPos[intR * intSpokes + intS] = Vector3(fltX, resWorld.height(fltWx, fltWz), fltZ)
+	var arrNormal := PackedVector3Array()
+	arrNormal.resize(intVerts)
+	for intR: int in intRings + 1:
+		for intS: int in intSpokes:
+			var intI := intR * intSpokes + intS
+			var vc3Out := arrPos[mini(intR + 1, intRings) * intSpokes + intS] - arrPos[maxi(intR - 1, 0) * intSpokes + intS]
+			var vc3Round := arrPos[intR * intSpokes + (intS + 1) % intSpokes] - arrPos[intR * intSpokes + (intS + intSpokes - 1) % intSpokes]
+			var vc3N := vc3Round.cross(vc3Out).normalized() if intR > 0 else Vector3.UP
+			if vc3N.y < 0.0:
+				vc3N = -vc3N
+			arrNormal[intI] = vc3N
+			var fltWx := vc2Centre.x + arrPos[intI].x
+			var fltWz := vc2Centre.y + arrPos[intI].z
+			var fltMoist := resWorld.moisture(fltWx, fltWz)
+			arrCol[intI] = Color(fltMoist, NoiseTerrain.forest_cover(resWorld, fltMoist, arrPos[intI].y, vc3N.y), resWorld.ground_extra(fltWx, fltWz), 1.0)
+	var arrIndex := PackedInt32Array()
+	for intR: int in intRings:
+		for intS: int in intSpokes:
+			var intS1 := (intS + 1) % intSpokes
+			var intA := intR * intSpokes + intS
+			var intB := intR * intSpokes + intS1
+			var intC := (intR + 1) * intSpokes + intS
+			var intD := (intR + 1) * intSpokes + intS1
+			arrIndex.append_array([intA, intC, intB, intB, intC, intD])
+
+	# Trees: the same clumps as the ride (tree_moisture, forest_cover), kept off the line.
+	var arrTrees: Array[Transform3D] = []
+	var rngTrees := RandomNumberGenerator.new()
+	rngTrees.seed = hash(dicJob.seed)
+	var intHalf := int(fltTreeRadius / fltTreeSpacing)
+	var fltTreeScale := 1.0
+	if mshTree != null:
+		fltTreeScale = 1.0 / maxf(mshTree.get_aabb().size.y, 0.1)
+	for intJ: int in range(-intHalf, intHalf + 1):
+		for intI: int in range(-intHalf, intHalf + 1):
+			var vc2Off := Vector2(float(intI) + rngTrees.randf() - 0.5, float(intJ) + rngTrees.randf() - 0.5) * fltTreeSpacing
+			var fltRoll := rngTrees.randf()
+			var fltSize := rngTrees.randf()
+			var fltTurn := rngTrees.randf() * TAU
+			if vc2Off.length() > fltTreeRadius or vc2Off.length() < fltOrbitDistance + 16.0: # Clear round the camera's circle.
+				continue
+			var fltWx := vc2Centre.x + vc2Off.x
+			var fltWz := vc2Centre.y + vc2Off.y
+			var fltMoist := resWorld.tree_moisture(fltWx, fltWz)
+			if fltMoist <= 0.46:
+				continue
+			var fltH := resWorld.height(fltWx, fltWz)
+			var fltSx := resWorld.height(fltWx + 15.0, fltWz) - fltH
+			var fltSz := resWorld.height(fltWx, fltWz + 15.0) - fltH
+			var fltCover := NoiseTerrain.forest_cover(resWorld, fltMoist, fltH, 15.0 / sqrt(fltSx * fltSx + fltSz * fltSz + 225.0))
+			if fltCover <= 0.02 or fltRoll > pow(fltCover, 0.6):
+				continue
+			var fltScale := lerpf(vc2TreeHeight.x, vc2TreeHeight.y, fltSize) * fltTreeScale
+			arrTrees.append(Transform3D(Basis(Vector3.UP, fltTurn).scaled(Vector3.ONE * fltScale), Vector3(vc2Off.x, fltH - 0.3, vc2Off.y)))
+
+	_dicResult = {
+		"settings": resWorld, "route": objRoute, "centre": vc2Centre,
+		"positions": arrPos, "normals": arrNormal, "colours": arrCol, "indices": arrIndex, "trees": arrTrees,
+		"seconds": float(Time.get_ticks_msec() - intStart) / 1000.0,
+	}
+
+
+## Growth per ring so that intRings rings starting fltInnerSpacing apart reach fltViewRadius.
+func _ring_growth() -> float:
+	var fltLo := 0.0001
+	var fltHi := 1.0
+	for intI: int in 60:
+		var fltK := (fltLo + fltHi) * 0.5
+		var fltReach := fltInnerSpacing / fltK * (exp(fltK * float(intRings)) - 1.0)
+		if fltReach > fltViewRadius:
+			fltHi = fltK
+		else:
+			fltLo = fltK
+	return (fltLo + fltHi) * 0.5
+
+
+## On the main thread: puts the worker's ground, track, trees and train in the scene.
+func _show_build(dicBuilt: Dictionary) -> void:
+	if dicBuilt.is_empty():
+		return
+	_resWorld = dicBuilt.settings
+	_objRoute = dicBuilt.route
+	_vc2Centre = dicBuilt.centre
+	var arrSurface := []
+	arrSurface.resize(Mesh.ARRAY_MAX)
+	arrSurface[Mesh.ARRAY_VERTEX] = dicBuilt.positions
+	arrSurface[Mesh.ARRAY_NORMAL] = dicBuilt.normals
+	arrSurface[Mesh.ARRAY_COLOR] = dicBuilt.colours
+	arrSurface[Mesh.ARRAY_INDEX] = dicBuilt.indices
+	var mshNew := ArrayMesh.new()
+	mshNew.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrSurface)
+	_mshGround.mesh = mshNew
+	_matGround.set_shader_parameter("world_origin", _vc2Centre)
+	_matGround.set_shader_parameter("snow_line", _resWorld.snow_line)
+	_mshTrack.mesh = TrackMesh.build(_objRoute, 0.0, _objRoute.get_length() - 20.0, _vc2Centre, matBallast, matSleeper, matRail, true)
+	var arrTrees: Array[Transform3D] = dicBuilt.trees
+	if mshTree != null:
+		var mmNew := MultiMesh.new()
+		mmNew.transform_format = MultiMesh.TRANSFORM_3D
+		mmNew.mesh = mshTree
+		mmNew.instance_count = arrTrees.size()
+		for intI: int in arrTrees.size():
+			mmNew.set_instance_transform(intI, arrTrees[intI])
+		_mmiTrees.multimesh = mmNew
+	_place_train()
+	print("[Title] seed %d, %s: view built in %.2f s (%d trees)" % [_intBuiltSeed,
+		GameSettings.ARR_MOUNTAIN_NAMES[_intBuiltType].get_slice(":", 0), dicBuilt.seconds, arrTrees.size()])
+
+
+func _place_train() -> void:
+	var vc3Shift := Vector3(_vc2Centre.x, -TrackMesh.FLT_RAIL_TOP, _vc2Centre.y)
+	var fltFront := fltTrainAt
+	var fltBack := fltTrainAt
+	for objCar: TrainCar in _arrCars:
+		var fltMid := fltFront - objCar.fltLength * 0.5
+		var vc3A := _objRoute.sample_point(fltMid + objCar.fltBogieSpacing * 0.5)
+		var vc3B := _objRoute.sample_point(fltMid - objCar.fltBogieSpacing * 0.5)
+		objCar.global_transform = Transform3D(Basis.looking_at(vc3A - vc3B, Vector3.UP), (vc3A + vc3B) * 0.5 - vc3Shift)
+		fltFront -= objCar.fltLength + 0.4
+		fltBack = fltFront
+	_vc3Focus = _objRoute.sample_point((fltTrainAt + fltBack) * 0.5) - vc3Shift
+	_vc3Along = _objRoute.sample_forward((fltTrainAt + fltBack) * 0.5)
+	nodCars.visible = true
+
+
+# ------------------------------------------------------------------ camera, time of day
+
+## The camera on its slow circle round the train, kept above the ground, looking a little
+## to the train's left so it stands in the right half of the screen, clear of the menu.
+func _place_camera() -> void:
+	if camTitle == null:
+		return
+	var fltA := TAU * _fltTime / fltOrbitTime + atan2(_vc3Along.x, _vc3Along.z) + 2.2
+	var vc3Eye := _vc3Focus + Vector3(sin(fltA), 0.0, cos(fltA)) * fltOrbitDistance
+	vc3Eye.y = _vc3Focus.y + fltOrbitHeight + sin(_fltTime * 0.15) * 1.5
+	if _resWorld != null:
+		vc3Eye.y = maxf(vc3Eye.y, _resWorld.height(vc3Eye.x + _vc2Centre.x, vc3Eye.z + _vc2Centre.y) + 2.0)
+	camTitle.position = vc3Eye
+	var vc3To := (_vc3Focus - vc3Eye).normalized()
+	var vc3Right := vc3To.cross(Vector3.UP).normalized()
+	camTitle.look_at(_vc3Focus + Vector3.UP * 5.0 - vc3Right * fltOrbitDistance * 0.38, Vector3.UP)
+
+
+func _apply_time_of_day(bolAtOnce: bool) -> void:
+	_intTimeShown = GameSettings.intTimeOfDay
+	var dicTo := GameSettings.time_values(_intTimeShown)
+	var envWorld := nodEnvironment.environment if nodEnvironment != null else null
+	if bolAtOnce or _dicTimeShown.is_empty():
+		_show_time(dicTo, envWorld)
+		return
+	var dicFrom := _dicTimeShown.duplicate()
+	if _twnTime != null:
+		_twnTime.kill()
+	_twnTime = create_tween()
+	_twnTime.set_trans(Tween.TRANS_SINE).tween_method(func(fltF: float) -> void:
+		_show_time(GameSettings.blend_times(dicFrom, dicTo, fltF), envWorld), 0.0, 1.0, 1.5)
+
+
+func _show_time(dicTime: Dictionary, envWorld: Environment) -> void:
+	_dicTimeShown = dicTime
+	GameSettings.apply_time(dicTime, nodSun, envWorld)
+
+
+func _make_ground_material() -> ShaderMaterial:
+	var texGrey := NoiseTexture2D.new()
+	texGrey.width = 256
+	texGrey.height = 256
+	texGrey.seamless = true
+	texGrey.generate_mipmaps = true
+	var nseGrey := FastNoiseLite.new()
+	nseGrey.frequency = 0.03
+	nseGrey.fractal_octaves = 4
+	texGrey.noise = nseGrey
+	var texBumps := texGrey.duplicate() as NoiseTexture2D
+	texBumps.as_normal_map = true
+	texBumps.bump_strength = 6.0
+	var matNew := ShaderMaterial.new()
+	matNew.shader = shdGround
+	matNew.set_shader_parameter("detail_noise", texGrey)
+	matNew.set_shader_parameter("detail_normal", texBumps)
+	matNew.set_shader_parameter("clouds_enabled", false)
+	return matNew
+
+
+# ------------------------------------------------------------------ setting off
+
+## All aboard: a loading card at once, then the main scene (whose read-out shows the
+## mountains being built).
+func _on_drive() -> void:
+	_bolLeaving = true
+	_nodTitle.hide()
+	var nodLayer := CanvasLayer.new()
+	nodLayer.layer = 10
+	add_child(nodLayer)
+	var pnlCard := Ui.card(null, 0.9)
+	var vbxCard := pnlCard.get_child(0) as VBoxContainer
+	vbxCard.add_child(Ui.title("All aboard!", 40))
+	vbxCard.add_child(Ui.text("Laying the line and raising the mountains…", 20))
+	var ctlFull := Control.new()
+	ctlFull.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ctlFull.theme = Ui.theme()
+	nodLayer.add_child(ctlFull)
+	ctlFull.add_child(pnlCard)
+	pnlCard.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	print("[Title] All aboard: loading the main scene")
+	# Two frames so the card is drawn before the (blocking) scene load.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _intTask >= 0:
+		WorkerThreadPool.wait_for_task_completion(_intTask)
+		_intTask = -1
+	get_tree().change_scene_to_file(STR_MAIN_SCENE)
