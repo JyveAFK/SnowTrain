@@ -289,6 +289,7 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	add_child(_nodStation)
 	_nodStation.position = Vector3(_nodStation.vc2At.x - _vc2Centre.x, 0.0, _nodStation.vc2At.y - _vc2Centre.y)
 	_nodStation.show_waiting(4, 2)
+	_nodStation.build_pieces(INF) # All at once here (it's behind the menu).
 	var arrTrees: Array[Transform3D] = dicBuilt.trees
 	if mshTree != null:
 		var mmNew := MultiMesh.new()

@@ -37,6 +37,9 @@ var fltPlaneGrade := 0.0
 ## Bridges: metres along the upper track where the deck starts and ends.
 var fltSpanFrom := 0.0
 var fltSpanTo := 0.0
+## False while a bridge's ends are still being measured (RailRoute.measure_spans()); a
+## bridge is drawn only once this is true. Always true for a level crossing.
+var bolMeasured := false
 ## The planner's own: the newer bed through the crossing, one height per node from
 ## intProfileStart, which the bed follows exactly (intProfileMode 0, a level crossing), or
 ## stays above (1) or below (-1) for a bridge.

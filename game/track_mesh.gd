@@ -43,46 +43,67 @@ static func build(objTrack: RailTrack, fltS0: float, fltS1: float, vc2At: Vector
 		arrFrames.append(_frame(objTrack, fltSample, vc3Shift))
 	var mshTrack := ArrayMesh.new()
 
-	var stBallast := SurfaceTool.new()
-	stBallast.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_sweep(stBallast, arrFrames, ARR_BALLAST, 0.0, -objTrack.fltBallastDrop, false, 1.5)
-	stBallast.set_material(matBallast)
-	stBallast.commit(mshTrack)
+	var arrBallast := _new_surface()
+	_sweep(arrBallast, arrFrames, ARR_BALLAST, 0.0, -objTrack.fltBallastDrop, false, 1.5)
+	_commit(mshTrack, arrBallast, matBallast)
 
-	var stSleeper := SurfaceTool.new()
-	stSleeper.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var arrSleeper := _new_surface()
 	var fltSleeper := ceilf(fltS0 / FLT_SLEEPER_SPACING) * FLT_SLEEPER_SPACING
+	var fltSpan := (fltS1 - fltS0) / float(intCount)
 	while fltSleeper < fltS1:
 		if objTrack.has_sleeper(fltSleeper):
-			var arrF := _frame(objTrack, fltSleeper, vc3Shift)
-			var vc3Centre: Vector3 = arrF[0] + Vector3.UP * (FLT_SLEEPER_TOP - 0.07)
-			_box(stSleeper, vc3Centre, arrF[1], arrF[2], Vector3(1.3, 0.07, 0.12))
+			# Between the two nearest cross-sections (a few mm off the true curve at most).
+			var fltF := (fltSleeper - fltS0) / fltSpan
+			var intF := clampi(floori(fltF), 0, intCount - 1)
+			var arrF0: Array = arrFrames[intF]
+			var arrF1: Array = arrFrames[intF + 1]
+			var fltT := fltF - float(intF)
+			var vc3Pos := (arrF0[0] as Vector3).lerp(arrF1[0], fltT)
+			var vc3Right := (arrF0[1] as Vector3).lerp(arrF1[1], fltT).normalized()
+			var vc3Fwd := (arrF0[2] as Vector3).lerp(arrF1[2], fltT).normalized()
+			_box(arrSleeper, vc3Pos + Vector3.UP * (FLT_SLEEPER_TOP - 0.07), vc3Right, vc3Fwd, Vector3(1.3, 0.07, 0.12))
 		fltSleeper += FLT_SLEEPER_SPACING
 	if bolBuffer and fltS0 <= 0.0:
 		var arrF := _frame(objTrack, 0.0, vc3Shift)
-		_buffer(stSleeper, arrF[0], arrF[1], arrF[2])
+		_buffer(arrSleeper, arrF[0], arrF[1], arrF[2])
 	if bolBufferEnd:
 		var arrF := _frame(objTrack, fltS1, vc3Shift)
-		_buffer(stSleeper, arrF[0], -(arrF[1] as Vector3), -(arrF[2] as Vector3))
-	stSleeper.set_material(matSleeper)
-	stSleeper.commit(mshTrack)
+		_buffer(arrSleeper, arrF[0], -(arrF[1] as Vector3), -(arrF[2] as Vector3))
+	_commit(mshTrack, arrSleeper, matSleeper)
 
-	var stRail := SurfaceTool.new()
-	stRail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var arrRail := _new_surface()
 	for fltSide: float in [-1.0, 1.0]:
-		_sweep(stRail, arrFrames, ARR_RAIL, FLT_RAIL_OFFSET * fltSide, FLT_SLEEPER_TOP, true, 0.2)
-	stRail.set_material(matRail)
-	stRail.commit(mshTrack)
+		_sweep(arrRail, arrFrames, ARR_RAIL, FLT_RAIL_OFFSET * fltSide, FLT_SLEEPER_TOP, true, 0.2)
+	_commit(mshTrack, arrRail, matRail)
 	return mshTrack
 
 
+## Empty surface arrays: [vertices, normals, uvs] (packed arrays, appended to in place).
+static func _new_surface() -> Array:
+	return [PackedVector3Array(), PackedVector3Array(), PackedVector2Array()]
+
+
+## Adds a surface to the mesh from _new_surface() arrays (none if they are empty).
+static func _commit(mshTrack: ArrayMesh, arrSurface: Array, matSurface: Material) -> void:
+	var vc3Verts: PackedVector3Array = arrSurface[0]
+	if vc3Verts.is_empty():
+		return
+	var arrMesh := []
+	arrMesh.resize(Mesh.ARRAY_MAX)
+	arrMesh[Mesh.ARRAY_VERTEX] = vc3Verts
+	arrMesh[Mesh.ARRAY_NORMAL] = arrSurface[1]
+	arrMesh[Mesh.ARRAY_TEX_UV] = arrSurface[2]
+	mshTrack.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrMesh)
+	mshTrack.surface_set_material(mshTrack.get_surface_count() - 1, matSurface)
+
+
 ## A buffer stop at the end of a track: vc3Fwd points along the track away from the end.
-static func _buffer(stTool: SurfaceTool, vc3At: Vector3, vc3Right: Vector3, vc3Fwd: Vector3) -> void:
+static func _buffer(arrSurface: Array, vc3At: Vector3, vc3Right: Vector3, vc3Fwd: Vector3) -> void:
 	var vc3Base := vc3At + vc3Fwd * 0.6
-	_box(stTool, vc3Base + Vector3.UP * 1.05, vc3Right, vc3Fwd, Vector3(1.6, 0.25, 0.3)) # Beam.
+	_box(arrSurface, vc3Base + Vector3.UP * 1.05, vc3Right, vc3Fwd, Vector3(1.6, 0.25, 0.3)) # Beam.
 	for fltSide: float in [-1.0, 1.0]:
-		_box(stTool, vc3Base + vc3Right * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75, vc3Right, vc3Fwd, Vector3(0.12, 0.45, 0.12))
-		_box(stTool, vc3Base + vc3Right * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75 - vc3Fwd * 1.2, vc3Right, vc3Fwd + Vector3.UP * 0.8, Vector3(0.1, 0.1, 0.9)) # Strut.
+		_box(arrSurface, vc3Base + vc3Right * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75, vc3Right, vc3Fwd, Vector3(0.12, 0.45, 0.12))
+		_box(arrSurface, vc3Base + vc3Right * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75 - vc3Fwd * 1.2, vc3Right, vc3Fwd + Vector3.UP * 0.8, Vector3(0.1, 0.1, 0.9)) # Strut.
 
 
 static func _frame(objTrack: RailTrack, fltS: float, vc3Shift: Vector3) -> Array:
@@ -94,38 +115,63 @@ static func _frame(objTrack: RailTrack, fltS: float, vc3Shift: Vector3) -> Array
 ## Sweeps a cross-section (left to right over the top, clockwise) along the frames, with flat
 ## faces. fltAcross / fltUp shift it sideways and up; bolClosed joins the last point to the
 ## first; fltUvScale is metres per texture repeat.
-static func _sweep(stTool: SurfaceTool, arrFrames: Array, arrShape: Array[Vector2], fltAcross: float, fltUp: float, bolClosed: bool, fltUvScale: float) -> void:
+static func _sweep(arrSurface: Array, arrFrames: Array, arrShape: Array[Vector2], fltAcross: float, fltUp: float, bolClosed: bool, fltUvScale: float) -> void:
+	var vc3Verts: PackedVector3Array = arrSurface[0]
+	var vc3Normals: PackedVector3Array = arrSurface[1]
+	var vc2Uvs: PackedVector2Array = arrSurface[2]
 	var intEdges := arrShape.size() if bolClosed else arrShape.size() - 1
+	var intFrames := arrFrames.size()
+	# Per frame: position, right and v, unpacked once.
+	var vc3Pos := PackedVector3Array()
+	var vc3Right := PackedVector3Array()
+	var fltV := PackedFloat32Array()
+	vc3Pos.resize(intFrames)
+	vc3Right.resize(intFrames)
+	fltV.resize(intFrames)
+	for intI: int in intFrames:
+		var arrF: Array = arrFrames[intI]
+		vc3Pos[intI] = arrF[0]
+		vc3Right[intI] = arrF[1]
+		fltV[intI] = float(arrF[3]) / fltUvScale
+	var intStart := vc3Verts.size()
+	var intAdd := intEdges * (intFrames - 1) * 6
+	vc3Verts.resize(intStart + intAdd)
+	vc3Normals.resize(intStart + intAdd)
+	vc2Uvs.resize(intStart + intAdd)
+	var intW := intStart
 	for intE: int in intEdges:
 		var vc2A := arrShape[intE] + Vector2(fltAcross, fltUp)
 		var vc2B := arrShape[(intE + 1) % arrShape.size()] + Vector2(fltAcross, fltUp)
 		var vc2Edge := vc2B - vc2A
 		var vc2Out := Vector2(-vc2Edge.y, vc2Edge.x).normalized() # Outward, for a clockwise shape.
-		for intI: int in arrFrames.size() - 1:
-			var arrF0: Array = arrFrames[intI]
-			var arrF1: Array = arrFrames[intI + 1]
-			var vc3A0 := _at(arrF0, vc2A)
-			var vc3B0 := _at(arrF0, vc2B)
-			var vc3A1 := _at(arrF1, vc2A)
-			var vc3B1 := _at(arrF1, vc2B)
-			var vc3N0: Vector3 = (arrF0[1] as Vector3) * vc2Out.x + Vector3.UP * vc2Out.y
-			var vc3N1: Vector3 = (arrF1[1] as Vector3) * vc2Out.x + Vector3.UP * vc2Out.y
-			var fltV0: float = float(arrF0[3]) / fltUvScale
-			var fltV1: float = float(arrF1[3]) / fltUvScale
-			var vc2UvA0 := Vector2(vc2A.x / fltUvScale, fltV0)
-			var vc2UvB0 := Vector2(vc2B.x / fltUvScale, fltV0)
-			var vc2UvA1 := Vector2(vc2A.x / fltUvScale, fltV1)
-			var vc2UvB1 := Vector2(vc2B.x / fltUvScale, fltV1)
-			_tri(stTool, [vc3A0, vc3B0, vc3A1], [vc3N0, vc3N0, vc3N1], [vc2UvA0, vc2UvB0, vc2UvA1])
-			_tri(stTool, [vc3B0, vc3B1, vc3A1], [vc3N0, vc3N1, vc3N1], [vc2UvB0, vc2UvB1, vc2UvA1])
-
-
-static func _at(arrFrame: Array, vc2P: Vector2) -> Vector3:
-	return (arrFrame[0] as Vector3) + (arrFrame[1] as Vector3) * vc2P.x + Vector3.UP * vc2P.y
+		var fltUA := vc2A.x / fltUvScale
+		var fltUB := vc2B.x / fltUvScale
+		for intI: int in intFrames - 1:
+			var vc3R0 := vc3Right[intI]
+			var vc3R1 := vc3Right[intI + 1]
+			var vc3A0 := vc3Pos[intI] + vc3R0 * vc2A.x + Vector3.UP * vc2A.y
+			var vc3B0 := vc3Pos[intI] + vc3R0 * vc2B.x + Vector3.UP * vc2B.y
+			var vc3A1 := vc3Pos[intI + 1] + vc3R1 * vc2A.x + Vector3.UP * vc2A.y
+			var vc3B1 := vc3Pos[intI + 1] + vc3R1 * vc2B.x + Vector3.UP * vc2B.y
+			var vc3N0 := vc3R0 * vc2Out.x + Vector3.UP * vc2Out.y
+			var vc3N1 := vc3R1 * vc2Out.x + Vector3.UP * vc2Out.y
+			var vc2UvA0 := Vector2(fltUA, fltV[intI])
+			var vc2UvB0 := Vector2(fltUB, fltV[intI])
+			var vc2UvA1 := Vector2(fltUA, fltV[intI + 1])
+			var vc2UvB1 := Vector2(fltUB, fltV[intI + 1])
+			intW = _tri_at(vc3Verts, vc3Normals, vc2Uvs, intW, vc3A0, vc3B0, vc3A1, vc3N0, vc3N0, vc3N1, vc2UvA0, vc2UvB0, vc2UvA1)
+			intW = _tri_at(vc3Verts, vc3Normals, vc2Uvs, intW, vc3B0, vc3B1, vc3A1, vc3N0, vc3N1, vc3N1, vc2UvB0, vc2UvB1, vc2UvA1)
 
 
 ## A box (no bottom) with half sizes vc3Half along right, up and forward.
-static func _box(stTool: SurfaceTool, vc3Centre: Vector3, vc3Right: Vector3, vc3Fwd: Vector3, vc3Half: Vector3) -> void:
+static func _box(arrSurface: Array, vc3Centre: Vector3, vc3Right: Vector3, vc3Fwd: Vector3, vc3Half: Vector3) -> void:
+	var vc3Verts: PackedVector3Array = arrSurface[0]
+	var vc3Normals: PackedVector3Array = arrSurface[1]
+	var vc2Uvs: PackedVector2Array = arrSurface[2]
+	var intW := vc3Verts.size()
+	vc3Verts.resize(intW + 30)
+	vc3Normals.resize(intW + 30)
+	vc2Uvs.resize(intW + 30)
 	var vc3R := vc3Right.normalized() * vc3Half.x
 	var vc3F := vc3Fwd.normalized() * vc3Half.z
 	var vc3U := vc3F.cross(vc3R).normalized() * vc3Half.y
@@ -137,22 +183,32 @@ static func _box(stTool: SurfaceTool, vc3Centre: Vector3, vc3Right: Vector3, vc3
 		var vc3B: Vector3 = arrFace[2]
 		var vc3C := vc3Centre + vc3N
 		var vc3Normal := vc3N.normalized()
-		var arrNormals: Array[Vector3] = [vc3Normal, vc3Normal, vc3Normal]
-		var arrUv: Array[Vector2] = [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)]
-		_tri(stTool, [vc3C - vc3A - vc3B, vc3C + vc3A - vc3B, vc3C - vc3A + vc3B], arrNormals, arrUv)
-		_tri(stTool, [vc3C + vc3A - vc3B, vc3C + vc3A + vc3B, vc3C - vc3A + vc3B], arrNormals, [Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+		intW = _tri_at(vc3Verts, vc3Normals, vc2Uvs, intW, vc3C - vc3A - vc3B, vc3C + vc3A - vc3B, vc3C - vc3A + vc3B,
+				vc3Normal, vc3Normal, vc3Normal, Vector2(0, 0), Vector2(1, 0), Vector2(0, 1))
+		intW = _tri_at(vc3Verts, vc3Normals, vc2Uvs, intW, vc3C + vc3A - vc3B, vc3C + vc3A + vc3B, vc3C - vc3A + vc3B,
+				vc3Normal, vc3Normal, vc3Normal, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
 
 
-## Adds one triangle, turned so its front (clockwise, as Godot draws) faces along the normals.
-static func _tri(stTool: SurfaceTool, arrP: Array, arrN: Array, arrUv: Array) -> void:
-	var vc3P0: Vector3 = arrP[0]
-	var vc3P1: Vector3 = arrP[1]
-	var vc3P2: Vector3 = arrP[2]
-	var vc3Avg: Vector3 = (arrN[0] as Vector3) + (arrN[1] as Vector3) + (arrN[2] as Vector3)
-	var arrOrder: Array[int] = [0, 1, 2]
-	if (vc3P1 - vc3P0).cross(vc3P2 - vc3P0).dot(vc3Avg) > 0.0:
-		arrOrder = [0, 2, 1]
-	for intK: int in arrOrder:
-		stTool.set_normal(arrN[intK])
-		stTool.set_uv(arrUv[intK])
-		stTool.add_vertex(arrP[intK])
+## Writes one triangle at intW (the arrays are already sized), turned so its front
+## (clockwise, as Godot draws) faces along the normals. Returns the next write index.
+static func _tri_at(vc3Verts: PackedVector3Array, vc3Normals: PackedVector3Array, vc2Uvs: PackedVector2Array, intW: int,
+		vc3P0: Vector3, vc3P1: Vector3, vc3P2: Vector3, vc3N0: Vector3, vc3N1: Vector3, vc3N2: Vector3,
+		vc2Uv0: Vector2, vc2Uv1: Vector2, vc2Uv2: Vector2) -> int:
+	vc3Verts[intW] = vc3P0
+	vc3Normals[intW] = vc3N0
+	vc2Uvs[intW] = vc2Uv0
+	if (vc3P1 - vc3P0).cross(vc3P2 - vc3P0).dot(vc3N0 + vc3N1 + vc3N2) > 0.0:
+		vc3Verts[intW + 1] = vc3P2
+		vc3Normals[intW + 1] = vc3N2
+		vc2Uvs[intW + 1] = vc2Uv2
+		vc3Verts[intW + 2] = vc3P1
+		vc3Normals[intW + 2] = vc3N1
+		vc2Uvs[intW + 2] = vc2Uv1
+	else:
+		vc3Verts[intW + 1] = vc3P1
+		vc3Normals[intW + 1] = vc3N1
+		vc2Uvs[intW + 1] = vc2Uv1
+		vc3Verts[intW + 2] = vc3P2
+		vc3Normals[intW + 2] = vc3N2
+		vc2Uvs[intW + 2] = vc2Uv2
+	return intW + 3

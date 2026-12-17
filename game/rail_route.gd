@@ -116,6 +116,7 @@ const FLT_CROSS_BEND := 0.012
 const INT_SPAN_WAIT := 30 # Nodes of bed laid past a crossing before its bridge is measured.
 const FLT_SPAN_SEARCH := 300.0 # m along the upper track looked at either way for the bridge ends.
 const FLT_SPAN_STEP := 1.0 # m between looks for the bridge ends.
+const FLT_SPAN_COARSE := 4.0 # m between the first, rough looks.
 const FLT_SPAN_GAP := 0.04 # m below the upper track's levelled ground that needs a bridge.
 const FLT_SPAN_CONFIRM := 20.0 # m of ground back up at the bed past a bridge's end.
 const FLT_SPAN_PAD := 2.0 # m added to each end of a bridge, resting on the abutment.
@@ -185,6 +186,7 @@ var _intNextSite := 0 # First node not yet looked at as a platform start.
 var _rngStations := RandomNumberGenerator.new()
 var _arrPending: Array[RailCrossing] = [] # Found, newer bed not yet laid far enough past.
 var _arrCrossings: Array[RailCrossing] = [] # Finished, in the order found.
+var _arrSpanWait: Array[RailCrossing] = [] # Finished bridges whose ends are not measured yet.
 var _arrBranches: Array[RailBranch] = []
 ## Join at, end, side, spacing, loop for each branch, for the ground queries on other threads
 ## (never changed once stored; a new array replaces it).
@@ -244,8 +246,16 @@ func start(vc2Near: Vector2) -> void:
 
 
 ## Plans one look-ahead and lays INT_COMMIT more nodes (50 m), then any bed heights that
-## now have enough ground ahead of them. About 5 ms.
+## now have enough ground ahead of them. choose_curve() then commit_step().
 func plan_step() -> void:
+	commit_step(choose_curve())
+
+
+## The look-ahead: the curvature to steer for next (the first curve of the cheapest of 125
+## chains). Only reads the line, so it may run on a worker thread while the main thread reads
+## too (the Railway does that), as long as nothing calls commit_step() meanwhile. 2 to 60 ms.
+func choose_curve() -> float:
+	measure_spans()
 	var intN := _vc2Pos.size() - 1
 	var vc2P := _vc2Pos[intN]
 	var fltA := _fltHeading[intN]
@@ -272,6 +282,18 @@ func plan_step() -> void:
 				if fltTotal < fltBestCost:
 					fltBestCost = fltTotal
 					fltBestK = fltK1
+	return fltBestK
+
+
+## Lays INT_COMMIT nodes steering for fltBestK (from choose_curve()), then looks for
+## crossings, stations and loops and lays the beds that now have enough ground ahead.
+## Main thread (or whoever owns the route); a few ms.
+func commit_step(fltBestK: float) -> void:
+	var intN := _vc2Pos.size() - 1
+	var vc2P := _vc2Pos[intN]
+	var fltA := _fltHeading[intN]
+	var fltK := _fltCurve[intN]
+	var fltKMax := 1.0 / fltMinRadius
 	var fltEase := fltKMax / 6.0 # Curvature change per node: full curve after 60 m.
 	for intC: int in INT_COMMIT:
 		fltK = move_toward(fltK, fltBestK, fltEase)
@@ -714,6 +736,8 @@ func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) 
 	var fltClash := 0.0
 	var vc2Dir := Vector2(cos(fltA), sin(fltA))
 	var fltOwnFlat := fltFormationHalfWidth + fltShoulderWidth
+	# The widest flat_half_width() can be anywhere (a station yard beside a siding).
+	var fltWidest := maxf(fltYardWidth, fltOwnFlat) + RailBranch.FLT_SPACING
 	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
 		if int(fltSegs[intS + 6]) >= intBefore or _buried(fltSegs[intS + 6] * FLT_STEP, fltSegs[intS + 4], fltBed):
 			continue
@@ -723,10 +747,13 @@ func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) 
 		var fltT := clampf((vc2P - vc2C).dot(vc2S) / maxf(vc2S.length_squared(), 0.0001), 0.0, 1.0)
 		var fltD := vc2P.distance_to(vc2C + vc2S * fltT)
 		var fltOldBed := lerpf(fltSegs[intS + 4], fltSegs[intS + 5], fltT)
+		var fltWall := absf(fltBed - fltOldBed) / FLT_WALL_STEEP + 2.0
+		if fltD - fltOwnFlat - fltWidest >= fltWall:
+			continue # Room enough even beside the widest yard: skip the flat lookup.
 		var fltSide := 1.0 if (vc2P - vc2C).dot(Vector2(-vc2S.y, vc2S.x)) >= 0.0 else -1.0
 		var fltOldFlat := flat_half_width(Vector4(fltD, fltOldBed, (fltSegs[intS + 6] + fltT) * FLT_STEP, fltSide))
 		var fltRoom := fltD - fltOwnFlat - fltOldFlat
-		if fltRoom >= absf(fltBed - fltOldBed) / FLT_WALL_STEEP + 2.0:
+		if fltRoom >= fltWall:
 			continue
 		var bolYard := fltOldFlat > fltOwnFlat + 0.01
 		if not bolYard and absf(vc2S.normalized().dot(vc2Dir)) < FLT_CROSS_COS:
@@ -864,37 +891,70 @@ func _finish_crossing(objCross: RailCrossing) -> void:
 	else:
 		objCross.enmKind = RailCrossing.Kind.BRIDGE
 		objCross.bolTight = fltGap < RailCrossing.FLT_CLEARANCE - 0.05
-		objCross.fltSpanFrom = _span_end(objCross.upper_at(), -1.0) - FLT_SPAN_PAD
-		objCross.fltSpanTo = _span_end(objCross.upper_at(), 1.0) + FLT_SPAN_PAD
 	objCross.intIndex = _arrCrossings.size()
 	_arrCrossings.append(objCross)
+	if objCross.enmKind == RailCrossing.Kind.BRIDGE:
+		# Its ends are measured by the next look-ahead (measure_spans()), off the main thread.
+		_arrSpanWait.append(objCross)
+	else:
+		objCross.bolMeasured = true
+		_print_crossing(objCross)
+
+
+## Measures the ends of bridges finished since the last call (a few ms each). choose_curve()
+## calls it first, so it runs on the planner's worker thread during a ride; call it yourself
+## after your last plan_step() if you need every bridge measured.
+func measure_spans() -> void:
+	while not _arrSpanWait.is_empty():
+		var objCross: RailCrossing = _arrSpanWait.pop_front()
+		objCross.fltSpanFrom = _span_end(objCross.upper_at(), -1.0) - FLT_SPAN_PAD
+		objCross.fltSpanTo = _span_end(objCross.upper_at(), 1.0) + FLT_SPAN_PAD
+		objCross.bolMeasured = true
+		_print_crossing(objCross)
+
+
+func _print_crossing(objCross: RailCrossing) -> void:
 	print("[RailRoute] %s at %.0f m over %.0f m, %.0f deg, %.2f m bed to bed%s" % [
 		"level crossing" if objCross.enmKind == RailCrossing.Kind.LEVEL else "bridge %.0f m long" % (objCross.fltSpanTo - objCross.fltSpanFrom),
-		objCross.fltNewAt, objCross.fltOldAt, rad_to_deg(objCross.fltAngle), fltGap, " (TIGHT)" if objCross.bolTight else ""])
+		objCross.fltNewAt, objCross.fltOldAt, rad_to_deg(objCross.fltAngle), objCross.get_clearance(), " (TIGHT)" if objCross.bolTight else ""])
 
 
 ## Walks along the line from fltAt (going fltDir) to where the levelled ground comes back up
 ## to the bed across the whole formation (centre and both edges), and stays up for
 ## FLT_SPAN_CONFIRM metres: the end of the bridge.
+## Walks in FLT_SPAN_COARSE steps first, then again in FLT_SPAN_STEP steps from the last gap
+## it found (about a quarter of the work of walking it all finely: this runs on the main
+## thread while the line is planned during a ride).
 func _span_end(fltAt: float, fltDir: float) -> float:
-	var fltEnd := fltAt
-	var fltNext := fltAt
-	var fltEdge := fltFormationHalfWidth + fltShoulderWidth - 0.5
+	var fltCoarse := _span_walk(fltAt, fltAt, fltDir, FLT_SPAN_COARSE)
+	return _span_walk(fltAt, fltCoarse, fltDir, FLT_SPAN_STEP)
+
+
+## One walk for _span_end(): from fltFrom in steps of fltStep, the last gap found (or
+## fltFrom) once FLT_SPAN_CONFIRM metres show none, at most FLT_SPAN_SEARCH from fltAt.
+func _span_walk(fltAt: float, fltFrom: float, fltDir: float, fltStep: float) -> float:
+	var fltEnd := fltFrom
+	var fltNext := fltFrom
 	while absf(fltNext - fltAt) < FLT_SPAN_SEARCH and absf(fltNext - fltEnd) < FLT_SPAN_CONFIRM:
-		fltNext += fltDir * FLT_SPAN_STEP
+		fltNext += fltDir * fltStep
 		if fltNext <= 0.0 or fltNext >= get_length():
 			break
-		var vc3P := sample_point(fltNext)
-		var vc3Fwd := sample_forward(fltNext)
-		var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
-		var bolGap := false
-		for fltOff: float in [0.0, 2.0, -2.0, fltEdge, -fltEdge]:
-			var vc3Q := vc3P + vc3Side * fltOff
-			if shape_ground(vc3Q.x, vc3Q.z, _ground(Vector2(vc3Q.x, vc3Q.z))) < vc3P.y - fltFormationDrop - FLT_SPAN_GAP:
-				bolGap = true
-		if bolGap:
+		if _span_gap(fltNext):
 			fltEnd = fltNext
 	return fltEnd
+
+
+## True where the levelled ground at fltS (centre, +-2 m or the flat's edges) is below the bed.
+func _span_gap(fltS: float) -> bool:
+	var fltEdge := fltFormationHalfWidth + fltShoulderWidth - 0.5
+	var vc3P := sample_point(fltS)
+	var vc3Fwd := sample_forward(fltS)
+	var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
+	for fltOff: float in [0.0, 2.0, -2.0, fltEdge, -fltEdge]:
+		var vc3Q := vc3P + vc3Side * fltOff
+		if shape_ground(vc3Q.x, vc3Q.z, _ground(Vector2(vc3Q.x, vc3Q.z))) < vc3P.y - fltFormationDrop - FLT_SPAN_GAP:
+			return true
+	return false
 
 
 func _add_node(vc2P: Vector2, fltA: float, fltK: float) -> void:
@@ -1120,7 +1180,7 @@ func get_crossing(intIndex: int) -> RailCrossing:
 ## The bridge whose deck carries the line at fltS (m along it), or null.
 func bridge_at(fltS: float) -> RailCrossing:
 	for objCross: RailCrossing in _arrCrossings:
-		if objCross.enmKind == RailCrossing.Kind.BRIDGE and fltS >= objCross.fltSpanFrom and fltS <= objCross.fltSpanTo:
+		if objCross.enmKind == RailCrossing.Kind.BRIDGE and objCross.bolMeasured and fltS >= objCross.fltSpanFrom and fltS <= objCross.fltSpanTo:
 			return objCross
 	return null
 
