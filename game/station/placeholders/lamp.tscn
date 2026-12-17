@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bv1dx"]
+albedo_color = Color(0.13, 0.36, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_j23g0"]
+material = SubResource("StandardMaterial3D_bv1dx")
+top_radius = 0.06
+bottom_radius = 0.06
+height = 3.3
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_ygnjn"]
+material = SubResource("StandardMaterial3D_bv1dx")
+size = Vector3(0.1, 0.08, 0.55)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pa4wg"]
+albedo_color = Color(1, 0.86, 0.55, 1)
+roughness = 0.8
+emission_enabled = true
+emission = Color(1, 0.86, 0.55, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_30pug"]
+material = SubResource("StandardMaterial3D_pa4wg")
+size = Vector3(0.32, 0.42, 0.32)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_12lps"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_55b5r"]
+material = SubResource("StandardMaterial3D_12lps")
+size = Vector3(0.42, 0.08, 0.42)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ot0ea"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_vda3j"]
+material = SubResource("StandardMaterial3D_ot0ea")
+size = Vector3(0.4, 0.05, 0.4)
+
+[node name="Lamp" type="Node3D" unique_id=704899405]
+
+[node name="Post" type="MeshInstance3D" parent="." unique_id=276989611]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+mesh = SubResource("CylinderMesh_j23g0")
+
+[node name="Arm" type="MeshInstance3D" parent="." unique_id=1002092428]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -0.25)
+mesh = SubResource("BoxMesh_ygnjn")
+
+[node name="Lantern" type="MeshInstance3D" parent="." unique_id=444891732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -0.5)
+mesh = SubResource("BoxMesh_30pug")
+
+[node name="Lantern cap" type="MeshInstance3D" parent="." unique_id=1207134059]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -0.5)
+mesh = SubResource("BoxMesh_55b5r")
+
+[node name="Cap snow" type="MeshInstance3D" parent="." unique_id=1302770174]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.31, -0.5)
+mesh = SubResource("BoxMesh_vda3j")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=1739234471]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, -0.5)
+light_color = Color(1, 0.86, 0.55, 1)
+light_energy = 1.2
+omni_range = 9.0

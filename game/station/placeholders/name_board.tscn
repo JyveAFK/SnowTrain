@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bv1dx"]
+albedo_color = Color(0.13, 0.36, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_1cul2"]
+material = SubResource("StandardMaterial3D_bv1dx")
+top_radius = 0.07
+bottom_radius = 0.07
+height = 2.6
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_cuup0"]
+material = SubResource("StandardMaterial3D_bv1dx")
+top_radius = 0.07
+bottom_radius = 0.07
+height = 2.6
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2bmwt"]
+albedo_color = Color(0.92, 0.88, 0.76, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_j7wu5"]
+material = SubResource("StandardMaterial3D_2bmwt")
+size = Vector3(3.8, 0.75, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_msnwa"]
+material = SubResource("StandardMaterial3D_bv1dx")
+size = Vector3(3.95, 0.9, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ot0ea"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_sumfe"]
+material = SubResource("StandardMaterial3D_ot0ea")
+size = Vector3(3.9, 0.08, 0.16)
+
+[node name="NameBoard" type="Node3D" unique_id=1490256847]
+
+[node name="Post" type="MeshInstance3D" parent="." unique_id=1348576127]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 1.3, 0)
+mesh = SubResource("CylinderMesh_1cul2")
+
+[node name="Post2" type="MeshInstance3D" parent="." unique_id=1061330682]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 1.3, 0)
+mesh = SubResource("CylinderMesh_cuup0")
+
+[node name="Board" type="MeshInstance3D" parent="." unique_id=2050244136]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+mesh = SubResource("BoxMesh_j7wu5")
+
+[node name="Board edge" type="MeshInstance3D" parent="." unique_id=780388123]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0.05)
+mesh = SubResource("BoxMesh_msnwa")
+
+[node name="Board snow" type="MeshInstance3D" parent="." unique_id=922592862]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.62, 0)
+mesh = SubResource("BoxMesh_sumfe")
+
+[node name="NameText" type="Label3D" parent="." unique_id=1056046248]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 2.2, -0.07)
+pixel_size = 0.004
+double_sided = false
+modulate = Color(0.08, 0.12, 0.2, 1)
+text = "Station"
+font_size = 64
+outline_size = 0

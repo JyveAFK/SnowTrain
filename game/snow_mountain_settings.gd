@@ -169,8 +169,8 @@ func tree_moisture(fltX: float, fltZ: float) -> float:
 	return fltC + (fltTreeCover - 0.5) * 0.5
 
 
-## Ice on frozen ponds (COLOR.b for the terrain shader); none on the track bed.
+## Ice on frozen ponds (COLOR.b for the terrain shader); none on the track bed or a station yard.
 func ground_extra(fltX: float, fltZ: float) -> float:
-	if objRoute != null and objRoute.bed_query(fltX, fltZ).x < objRoute.fltFormationHalfWidth + 6.0:
+	if objRoute != null and objRoute.near_flat(fltX, fltZ, 3.0):
 		return 0.0
 	return pond_amount(fltX, fltZ, valley_side(fltX, fltZ))

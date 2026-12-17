@@ -6,7 +6,7 @@ extends Node3D
 ## forgiving: no derailing, it simply holds still when stopped.
 ##
 ## Controls: W / Up raise the lever (more power), S / Down lower it (less power, then brake),
-## X sets it to coast, Space holds the brakes on gently while held, R changes direction
+## X sets it to coast, Space holds the brakes on gently while held, F changes direction
 ## when stopped. Keys are ignored while the fly camera is in use.
 ##
 ## Drop it in: a Node3D in the main scene with this script; point `nodRailway` at the
@@ -19,7 +19,12 @@ signal direction_changed(intDirection: int)
 @export var nodRailway: Railway
 
 @export_group("Start")
-## Metres along the line where the front of the loco starts (the buffer stop is at 0).
+## Station to start at, standing at its stop board (0 is the first, by the buffer stop).
+## -1: start at fltStartDistance instead. A continued journey sets this from the save.
+@export var intStartStation: int = 0
+## 1: facing forwards along the line (the loco leads), -1: backwards (the last car leads).
+@export var intStartDirection: int = 1
+## Metres along the line where the front of the loco starts when intStartStation is -1.
 @export var fltStartDistance: float = 150.0
 
 @export_group("Driving")
@@ -43,6 +48,7 @@ var objDrive := TrainDrive.new()
 var arrCars: Array[TrainCar] = []
 
 var _bolPlaced := false
+var _bolStarted := false
 
 
 func _ready() -> void:
@@ -65,6 +71,16 @@ func get_train_length() -> float:
 	for objCar: TrainCar in arrCars:
 		fltTotal += objCar.fltLength + fltCouplingGap
 	return fltTotal
+
+
+## Distance along the line of the end of the train that leads in the direction of travel.
+func get_lead_distance() -> float:
+	return objDrive.fltDistance if objDrive.intDirection > 0 else objDrive.fltDistance - get_train_length()
+
+
+## Distance along the line of the back of the last car.
+func get_back_distance() -> float:
+	return objDrive.fltDistance - get_train_length()
 
 
 ## Speed in m/s (never negative; see get_direction()).
@@ -96,7 +112,7 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 		return
 	if evtKey.keycode == KEY_X:
 		objDrive.fltLever = 0.0
-	elif evtKey.keycode == KEY_R:
+	elif evtKey.keycode == KEY_F:
 		if objDrive.reverse():
 			direction_changed.emit(objDrive.intDirection)
 
@@ -105,6 +121,9 @@ func _physics_process(fltDelta: float) -> void:
 	if nodRailway == null or not nodRailway.bolReady:
 		return
 	var objRoute := nodRailway.objRoute
+	if not _bolStarted:
+		_bolStarted = true
+		_start_on_line(objRoute)
 	if _driving():
 		var fltMove := 0.0
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -120,6 +139,22 @@ func _physics_process(fltDelta: float) -> void:
 	var fltMoved := objDrive.fltDistance - fltBefore
 	nodRailway.fltFocus = objDrive.fltDistance
 	_place_cars(objRoute, fltMoved)
+
+
+## Puts the train at its start: a station's stop board (facing intStartDirection), or
+## fltStartDistance.
+func _start_on_line(objRoute: RailRoute) -> void:
+	var objStation := objRoute.get_station(intStartStation) if intStartStation >= 0 else null
+	if objStation == null:
+		objDrive.fltDistance = maxf(fltStartDistance, objDrive.fltMinDistance)
+		return
+	if intStartDirection < 0:
+		objDrive.intDirection = -1
+		objDrive.fltDistance = objStation.stop_at(-1) + get_train_length()
+		direction_changed.emit(-1)
+	else:
+		objDrive.fltDistance = objStation.stop_at(1)
+	objDrive.fltDistance = maxf(objDrive.fltDistance, objDrive.fltMinDistance)
 
 
 func _process(_fltDelta: float) -> void:

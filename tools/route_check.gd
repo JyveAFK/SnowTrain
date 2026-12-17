@@ -170,9 +170,63 @@ func _run() -> void:
 	_expect(arrBuried[0] == 0.0 and arrBuried[1] == 0.0, "drawn ground clear of the sleepers (finest two levels)")
 	_expect(intTrees == 0, "no trees on the track")
 	_expect(fltFurthest > fltLength * 0.3, "line goes somewhere (does not curl up)")
+	_check_stations(objRoute, resSettings)
 	_drive(objRoute)
 	print("[route_check] %s" % ["all checks passed" if _intFailed == 0 else "%d checks FAILED" % _intFailed])
 	quit(1 if _intFailed > 0 else 0)
+
+
+## Stations: level and straight along the platform, the yard on the platform side levelled,
+## no trees in it, and spaced as asked.
+func _check_stations(objRoute: RailRoute, resSettings: SnowMountainSettings) -> void:
+	var intCount := 0
+	var fltWorstGrade := 0.0
+	var fltWorstCurve := 0.0
+	var fltWorstYard := 0.0
+	var intYardTrees := 0
+	var fltMinGap := INF
+	var fltMaxGap := 0.0
+	var fltLastEnd := -1.0
+	for intI: int in objRoute.get_station_count():
+		var objStation := objRoute.get_station(intI)
+		if objStation.fltEnd + RailRoute.FLT_STATION_TAPER > objRoute.get_length():
+			break
+		intCount += 1
+		if fltLastEnd >= 0.0:
+			fltMinGap = minf(fltMinGap, objStation.fltStart - fltLastEnd)
+			fltMaxGap = maxf(fltMaxGap, objStation.fltStart - fltLastEnd)
+		fltLastEnd = objStation.fltEnd
+		var fltS := objStation.fltStart
+		var fltStationGrade := 0.0
+		var fltStationYard := 0.0
+		while fltS <= objStation.fltEnd:
+			fltStationGrade = maxf(fltStationGrade, absf(objRoute.grade_at(fltS)))
+			fltWorstCurve = maxf(fltWorstCurve, absf(objRoute.curve_at(fltS)))
+			var vc3P := objRoute.sample_point(fltS)
+			var vc3Fwd := objRoute.sample_forward(fltS)
+			var vc3Right := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized() * float(objStation.intSide)
+			var fltOff := 2.0
+			while fltOff <= objRoute.fltYardWidth - 0.5:
+				var vc3Q := vc3P + vc3Right * fltOff
+				fltStationYard = maxf(fltStationYard, absf(resSettings.height(vc3Q.x, vc3Q.z) - (vc3P.y - objRoute.fltFormationDrop)))
+				if resSettings.tree_moisture(vc3Q.x, vc3Q.z) > 0.0:
+					intYardTrees += 1
+				fltOff += 2.5
+			fltS += 5.0
+		fltWorstGrade = maxf(fltWorstGrade, fltStationGrade)
+		fltWorstYard = maxf(fltWorstYard, fltStationYard)
+		if _bolVerbose or intI < 12:
+			print("  station %2d %-22s platform %7.0f to %7.0f m, %s side, bed %4.0f m, cut %5.1f m, yard off level %.2f m" % [intI, objStation.strName,
+				objStation.fltStart, objStation.fltEnd, "right" if objStation.intSide > 0 else "left",
+				objRoute.sample_point(objStation.get_middle()).y, objRoute.cut_at(objStation.get_middle()), fltStationYard])
+	print("[route_check] %d stations; gaps between platforms %.1f to %.1f km; steepest grade along a platform %.3f%%, tightest curve %.0f m radius; yard off level by up to %.2f m; %d tree spots in yards" % [
+		intCount, fltMinGap / 1000.0, fltMaxGap / 1000.0, fltWorstGrade * 100.0, 1.0 / maxf(fltWorstCurve, 0.00001), fltWorstYard, intYardTrees])
+	_expect(intCount >= 2, "stations along the line")
+	_expect(fltWorstGrade < 0.0005, "platforms level")
+	_expect(fltWorstCurve <= 1.0 / 300.0 + 0.00001, "platforms straight or gently curved (300 m radius or more)")
+	_expect(fltWorstYard < 0.05, "station yards levelled")
+	_expect(intYardTrees == 0, "no trees in station yards")
+	_expect(intCount < 2 or fltMinGap >= objRoute.fltStationSpacingMin - 1.0, "stations spaced out")
 
 
 ## Ground height as NoiseTerrain cells draw it: vertices every fltGrid metres on

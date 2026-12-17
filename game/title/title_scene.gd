@@ -1,6 +1,6 @@
 class_name TitleScene
 extends Node3D
-## The title screen: the little train standing at the start of the line, a wisp of steam
+## The title screen: the little train standing at the first station, a wisp of steam
 ## from its chimney, the camera slowly circling it, and the title menu on the left.
 ## The view is the real place for the chosen seed and type of mountains: the same world
 ## settings and route planner as the ride (GameSettings, RailRoute), so the line, the
@@ -33,12 +33,13 @@ const STR_MAIN_SCENE := "res://game/main.tscn"
 @export var matRail: Material
 
 @export_group("View")
-## Where the front of the loco stands, metres along the line from the buffer stop.
-@export var fltTrainAt: float = 60.0
+## Where the front of the loco stands, metres along the line from the buffer stop; below 0
+## (the default): at the first station's stop board.
+@export var fltTrainAt: float = -1.0
 ## Camera distance from the middle of the train, height above the rails (m), and seconds
 ## for one slow circle.
 @export var fltOrbitDistance: float = 28.0
-@export var fltOrbitHeight: float = 7.0
+@export var fltOrbitHeight: float = 10.0
 @export var fltOrbitTime: float = 150.0
 ## How hard the loco is working while it stands (0 to 1): just a wisp.
 @export_range(0.0, 1.0) var fltSmokeWork: float = 0.08
@@ -62,6 +63,8 @@ var _mshTrack: MeshInstance3D
 var _mmiTrees: MultiMeshInstance3D
 var _matGround: ShaderMaterial
 var _arrCars: Array[TrainCar] = []
+var _nodStation: Station
+var _fltFront := 60.0 # Where the front of the loco stands in the built view.
 
 var _resWorld: SnowMountainSettings # The built world's settings (read for camera clearance).
 var _objRoute: RailRoute
@@ -107,6 +110,7 @@ func _ready() -> void:
 	_nodTitle.name = "TitleMenu"
 	nodLayer.add_child(_nodTitle)
 	_nodTitle.drive_pressed.connect(_on_drive)
+	_nodTitle.continue_pressed.connect(_on_drive)
 	_apply_time_of_day(true)
 	_start_build()
 
@@ -158,9 +162,10 @@ func _build_job(dicJob: Dictionary) -> void:
 	var intStart := Time.get_ticks_msec()
 	var resWorld: SnowMountainSettings = dicJob.settings
 	var objRoute := Railway.make_route(resWorld, dicJob.seed, Vector2.ZERO, 0.035, 280.0, dicJob.valley_cost)
-	while objRoute.get_length() < fltTrainAt + 450.0:
+	var fltFront := fltTrainAt if fltTrainAt >= 0.0 else objRoute.get_station(0).stop_at(1)
+	while objRoute.get_length() < fltFront + 450.0:
 		objRoute.plan_step()
-	var vc3Mid := objRoute.sample_point(fltTrainAt - 20.0)
+	var vc3Mid := objRoute.sample_point(fltFront - 20.0)
 	var vc2Centre := Vector2(vc3Mid.x, vc3Mid.z)
 
 	# Ground: rings round the centre, spaced fltInnerSpacing apart near it and growing
@@ -239,7 +244,7 @@ func _build_job(dicJob: Dictionary) -> void:
 	_dicResult = {
 		"settings": resWorld, "route": objRoute, "centre": vc2Centre,
 		"positions": arrPos, "normals": arrNormal, "colours": arrCol, "indices": arrIndex, "trees": arrTrees,
-		"seconds": float(Time.get_ticks_msec() - intStart) / 1000.0,
+		"seconds": float(Time.get_ticks_msec() - intStart) / 1000.0, "front": fltFront,
 	}
 
 
@@ -264,6 +269,7 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_resWorld = dicBuilt.settings
 	_objRoute = dicBuilt.route
 	_vc2Centre = dicBuilt.centre
+	_fltFront = dicBuilt.front
 	var arrSurface := []
 	arrSurface.resize(Mesh.ARRAY_MAX)
 	arrSurface[Mesh.ARRAY_VERTEX] = dicBuilt.positions
@@ -276,6 +282,13 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_matGround.set_shader_parameter("world_origin", _vc2Centre)
 	_matGround.set_shader_parameter("snow_line", _resWorld.snow_line)
 	_mshTrack.mesh = TrackMesh.build(_objRoute, 0.0, _objRoute.get_length() - 20.0, _vc2Centre, matBallast, matSleeper, matRail, true)
+	if _nodStation != null:
+		_nodStation.queue_free()
+	_nodStation = Station.new()
+	_nodStation.build(_objRoute, _objRoute.get_station(0))
+	add_child(_nodStation)
+	_nodStation.position = Vector3(_nodStation.vc2At.x - _vc2Centre.x, 0.0, _nodStation.vc2At.y - _vc2Centre.y)
+	_nodStation.show_waiting(4, 2)
 	var arrTrees: Array[Transform3D] = dicBuilt.trees
 	if mshTree != null:
 		var mmNew := MultiMesh.new()
@@ -292,8 +305,8 @@ func _show_build(dicBuilt: Dictionary) -> void:
 
 func _place_train() -> void:
 	var vc3Shift := Vector3(_vc2Centre.x, -TrackMesh.FLT_RAIL_TOP, _vc2Centre.y)
-	var fltFront := fltTrainAt
-	var fltBack := fltTrainAt
+	var fltFront := _fltFront
+	var fltBack := _fltFront
 	for objCar: TrainCar in _arrCars:
 		var fltMid := fltFront - objCar.fltLength * 0.5
 		var vc3A := _objRoute.sample_point(fltMid + objCar.fltBogieSpacing * 0.5)
@@ -301,8 +314,8 @@ func _place_train() -> void:
 		objCar.global_transform = Transform3D(Basis.looking_at(vc3A - vc3B, Vector3.UP), (vc3A + vc3B) * 0.5 - vc3Shift)
 		fltFront -= objCar.fltLength + 0.4
 		fltBack = fltFront
-	_vc3Focus = _objRoute.sample_point((fltTrainAt + fltBack) * 0.5) - vc3Shift
-	_vc3Along = _objRoute.sample_forward((fltTrainAt + fltBack) * 0.5)
+	_vc3Focus = _objRoute.sample_point((_fltFront + fltBack) * 0.5) - vc3Shift
+	_vc3Along = _objRoute.sample_forward((_fltFront + fltBack) * 0.5)
 	nodCars.visible = true
 
 

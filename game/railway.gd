@@ -6,14 +6,22 @@ extends Node3D
 ##
 ## Drop it in: a Node3D in the main scene with this script. Point `nodTerrain` at the
 ## NoiseTerrain (its settings must be a SnowMountainSettings) and give it the three track
-## materials. The Train node points at this. The first stretch of line is planned while the
-## terrain starts up (before any ground is built), the rest a little each frame.
+## materials. The Train node points at this. The first stretch of line is planned on a worker
+## thread while the terrain starts up (the terrain waits for it before it builds any ground,
+## so all of it is levelled), the rest a little each frame. When a journey is continued from
+## a station far along the line, the line is planned out to there first (the same seed always
+## gives the same line), which takes a few seconds per 10 km.
+##
+## Stations: the route picks them as it plans (RailRoute, RailStation); this node draws the
+## ones near the train (Station nodes, children of this one) and says when one appears.
 ##
 ## Chunks are built from world positions and placed in scene space, so they follow the
 ## terrain's floating origin.
 
 ## Sent once the first stretch of line is planned and the train can be placed.
 signal route_ready
+## Sent when a station near the train has been laid out (and will be drawn).
+signal station_shown(nodStation: Station)
 
 @export var nodTerrain: NoiseTerrain
 
@@ -33,6 +41,18 @@ signal route_ready
 @export var fltPlanAhead: float = 9000.0
 ## Milliseconds per frame spent planning more line.
 @export var fltPlanBudgetMs: float = 2.0
+
+@export_group("Stations")
+## Metres from one platform to where the next one may start; the planner then picks the
+## first good spot (straight, even ground), up to a few km further on.
+@export var fltStationSpacingMin: float = 1500.0
+@export var fltStationSpacingMax: float = 3500.0
+## Platform length (m). The train is about 58 m long.
+@export var fltPlatformLength: float = 120.0
+## How far from the centre line the ground is levelled on the platform side (m).
+@export var fltYardWidth: float = 24.0
+## Metres along the line within which stations are drawn, ahead of and behind the train.
+@export var fltStationDrawAhead: float = 4000.0
 
 @export_group("Ground beside the track")
 ## Extra flat ground beyond the ballast (m each side); keep it at least one terrain vertex
@@ -61,6 +81,15 @@ var objRoute: RailRoute
 var bolReady := false
 ## Distance along the line that chunks are laid around (the Train sets it).
 var fltFocus := 0.0
+## Plan at least as far as this station before the ride starts (set before the scene enters
+## the tree; a continued journey sets it to the station it continues from).
+var intPlanToStation := 0
+## Metres planned so far while starting up, and how far it is going (for a loading read-out).
+var fltStartPlanned := 0.0
+var fltStartTarget := 0.0
+
+var _dicStations := {} # int station index -> Station
+var _intPlanTask := -1 # WorkerThreadPool task planning the first stretch.
 
 var _dicChunks := {} # int chunk index -> MeshInstance3D
 var _dicChunkAt := {} # int chunk index -> Vector2 world x, z of the chunk's own origin
@@ -68,8 +97,10 @@ var _vc2LastOrigin := Vector2(INF, INF)
 
 
 ## Makes and starts a RailRoute on these settings (shared with the headless tools).
-static func make_route(resSettings: SnowMountainSettings, intRouteSeed: int, vc2Near: Vector2, fltGrade: float = 0.035, fltRadius: float = 280.0, fltValley: float = 4.0) -> RailRoute:
-	var objNew := RailRoute.new()
+## Pass objNew to set more of its values first (they are kept).
+static func make_route(resSettings: SnowMountainSettings, intRouteSeed: int, vc2Near: Vector2, fltGrade: float = 0.035, fltRadius: float = 280.0, fltValley: float = 4.0, objNew: RailRoute = null) -> RailRoute:
+	if objNew == null:
+		objNew = RailRoute.new()
 	objNew.intSeed = intRouteSeed
 	objNew.fltMaxGrade = fltGrade
 	objNew.fltMinRadius = fltRadius
@@ -92,10 +123,19 @@ func _ready() -> void:
 		nodTerrain.stage_started.connect(_on_stage)
 
 
+func _exit_tree() -> void:
+	if _intPlanTask >= 0:
+		WorkerThreadPool.wait_for_task_completion(_intPlanTask)
+		_intPlanTask = -1
+
+
 func _on_stage(intStep: int, _intTotal: int, _strTitle: String) -> void:
 	# Stage 2 starts once the settings are prepared and before any ground is built.
 	if intStep == 2 and objRoute == null:
 		_begin()
+	# Stage 3 starts the ground: hold it until the first stretch is planned.
+	if intStep == 3 and not bolReady:
+		nodTerrain.set_process(false)
 
 
 func _begin() -> void:
@@ -105,35 +145,99 @@ func _begin() -> void:
 		return
 	if nodTerrain.start_stage >= 3:
 		push_warning("Railway: the ground is already being built; the first cells will not be levelled.")
-	var intStart := Time.get_ticks_msec()
-	objRoute = make_route(resSettings, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost)
+	objRoute = RailRoute.new()
 	objRoute.fltShoulderWidth = fltShoulderWidth
 	objRoute.fltFormationDrop = fltFormationDrop
 	objRoute.fltSlopeSteepness = fltSlopeSteepness
 	objRoute.fltTrodHalfWidth = fltTrodHalfWidth
-	var intNextKm := 1
-	while objRoute.get_length() < fltPlanAhead:
+	objRoute.fltStationSpacingMin = fltStationSpacingMin
+	objRoute.fltStationSpacingMax = fltStationSpacingMax
+	objRoute.fltPlatformLength = fltPlatformLength
+	objRoute.fltYardWidth = fltYardWidth
+	objRoute = make_route(resSettings, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost, objRoute)
+	fltStartTarget = fltPlanAhead
+	if intPlanToStation > 0:
+		# Roughly where that station is, for the read-out (2.5 km a station on average).
+		fltStartTarget = float(intPlanToStation) * 3800.0 + fltPlanAhead
+	_intPlanTask = WorkerThreadPool.add_task(_plan_first_stretch, false, "SnowTrain first stretch of line")
+
+
+## On a worker thread (nothing reads the route meanwhile: the terrain is held): plans as far
+## as the start station and fltPlanAhead past it.
+func _plan_first_stretch() -> void:
+	var intStart := Time.get_ticks_msec()
+	var intNextKm := 5
+	while true:
+		var objStation := objRoute.get_station(intPlanToStation)
+		if objStation != null and objRoute.get_length() >= objStation.fltEnd + fltPlanAhead:
+			break
 		objRoute.plan_step()
-		if objRoute.get_length() >= float(intNextKm) * 1000.0:
-			print("[Railway] planning the line: %d / %.0f km" % [intNextKm, fltPlanAhead / 1000.0])
-			intNextKm += 1
-	print("[Railway] first %.1f km of line planned in %.1f s" % [objRoute.get_length() / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0])
-	bolReady = true
-	route_ready.emit()
+		fltStartPlanned = objRoute.get_length()
+		if fltStartPlanned >= float(intNextKm) * 1000.0:
+			print("[Railway] planning the line: %d km" % intNextKm)
+			intNextKm += 5
+	print("[Railway] first %.1f km of line planned in %.1f s (%d stations)" % [objRoute.get_length() / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0, objRoute.get_station_count()])
+
+
+## True while the line is being planned before the ride starts.
+func is_planning_start() -> bool:
+	return _intPlanTask >= 0
 
 
 func _process(_fltDelta: float) -> void:
+	if _intPlanTask >= 0 and WorkerThreadPool.is_task_completed(_intPlanTask):
+		WorkerThreadPool.wait_for_task_completion(_intPlanTask)
+		_intPlanTask = -1
+		bolReady = true
+		nodTerrain.set_process(true)
+		route_ready.emit()
 	if not bolReady:
 		return
 	var intStart := Time.get_ticks_usec()
 	while objRoute.get_length() < fltFocus + fltPlanAhead and float(Time.get_ticks_usec() - intStart) < fltPlanBudgetMs * 1000.0:
 		objRoute.plan_step()
 	_stream_chunks()
+	_stream_stations()
 	var vc2Origin := nodTerrain.get_origin()
 	if vc2Origin != _vc2LastOrigin:
 		_vc2LastOrigin = vc2Origin
 		for intKey: int in _dicChunks:
 			_place(intKey)
+		for intKey: int in _dicStations:
+			_place_station(_dicStations[intKey])
+
+
+## The Station node for a station index, or null when it isn't drawn now.
+func get_station_node(intIndex: int) -> Station:
+	return _dicStations.get(intIndex, null)
+
+
+## Lays out stations near the train and drops ones far behind or ahead (one a frame).
+func _stream_stations() -> void:
+	for intKey: int in _dicStations.keys():
+		var objStation := objRoute.get_station(intKey)
+		if absf(objStation.get_middle() - fltFocus) > fltStationDrawAhead + 500.0:
+			_dicStations[intKey].queue_free()
+			_dicStations.erase(intKey)
+	for intI: int in objRoute.get_station_count():
+		var objStation := objRoute.get_station(intI)
+		if objStation.fltStart > fltFocus + fltStationDrawAhead:
+			break
+		if _dicStations.has(intI) or absf(objStation.get_middle() - fltFocus) > fltStationDrawAhead \
+				or objStation.fltEnd + Station.FLT_RAMP > objRoute.get_length():
+			continue
+		var nodStation := Station.new()
+		nodStation.build(objRoute, objStation)
+		add_child(nodStation)
+		_dicStations[intI] = nodStation
+		_place_station(nodStation)
+		station_shown.emit(nodStation)
+		return
+
+
+func _place_station(nodStation: Station) -> void:
+	var vc2Origin := nodTerrain.get_origin()
+	nodStation.global_position = Vector3(nodStation.vc2At.x - vc2Origin.x, 0.0, nodStation.vc2At.y - vc2Origin.y)
 
 
 ## World position -> scene position (they differ after the terrain's origin shifts).

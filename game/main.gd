@@ -6,6 +6,12 @@ extends Node3D
 ## Railway, the time of day to the Sun, WorldEnvironment and sky, and the options (detail,
 ## chase camera distance, read-out). Esc goes back to the title screen.
 ##
+## Journeys: when the title screen's Continue was picked (GameSettings.bolContinue), the
+## saved journey (SaveGame) decides the seed and type of mountains, the station the train
+## starts at (the line is planned out to it first) and what's aboard (Journey). Otherwise a
+## new journey starts at the first station. R asks, then goes back to the last station the
+## train called at, as saved there.
+##
 ## Drop it in: this script on the main scene's root; point the exports at the scene's own
 ## nodes. Untick `bolUseChoices` to run the scene exactly as set in the editor (the tools in
 ## tools/ do the same by leaving the choices at their defaults).
@@ -17,6 +23,8 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
 @export var nodChaseCamera: ChaseCamera
+@export var nodTrain: Train
+@export var nodJourney: Journey
 ## The read-out (HUD label); the Read-out option shows or hides it.
 @export var nodReadout: CanvasItem
 ## Use the title screen's choices. Off: everything as set in the editor.
@@ -26,10 +34,29 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 @export var bolUseTimeOfDay: bool = true
 
 
+var _nodConfirm: CanvasLayer
+
+
 func _enter_tree() -> void:
 	GameSettings.setup()
 	if not bolUseChoices:
 		return
+	var dicSave := {}
+	if GameSettings.bolContinue:
+		GameSettings.bolContinue = false
+		dicSave = SaveGame.read()
+	if not dicSave.is_empty():
+		GameSettings.intWorldSeed = int(dicSave.seed)
+		GameSettings.intMountainType = clampi(int(dicSave.get("mountains", GameSettings.intMountainType)), 0, GameSettings.ARR_MOUNTAINS.size() - 1)
+		var intStation := maxi(int(dicSave.station), 0)
+		if nodRailway != null:
+			nodRailway.intPlanToStation = intStation
+		if nodTrain != null:
+			nodTrain.intStartStation = intStation
+			nodTrain.intStartDirection = -1 if int(dicSave.get("direction", 1)) < 0 else 1
+		print("[SnowTrain] carrying on from station %d" % intStation)
+	if nodJourney != null:
+		nodJourney.dicStart = dicSave
 	if nodTerrain != null and nodTerrain.settings is SnowMountainSettings:
 		var resWorld := (nodTerrain.settings as SnowMountainSettings).duplicate(true) as SnowMountainSettings
 		GameSettings.configure_world(resWorld)
@@ -49,7 +76,64 @@ func _enter_tree() -> void:
 
 
 func _unhandled_input(evtInput: InputEvent) -> void:
-	if evtInput is InputEventKey and (evtInput as InputEventKey).pressed and (evtInput as InputEventKey).keycode == KEY_ESCAPE:
+	if not (evtInput is InputEventKey) or not (evtInput as InputEventKey).pressed or (evtInput as InputEventKey).echo:
+		return
+	var intKey := (evtInput as InputEventKey).keycode
+	if _nodConfirm != null:
+		return
+	if intKey == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file(STR_TITLE_SCENE)
+	elif intKey == KEY_R and not (get_viewport().get_camera_3d() is FlyCamera):
+		get_viewport().set_input_as_handled()
+		_ask_restart()
+
+
+## R: a card asking whether to go back to the last station (the game waits meanwhile).
+func _ask_restart() -> void:
+	var dicSave := SaveGame.read() if SaveGame.bolEnabled else {}
+	var strWhere := RailStation.make_name(int(dicSave.seed), int(dicSave.station)) if not dicSave.is_empty() else "the first station"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var nodLayer := CanvasLayer.new()
+	nodLayer.layer = 20
+	nodLayer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(nodLayer)
+	var ctlFull := Control.new()
+	ctlFull.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ctlFull.theme = Ui.theme()
+	nodLayer.add_child(ctlFull)
+	var pnlCard := Ui.card(ctlFull, 0.92)
+	var vbxCard := pnlCard.get_child(0) as VBoxContainer
+	vbxCard.add_child(Ui.title("Back to %s?" % strWhere, 34))
+	vbxCard.add_child(Ui.text("The train goes back to the last station it called at,
+with the passengers and parcels it had when it left there.", 20))
+	var hbxButtons := HBoxContainer.new()
+	hbxButtons.add_theme_constant_override("separation", 12)
+	var btnGo := Ui.button("Go back", _restart, 50.0)
+	btnGo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbxButtons.add_child(btnGo)
+	var btnStay := Ui.button("Keep driving", _close_confirm, 50.0)
+	var evtEsc := InputEventKey.new()
+	evtEsc.keycode = KEY_ESCAPE
+	btnStay.shortcut = Shortcut.new()
+	btnStay.shortcut.events = [evtEsc]
+	btnStay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbxButtons.add_child(btnStay)
+	vbxCard.add_child(hbxButtons)
+	_nodConfirm = nodLayer
+	get_tree().paused = true
+	btnStay.grab_focus.call_deferred()
+
+
+func _close_confirm() -> void:
+	if _nodConfirm != null:
+		_nodConfirm.queue_free()
+		_nodConfirm = null
+	get_tree().paused = false
+
+
+func _restart() -> void:
+	get_tree().paused = false
+	GameSettings.bolContinue = SaveGame.bolEnabled and SaveGame.exists()
+	get_tree().reload_current_scene()

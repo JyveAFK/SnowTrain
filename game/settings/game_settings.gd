@@ -97,6 +97,9 @@ static var intCameraDistance: int = 1
 static var intDetail: int = 1
 static var bolShowReadout: bool = true
 static var bolFullscreen: bool = false
+## Set by the title screen's Continue (and R in the ride): the main scene carries on from
+## the saved journey (SaveGame) instead of starting a new one. Not saved; cleared when used.
+static var bolContinue: bool = false
 
 static var _bolSetUp := false
 

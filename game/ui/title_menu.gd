@@ -8,6 +8,8 @@ extends Control
 ## Drop it in: the title scene makes one under a CanvasLayer and listens for `drive_pressed`.
 
 signal drive_pressed
+## Continue the saved journey (GameSettings.bolContinue is set before this is sent).
+signal continue_pressed
 
 var _pnlMenu: PanelContainer
 var _objOptions: OptionsMenu
@@ -15,6 +17,9 @@ var _spnSeed: SpinBox
 var _optMountains: OptionButton
 var _optTime: OptionButton
 var _btnDrive: Button
+var _btnContinue: Button
+var _dicSave := {}
+var _bolSureNew := false
 
 
 func _ready() -> void:
@@ -28,6 +33,18 @@ func _ready() -> void:
 	var lblSub := Ui.text("A little train, an endless line, snowy mountains all round.", 20)
 	lblSub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbxMenu.add_child(lblSub)
+
+	_dicSave = SaveGame.read()
+	if not _dicSave.is_empty():
+		_btnContinue = Ui.button("Continue from %s" % RailStation.make_name(int(_dicSave.seed), int(_dicSave.station)), func() -> void:
+			GameSettings.save_settings()
+			GameSettings.bolContinue = true
+			continue_pressed.emit(), 60.0)
+		vbxMenu.add_child(_btnContinue)
+		var lblSaved := Ui.text(_describe_save(), 16)
+		lblSaved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vbxMenu.add_child(lblSaved)
+		vbxMenu.add_child(Ui.text("Or a new journey:", 18))
 
 	var hbxSeed := HBoxContainer.new()
 	hbxSeed.add_theme_constant_override("separation", 10)
@@ -47,9 +64,7 @@ func _ready() -> void:
 			func(intI: int) -> void: GameSettings.intTimeOfDay = intI)
 	vbxMenu.add_child(Ui.row("Time of day", _optTime, 160.0))
 
-	_btnDrive = Ui.button("All aboard", func() -> void:
-		GameSettings.save_settings()
-		drive_pressed.emit(), 60.0)
+	_btnDrive = Ui.button("All aboard" if _dicSave.is_empty() else "New journey", _on_new_journey, 60.0 if _dicSave.is_empty() else 50.0)
 	vbxMenu.add_child(_btnDrive)
 	var hbxButtons := HBoxContainer.new()
 	hbxButtons.add_theme_constant_override("separation", 12)
@@ -61,7 +76,7 @@ func _ready() -> void:
 		btnQuit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbxButtons.add_child(btnQuit)
 	vbxMenu.add_child(hbxButtons)
-	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nR change direction when stopped · Right mouse look · C fly camera · Esc back here", 15))
+	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · R back to the last station · Right mouse look · C fly camera · Esc back here", 15))
 	_pnlMenu.custom_minimum_size = Vector2(640.0, 0.0)
 	# On the left, leaving the right for the view of the train.
 	_pnlMenu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 48)
@@ -73,8 +88,34 @@ func _ready() -> void:
 	_objOptions.closed.connect(func() -> void:
 		_objOptions.visible = false
 		_pnlMenu.visible = true
-		_btnDrive.grab_focus())
-	_btnDrive.grab_focus.call_deferred()
+		_focus_first())
+	_focus_first.call_deferred()
+
+
+func _focus_first() -> void:
+	if _btnContinue != null:
+		_btnContinue.grab_focus()
+	else:
+		_btnDrive.grab_focus()
+
+
+## New journey: with a journey saved, asks once (press again) before replacing it.
+func _on_new_journey() -> void:
+	if not _dicSave.is_empty() and not _bolSureNew:
+		_bolSureNew = true
+		_btnDrive.text = "Replace the journey at %s? Press again" % RailStation.make_name(int(_dicSave.seed), int(_dicSave.station))
+		return
+	GameSettings.bolContinue = false
+	GameSettings.save_settings()
+	drive_pressed.emit()
+
+
+func _describe_save() -> String:
+	var intAboard := (_dicSave.get("passengers", []) as Array).size()
+	var intParcels := (_dicSave.get("parcels", []) as Array).size()
+	return "Seed %d, %s · %d passengers and %d parcels aboard · delivered %d" % [int(_dicSave.seed),
+		GameSettings.ARR_MOUNTAIN_NAMES[clampi(int(_dicSave.get("mountains", 1)), 0, GameSettings.ARR_MOUNTAIN_NAMES.size() - 1)].get_slice(":", 0),
+		intAboard, intParcels, int(_dicSave.get("delivered_passengers", 0)) + int(_dicSave.get("delivered_parcels", 0))]
 
 
 ## Shows the current GameSettings choices (after they were changed from code).
