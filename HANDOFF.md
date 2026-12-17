@@ -134,6 +134,15 @@ asks the route). Planner unchanged. The floating origin itself was already worki
 
 Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `route_check.gd`.
 
+## Done (loading screen, 17 Dec 2026)
+
+- `LuvDGodot.png` (repo root) is the boot splash (black background, shown at least 1.5 s)
+  and the main scene's loading screen, `Loading` (`LoadingScreen`, `game/ui/loading_screen.gd`).
+  It shows the stage (laying the line, building the mountains %) and hides once
+  `Railway.bolReady`, the train is placed and `NoiseTerrain.is_ready_around(1500, 4000)`,
+  at least 1 s and at most 120 s (wall clock). About 13 s headless on CPU.
+  `tools/screenshot.gd` turns it off.
+
 ## Compromises in milestone 2
 
 - **Gaps between stations vary** from about 2 to 7 km: the planner waits for a good site and
