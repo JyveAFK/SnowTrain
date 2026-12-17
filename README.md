@@ -38,6 +38,8 @@ once past the points it slides away. **Tab** hides the lower HUD (card, dials an
 All three are ModelOverride ids (`cab/throttle`, `cab/reverser`, `cab/points_lever`), so
 your own models replace them (contract in `tools/build_cab.gd`).
 
+![Throttle, reverser and the points lever coming up to a siding](docs/cab_controls.jpg)
+
 **Driving:** W / Up raises the lever (more power), S / Down lowers it (less power, then the
 brakes once past coast), X sets it to coast, Space holds the brakes on gently, F changes
 direction when stopped, A / D set the points ahead (see Junctions), **R** goes back to the last station you called at (after a

@@ -10,6 +10,9 @@ extends Control
 ## `nodJourney` at the Journey node.
 
 @export var nodJourney: Journey
+## Room kept clear at each side of the card for the dial beside it and the cab lever in the
+## corner (pixels on a 900-pixel-high screen); longer lines wrap instead.
+@export var fltSideRoom: float = 470.0
 
 var _lblHead: Label
 var _lblBody: Label
@@ -64,8 +67,25 @@ func _process(fltDelta: float) -> void:
 	_lblBody.text = "\n".join(arrLines.slice(1))
 	_pnlCard.visible = true
 	# Bottom centre, clear of the read-out.
-	_pnlCard.reset_size()
+	_fit_width()
 	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, size.y - _pnlCard.size.y - 18.0)
+
+
+## Sizes the card to its text, wrapping the lines if it would reach into the side room.
+func _fit_width() -> void:
+	var fltMax := maxf(size.x - 2.0 * fltSideRoom * size.y / 900.0, 320.0)
+	var sbxCard := _pnlCard.get_theme_stylebox("panel")
+	var fltInside := fltMax - (sbxCard.get_margin(SIDE_LEFT) + sbxCard.get_margin(SIDE_RIGHT) if sbxCard != null else 0.0)
+	var fltWidest := 0.0
+	for lblLine: Label in [_lblHead, _lblBody]:
+		var fntLine := lblLine.get_theme_font("font")
+		var intSize := lblLine.get_theme_font_size("font_size")
+		for strLine: String in lblLine.text.split("\n"):
+			fltWidest = maxf(fltWidest, fntLine.get_string_size(strLine, HORIZONTAL_ALIGNMENT_LEFT, -1, intSize).x + 2.0)
+	for lblLine: Label in [_lblHead, _lblBody]:
+		lblLine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lblLine.custom_minimum_size.x = minf(fltWidest, fltInside)
+	_pnlCard.reset_size()
 
 
 ## The card's rectangle on screen (empty while it is hidden), for the dials beside it.
