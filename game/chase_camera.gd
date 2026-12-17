@@ -171,7 +171,7 @@ func _chase(fltDelta: float) -> void:
 		vc3Want.y = maxf(vc3Want.y, fltGround + fltMinClearance)
 	var vc3Look := vc3Pivot + vc3Flat * fltLookAhead * maxf(cos(_fltYaw), 0.0) + Vector3.UP * 2.0
 	# In a tunnel: follow along the line behind the train, inside the bore.
-	var fltTunnel := 1.0 if nodTrain.tail_in_tunnel() else 0.0
+	var fltTunnel := 1.0 if nodTrain.tail_in_tunnel(fltDistance + 10.0) else 0.0
 	_fltTunnelBlend = fltTunnel if _bolSnap else move_toward(_fltTunnelBlend, fltTunnel, fltDelta * 1.5)
 	if _fltTunnelBlend > 0.0:
 		var fltBack := nodTrain.get_train_length() + 14.0

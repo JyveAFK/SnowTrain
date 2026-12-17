@@ -5,6 +5,9 @@ extends RefCounted
 ## makes these as it plans: the line is laid straight and level along the platform, and the
 ## ground beside it is levelled into a yard for the station buildings.
 ##
+## A siding station's platform is beside a dead-end siding instead of the main line (see
+## intBranch): drive in at the points before it, call, and back out.
+##
 ## Drop it in: you don't; RailRoute makes them (get_station(), station_ahead()). The Station
 ## node draws one, the Journey node stops at them.
 
@@ -26,6 +29,11 @@ var fltEnd := 0.0
 ## 1: platform on the right going forwards (towards larger distances), -1: on the left.
 var intSide := 1
 var strName := ""
+## -1: beside the main line. Else the siding (RailBranch index) the platform is beside: the
+## platform's distances are still main-line distances (the siding runs beside the main line,
+## see RailBranch), and fltTrackOffset is where the siding's own distances start.
+var intBranch := -1
+var fltTrackOffset := 0.0
 
 
 ## Where the front of the train should stop (the stop board), travelling in intDirection
@@ -43,6 +51,11 @@ func get_middle() -> float:
 ## with a little slack at either end.
 func holds(fltBack: float, fltFront: float, fltSlack: float = 3.0) -> bool:
 	return fltBack >= fltStart - fltSlack and fltFront <= fltEnd + fltSlack
+
+
+## True for a station at the end of a siding.
+func is_siding() -> bool:
+	return intBranch >= 0
 
 
 ## A cozy made-up name for a station; the same seed and index always give the same name.

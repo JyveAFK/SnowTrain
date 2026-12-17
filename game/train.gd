@@ -7,7 +7,14 @@ extends Node3D
 ##
 ## Controls: W / Up raise the lever (more power), S / Down lower it (less power, then brake),
 ## X sets it to coast, Space holds the brakes on gently while held, F changes direction
-## when stopped. Keys are ignored while the fly camera is in use.
+## when stopped, A / Left and D / Right set the next points ahead to the left or right track
+## (until the train is within TrainPath.FLT_AHEAD metres of them). Keys are ignored while the
+## fly camera is in use.
+##
+## Junctions: the train runs along a TrainPath (main line, sidings and passing loops joined
+## end to end); TrainDrive.fltDistance is the distance along that path, so on the main line,
+## facing forwards, it is the main-line distance. The picks at the points are kept in the
+## Railway (dicPoints), so its signals show them.
 ##
 ## Drop it in: a Node3D in the main scene with this script; point `nodRailway` at the
 ## Railway; put TrainCar scenes under it (the loco first). The node itself sits at the
@@ -43,11 +50,17 @@ signal direction_changed(intDirection: int)
 ## Gap between cars (m).
 @export var fltCouplingGap: float = 0.4
 
-## The driving sums (lever, speed, distance, direction).
+## Sent when the player sets a set of points (Vector2i(branch, end)).
+signal points_set(vc2iPoints: Vector2i, bolBranch: bool)
+
+## The driving sums (lever, speed, distance along the path, direction).
 var objDrive := TrainDrive.new()
+## The way through the tracks (null until the line is ready).
+var objPath: TrainPath
 var arrCars: Array[TrainCar] = []
 
 var _bolPlaced := false
+var _intLastBranch := -1 # The branch the train was last on (its points go back to straight once it's left).
 var _bolStarted := false
 
 
@@ -97,33 +110,156 @@ func get_distance() -> float:
 	return objDrive.fltDistance
 
 
-## Unit direction the loco points (towards larger distances), in scene space.
+## Unit direction the loco points (towards the front of the train), in world space.
 func get_forward() -> Vector3:
-	if nodRailway == null or not nodRailway.bolReady:
+	if objPath == null:
 		return Vector3.FORWARD
-	return nodRailway.objRoute.sample_forward(objDrive.fltDistance)
+	return objPath.forward_at(objDrive.fltDistance)
 
 
 ## Scene position of the bed (centre line) fltBehind metres behind the front of the loco,
 ## along the track the train is on (negative: ahead of it).
 func get_scene_point(fltBehind: float) -> Vector3:
-	return nodRailway.to_scene(nodRailway.objRoute.sample_point(objDrive.fltDistance - fltBehind))
+	return nodRailway.to_scene(objPath.point_at(objDrive.fltDistance - fltBehind))
 
 
 ## Unit direction the loco points (towards the front of the train) fltBehind metres behind
 ## the front of the loco.
 func get_scene_forward(fltBehind: float) -> Vector3:
-	return nodRailway.objRoute.sample_forward(objDrive.fltDistance - fltBehind)
+	return objPath.forward_at(objDrive.fltDistance - fltBehind)
 
 
 ## Rise over run fltBehind metres behind the front of the loco, going the way the loco
 ## points (positive: the loco end is higher).
 func get_grade_at(fltBehind: float) -> float:
-	return nodRailway.objRoute.grade_at(objDrive.fltDistance - fltBehind)
+	return objPath.grade_at(objDrive.fltDistance - fltBehind)
 
 
-## True while the end of the train the chase camera sits behind is in a tunnel.
-func tail_in_tunnel() -> bool:
+## The main-line distance beside the front of the loco (on a branch: of the main line beside it).
+func get_main_distance() -> float:
+	return objPath.main_distance(objDrive.fltDistance) if objPath != null else objDrive.fltDistance
+
+
+## [track, lower, higher]: the track the whole train is on (-1 the main line, else a branch)
+## and the main-line distances beside its two ends; [] while it straddles a set of points.
+func get_track_span() -> Array:
+	return objPath.span(get_back_distance(), objDrive.fltDistance) if objPath != null else []
+
+
+## The station whose platform the whole train stands beside, or null.
+func station_holding() -> RailStation:
+	var arrSpan := get_track_span()
+	if arrSpan.is_empty():
+		return null
+	return nodRailway.objRoute.station_holding_on(arrSpan[0], arrSpan[1], arrSpan[2])
+
+
+## The next points ahead of the leading end within fltReach metres: {} if none, else
+## {"points": Vector2i, "branch": RailBranch, "distance": m, "locked": bool, "branch_side":
+## -1 left / 1 right of the way the train is going, "to_branch": bool (set for the branch)}.
+func get_points_ahead(fltReach: float = 1500.0) -> Dictionary:
+	if objPath == null:
+		return {}
+	var dicNext := objPath.next_points(get_lead_distance(), objDrive.intDirection, fltReach)
+	if dicNext.is_empty():
+		return {}
+	var vc2iKey: Vector2i = dicNext.points
+	var objBranch := nodRailway.objRoute.get_branch(vc2iKey.x)
+	dicNext["branch"] = objBranch
+	dicNext["branch_side"] = objBranch.intSide * (1 if vc2iKey.y == 0 else -1)
+	dicNext["to_branch"] = bool(nodRailway.dicPoints.get(vc2iKey, false))
+	return dicNext
+
+
+## The next station ahead of the leading end, within fltReach metres along the way the
+## points are set (objSkip left out): {"station": RailStation, "distance": m, "branch":
+## RailBranch or null}, where branch is a siding the station is in that the points ahead are
+## not set for yet (the distance then goes in by the siding). {} when there is none.
+func get_next_stop(fltReach: float = 15000.0, objSkip: RailStation = null) -> Dictionary:
+	if objPath == null:
+		return {}
+	var objRoute := nodRailway.objRoute
+	var arrBest: Array[Dictionary] = [{}]
+	objPath.walk(get_lead_distance(), objDrive.intDirection, fltReach, func(intTrack: int, fltFrom: float, fltTo: float, intDir: int, fltWalked: float, vc2iKey: Vector2i) -> bool:
+		var dicBest: Dictionary = arrBest[0]
+		# Passed points for a siding station without taking them: it's still the next stop
+		# if nothing nearer comes first.
+		if vc2iKey.x >= 0 and vc2iKey.y == 0 and intTrack < 0:
+			var objSide := objRoute.get_branch(vc2iKey.x)
+			var objThere := objRoute.get_station(objSide.intStation)
+			if objThere != null and objThere != objSkip:
+				var fltVia := fltWalked + objThere.stop_at(1) - objSide.fltJoinAt
+				if dicBest.is_empty() or fltVia < float(dicBest.distance):
+					dicBest = {"station": objThere, "distance": fltVia, "branch": objSide}
+		for objStation: RailStation in _stations_on(intTrack):
+			if objStation == objSkip:
+				continue
+			var fltStop := objStation.stop_at(intDir) - objStation.fltTrackOffset
+			if (fltStop - fltFrom) * float(intDir) < -1.0 or (fltStop - fltTo) * float(intDir) > 0.0:
+				continue
+			var fltAway := fltWalked + absf(fltStop - fltFrom)
+			if dicBest.is_empty() or fltAway < float(dicBest.distance):
+				dicBest = {"station": objStation, "distance": fltAway, "branch": null}
+		arrBest[0] = dicBest
+		return not dicBest.is_empty() and float(dicBest.distance) <= fltWalked + absf(fltTo - fltFrom))
+	return arrBest[0]
+
+
+## The stations on a track: the main line's (not in sidings), or a siding's own.
+func _stations_on(intTrack: int) -> Array[RailStation]:
+	var objRoute := nodRailway.objRoute
+	var arrOut: Array[RailStation] = []
+	if intTrack >= 0:
+		var objStation := objRoute.get_station(objRoute.get_branch(intTrack).intStation)
+		if objStation != null:
+			arrOut.append(objStation)
+		return arrOut
+	for intI: int in objRoute.get_station_count():
+		var objStation := objRoute.get_station(intI)
+		if objStation.intBranch < 0:
+			arrOut.append(objStation)
+	return arrOut
+
+
+## The track the leading end is on (-1 the main line, else a branch).
+func get_lead_track() -> int:
+	return int(objPath.locate(get_lead_distance())[0]) if objPath != null else -1
+
+
+## A / D: sets the next points ahead for the left (-1) or right (1) track, unless locked.
+func pick_side(intSide: int) -> void:
+	var dicNext := get_points_ahead()
+	if dicNext.is_empty() or dicNext.locked:
+		return
+	var bolBranch: bool = intSide == int(dicNext.branch_side)
+	nodRailway.dicPoints[dicNext.points] = bolBranch
+	points_set.emit(dicNext.points, bolBranch)
+
+
+## Puts the train (stopped, facing forwards along the track) with the front of the loco at
+## fltFront along track intTrack (-1 the main line). For tools and tests.
+func place_at(intTrack: int, fltFront: float) -> void:
+	objDrive.fltSpeed = 0.0
+	objDrive.fltLever = 0.0
+	objDrive.intDirection = 1
+	objDrive.fltDistance = fltFront
+	objPath.reset(intTrack, fltFront, 1, fltFront)
+	_lay_path()
+	_intLastBranch = intTrack
+
+
+## True while the end of the train the chase camera sits behind (the back going forwards,
+## the loco going backwards), or the line up to fltBeyond metres behind that end, is a
+## little way into a tunnel.
+func tail_in_tunnel(fltBeyond: float = 0.0) -> bool:
+	if objPath == null:
+		return false
+	var fltTail := get_back_distance() if objDrive.intDirection > 0 else objDrive.fltDistance
+	var fltAway := -float(objDrive.intDirection)
+	for fltOut: float in [0.0, fltBeyond * 0.5, fltBeyond]:
+		var fltP := fltTail + fltAway * fltOut
+		if int(objPath.locate(fltP)[0]) < 0 and nodRailway.objRoute.tunnel_inside(objPath.main_distance(fltP)) > 3.0:
+			return true
 	return false
 
 
@@ -138,6 +274,10 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 	elif evtKey.keycode == KEY_F:
 		if objDrive.reverse():
 			direction_changed.emit(objDrive.intDirection)
+	elif evtKey.keycode == KEY_A or evtKey.keycode == KEY_LEFT:
+		pick_side(-1)
+	elif evtKey.keycode == KEY_D or evtKey.keycode == KEY_RIGHT:
+		pick_side(1)
 
 
 func _physics_process(fltDelta: float) -> void:
@@ -156,44 +296,88 @@ func _physics_process(fltDelta: float) -> void:
 		objDrive.fltLever = clampf(objDrive.fltLever + fltMove * fltLeverRate * fltDelta, -1.0, 1.0)
 		if Input.is_key_pressed(KEY_SPACE):
 			objDrive.fltLever = move_toward(objDrive.fltLever, -0.6, 2.0 * fltDelta)
-	objDrive.fltMaxDistance = objRoute.get_length() - 50.0
+	_lay_path()
 	var fltBefore := objDrive.fltDistance
-	objDrive.step(fltDelta, objRoute.grade_at(objDrive.fltDistance - get_train_length() * 0.5))
+	objDrive.step(fltDelta, objPath.grade_at(objDrive.fltDistance - get_train_length() * 0.5))
 	var fltMoved := objDrive.fltDistance - fltBefore
-	nodRailway.fltFocus = objDrive.fltDistance
-	_place_cars(objRoute, fltMoved)
+	_lay_path()
+	_reset_points_behind()
+	nodRailway.fltFocus = get_main_distance()
+	_place_cars(fltMoved)
+
+
+## Once the whole train has come off a branch back onto the main line, that branch's points
+## go back to straight on (so driving on doesn't take you back in).
+func _reset_points_behind() -> void:
+	var arrSpan := get_track_span()
+	if arrSpan.is_empty():
+		var intFront := int(objPath.locate(objDrive.fltDistance)[0])
+		_intLastBranch = intFront if intFront >= 0 else int(objPath.locate(get_back_distance())[0])
+		return
+	var intTrack: int = arrSpan[0]
+	if intTrack >= 0:
+		_intLastBranch = intTrack
+	elif _intLastBranch >= 0:
+		for intEnd: int in 2:
+			if bool(nodRailway.dicPoints.get(Vector2i(_intLastBranch, intEnd), false)):
+				nodRailway.dicPoints[Vector2i(_intLastBranch, intEnd)] = false
+				points_set.emit(Vector2i(_intLastBranch, intEnd), false)
+		_intLastBranch = -1
+		# Forget the way back in behind the train: from here on it goes as the points are set.
+		objPath.trim_to(get_back_distance(), objDrive.fltDistance)
+		_lay_path()
+
+
+## Lays the path round the train (further ahead of whichever end leads) and sets the drive's
+## limits where it meets a buffer stop (or the end of the line planned so far).
+func _lay_path() -> void:
+	var fltLength := get_train_length()
+	var fltP := objDrive.fltDistance
+	if objDrive.intDirection > 0:
+		objPath.cover(fltP - fltLength - 2.0, fltP + TrainPath.FLT_AHEAD)
+	else:
+		objPath.cover(fltP - fltLength - TrainPath.FLT_AHEAD, fltP + 2.0)
+	objDrive.fltMinDistance = objPath.get_low_limit() + fltLength
+	objDrive.fltMaxDistance = objPath.get_high_limit()
 
 
 ## Puts the train at its start: a station's stop board (facing intStartDirection), or
 ## fltStartDistance.
 func _start_on_line(objRoute: RailRoute) -> void:
+	objPath = TrainPath.new(objRoute)
+	objPath.dicPoints = nodRailway.dicPoints
 	var objStation := objRoute.get_station(intStartStation) if intStartStation >= 0 else null
-	if objStation == null:
-		objDrive.fltDistance = maxf(fltStartDistance, objDrive.fltMinDistance)
-		return
-	if intStartDirection < 0:
-		objDrive.intDirection = -1
-		objDrive.fltDistance = objStation.stop_at(-1) + get_train_length()
-		direction_changed.emit(-1)
-	else:
-		objDrive.fltDistance = objStation.stop_at(1)
-	objDrive.fltDistance = maxf(objDrive.fltDistance, objDrive.fltMinDistance)
+	var fltFront := maxf(fltStartDistance, get_train_length() + RailBranch.FLT_BUFFER)
+	var intTrack := -1
+	if objStation != null:
+		if intStartDirection < 0:
+			objDrive.intDirection = -1
+			fltFront = objStation.stop_at(-1) + get_train_length()
+			direction_changed.emit(-1)
+		else:
+			fltFront = objStation.stop_at(1)
+		intTrack = objStation.intBranch
+		fltFront = maxf(fltFront, get_train_length() + RailBranch.FLT_BUFFER) - objStation.fltTrackOffset
+	# Facing forwards along the track; on the main line, the path distance is the main-line distance.
+	objDrive.fltDistance = fltFront
+	objPath.reset(intTrack, fltFront, 1, fltFront)
+	_lay_path()
 
 
 func _process(_fltDelta: float) -> void:
 	# Keep the cars on the line after a floating-origin shift between physics frames.
 	if _bolPlaced and nodRailway != null and nodRailway.bolReady:
-		_place_cars(nodRailway.objRoute, 0.0)
+		_place_cars(0.0)
 
 
-func _place_cars(objRoute: RailRoute, fltMoved: float) -> void:
+func _place_cars(fltMoved: float) -> void:
 	var vc3Up := Vector3.UP * TrackMesh.FLT_RAIL_TOP
-	global_position = nodRailway.to_scene(objRoute.sample_point(objDrive.fltDistance) + vc3Up)
+	global_position = nodRailway.to_scene(objPath.point_at(objDrive.fltDistance) + vc3Up)
 	var fltFront := objDrive.fltDistance
 	for objCar: TrainCar in arrCars:
 		var fltMid := fltFront - objCar.fltLength * 0.5
-		var vc3A := objRoute.sample_point(fltMid + objCar.fltBogieSpacing * 0.5)
-		var vc3B := objRoute.sample_point(fltMid - objCar.fltBogieSpacing * 0.5)
+		var vc3A := objPath.point_at(fltMid + objCar.fltBogieSpacing * 0.5)
+		var vc3B := objPath.point_at(fltMid - objCar.fltBogieSpacing * 0.5)
 		var vc3Mid := nodRailway.to_scene((vc3A + vc3B) * 0.5 + vc3Up)
 		objCar.global_transform = Transform3D(Basis.looking_at(vc3A - vc3B, Vector3.UP), vc3Mid)
 		objCar.roll(fltMoved)

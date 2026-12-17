@@ -64,8 +64,7 @@ func _physics_process(fltDelta: float) -> void:
 		return
 	if not _bolStarted:
 		_start()
-	var objRoute := nodRailway.objRoute
-	var objHolding := objRoute.station_holding(nodTrain.get_back_distance(), nodTrain.get_distance())
+	var objHolding := nodTrain.station_holding()
 	var bolStill := nodTrain.get_speed() < FLT_STILL
 	match enmPhase:
 		Phase.TRAVELLING:

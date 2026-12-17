@@ -113,9 +113,10 @@ sun = NodePath("../Sun")
 world_environment = NodePath("../WorldEnvironment")
 cloud_height = 4200.0
 
-[node name="Railway" type="Node3D" parent="." node_paths=PackedStringArray("nodTerrain")]
+[node name="Railway" type="Node3D" parent="." node_paths=PackedStringArray("nodTerrain", "nodEnvironment")]
 script = ExtResource("9_railway")
 nodTerrain = NodePath("../NoiseTerrain")
+nodEnvironment = NodePath("../WorldEnvironment")
 matBallast = SubResource("Material_ballast")
 matSleeper = SubResource("Material_sleeper")
 matRail = SubResource("Material_rail")

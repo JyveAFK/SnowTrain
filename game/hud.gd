@@ -57,20 +57,19 @@ func _process(_fltDelta: float) -> void:
 			strLever = "power %d%%" % roundi(objDrive.fltLever * 100.0)
 		elif objDrive.fltLever < -0.01:
 			strLever = "brake %d%%" % roundi(-objDrive.fltLever * 100.0)
-		var objRoute := nodTrain.nodRailway.objRoute
-		var fltGrade := objRoute.grade_at(objDrive.fltDistance) * float(objDrive.intDirection) * 100.0
-		var fltRail := objRoute.sample_point(objDrive.fltDistance).y
+		var fltGrade := nodTrain.get_grade_at(0.0) * float(objDrive.intDirection) * 100.0
+		var fltRail := nodTrain.get_scene_point(0.0).y
 		var fltAbove := fltRail - _fltSnowLine
 		arrLines.append("%3.0f km/h %s   %s   %s %.1f%%   %.2f km along the line" % [
 			objDrive.fltSpeed * 3.6, "forwards" if objDrive.intDirection > 0 else "BACKWARDS", strLever,
-			"uphill" if fltGrade > 0.05 else ("downhill" if fltGrade < -0.05 else "level"), absf(fltGrade), objDrive.fltDistance / 1000.0])
+			"uphill" if fltGrade > 0.05 else ("downhill" if fltGrade < -0.05 else "level"), absf(fltGrade), nodTrain.get_main_distance() / 1000.0])
 		arrLines.append("track %.0f m up, %.0f m %s the snow line ([ / ] to move it to %.0f m)" % [fltRail, absf(fltAbove), "above" if fltAbove >= 0.0 else "below", _fltSnowLine])
 	if camNow is FlyCamera:
 		var vc3World := nodTerrain.to_world(camNow.global_position)
 		arrLines.append("flying at %.0f, %.0f, %.0f m up, %.0f m/s" % [vc3World.x, vc3World.z, vc3World.y, (camNow as FlyCamera).fltSpeed])
 		arrLines.append("Right mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: fly speed   C: back to the chase view")
 	else:
-		arrLines.append("W / S: power up / down (down past coast = brake)   Space: brake   X: coast   F: change direction when stopped   R: back to the last station")
+		arrLines.append("W / S: power up / down (down past coast = brake)   Space: brake   X: coast   F: change direction when stopped   A / D: points left / right   R: back to the last station")
 		var strView := (camNow as ChaseCamera).get_view_name() if camNow is ChaseCamera else "train"
 		arrLines.append("%s view   C: next view (chase, front, rear, fly)   Right mouse: look round   Wheel: closer / further   V: keep the view" % strView.capitalize())
 	text = "\n".join(arrLines)
