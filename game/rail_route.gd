@@ -444,6 +444,13 @@ func tunnel_inside(fltAlong: float) -> float:
 	return minf(fltAlong - fltRanges[intLo * 2], fltRanges[intLo * 2 + 1] - fltAlong)
 
 
+## True when track at fltAlong with its bed at fltBed is deep in a tunnel, at least
+## FLT_TUNNEL_COVER under a bed at fltOtherBed: then it doesn't count as track near the other
+## (a later stretch may pass over it with no bridge, and neither shapes the other's ground).
+func _buried(fltAlong: float, fltBed: float, fltOtherBed: float) -> bool:
+	return fltOtherBed - fltBed >= FLT_TUNNEL_COVER and tunnel_inside(fltAlong) > FLT_TUNNEL_BURIED
+
+
 ## Number of tunnels planned so far, in order along the line.
 func get_tunnel_count() -> int:
 	return _arrTunnels.size()
@@ -674,7 +681,7 @@ func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) 
 	var vc2Dir := Vector2(cos(fltA), sin(fltA))
 	var fltOwnFlat := fltFormationHalfWidth + fltShoulderWidth
 	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
-		if int(fltSegs[intS + 6]) >= intBefore or tunnel_inside(fltSegs[intS + 6] * FLT_STEP) > FLT_TUNNEL_BURIED:
+		if int(fltSegs[intS + 6]) >= intBefore or _buried(fltSegs[intS + 6] * FLT_STEP, fltSegs[intS + 4], fltBed):
 			continue
 		bolNear = true
 		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
@@ -706,7 +713,7 @@ func _find_crossings(intN: int) -> void:
 	var fltSegs := _bucket(vc2Mid.x, vc2Mid.y)
 	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
 		var intOld := int(fltSegs[intS + 6])
-		if intOld >= intN - INT_STRETCH_GAP or tunnel_inside(float(intOld) * FLT_STEP) > FLT_TUNNEL_BURIED:
+		if intOld >= intN - INT_STRETCH_GAP or _buried(float(intOld) * FLT_STEP, fltSegs[intS + 4], _fltPlanBed):
 			continue
 		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
 		var vc2S := Vector2(fltSegs[intS + 2], fltSegs[intS + 3]) - vc2C
@@ -995,7 +1002,9 @@ func get_branch(intIndex: int) -> RailBranch:
 
 ## The track for a track number: -1 the main line, else that branch.
 func get_track(intTrack: int) -> RailTrack:
-	return self if intTrack < 0 else get_branch(intTrack)
+	if intTrack < 0:
+		return self
+	return get_branch(intTrack)
 
 
 ## The main-line distance beside distance fltS along a track.
@@ -1226,10 +1235,21 @@ static func _last_at_or_before(fltRanges: PackedFloat32Array, intStride: int, in
 
 ## True within fltExtra metres of the flat ground beside the line (formation or yard).
 func near_flat(fltX: float, fltZ: float, fltExtra: float) -> bool:
-	var vc4Q := track_query(fltX, fltZ)
+	var vc4Q := _surface_query(fltX, fltZ)
 	if vc4Q.x >= FLT_REACH or tunnel_inside(vc4Q.z) > 0.0:
 		return false
 	return vc4Q.x < flat_half_width(vc4Q) + fltExtra
+
+
+## track_query(), but past track deep in a tunnel to another stretch near the surface here
+## (if there is one).
+func _surface_query(fltX: float, fltZ: float) -> Vector4:
+	var vc4Q := track_query(fltX, fltZ)
+	if vc4Q.x < FLT_REACH and tunnel_inside(vc4Q.z) > FLT_TUNNEL_BURIED:
+		var vc4B := other_stretch_query(fltX, fltZ, vc4Q.z)
+		if vc4B.x < FLT_REACH:
+			return vc4B
+	return vc4Q
 
 
 ## The ground at a world point once the track bed is levelled in: flat across the formation
@@ -1246,9 +1266,9 @@ func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
 	if vc4A.x >= FLT_REACH:
 		return fltH
 	var vc4B := other_stretch_query(fltX, fltZ, vc4A.z)
-	if vc4B.x >= FLT_REACH or tunnel_inside(vc4B.z) > FLT_TUNNEL_BURIED:
+	if vc4B.x >= FLT_REACH or _buried(vc4B.z, vc4B.y, vc4A.y):
 		return _shape_one(vc4A, fltH)
-	if tunnel_inside(vc4A.z) > FLT_TUNNEL_BURIED:
+	if _buried(vc4A.z, vc4A.y, vc4B.y):
 		return _shape_one(vc4B, fltH)
 	var vc4Up := vc4A if vc4A.y >= vc4B.y else vc4B
 	var vc4Low := vc4B if vc4A.y >= vc4B.y else vc4A
@@ -1260,7 +1280,11 @@ func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
 	var fltRoom := vc4A.x + vc4B.x - flat_half_width(vc4A) - flat_half_width(vc4B)
 	if fltRoom > 0.0:
 		fltSteep = maxf(FLT_WALL_STEEP, (vc4Up.y - vc4Low.y) / maxf(fltRoom, 0.25))
-	fltG = maxf(fltG, vc4Up.y - fltFormationDrop - fltSteep * fltUpOut)
+	# (Track in a tunnel has no cutting to keep clear, nor a bed on the surface to hold up.)
+	if tunnel_inside(vc4Up.z) <= 0.0:
+		fltG = maxf(fltG, vc4Up.y - fltFormationDrop - fltSteep * fltUpOut)
+	if tunnel_inside(vc4Low.z) > 0.0:
+		return fltG
 	return minf(fltG, vc4Low.y - fltFormationDrop + fltSteep * fltLowOut)
 
 
@@ -1303,12 +1327,9 @@ static func _smooth_min(fltA: float, fltB: float, fltK: float) -> float:
 
 ## 1 on the trodden band beside the line, fading to 0 at fltTrodHalfWidth.
 func trodden(fltX: float, fltZ: float) -> float:
-	var vc4Q := track_query(fltX, fltZ)
-	if vc4Q.x >= FLT_REACH:
-		return 0.0
-	var fltIn := tunnel_inside(vc4Q.z)
-	if fltIn > 0.0:
-		return 0.0 # The hillside over a tunnel and its portal face.
+	var vc4Q := _surface_query(fltX, fltZ)
+	if vc4Q.x >= FLT_REACH or tunnel_inside(vc4Q.z) > 0.0:
+		return 0.0 # Nothing near, or the hillside over a tunnel and its portal face.
 	var fltFlat := flat_half_width(vc4Q)
 	var fltBase := fltFormationHalfWidth + fltShoulderWidth
 	# A station yard is trodden all over, out to just past its flat ground.
@@ -1319,7 +1340,7 @@ func trodden(fltX: float, fltZ: float) -> float:
 
 ## True within fltTreeClearance of the track, or near a station yard (no trees are grown there).
 func keeps_trees_off(fltX: float, fltZ: float) -> bool:
-	var vc4Q := track_query(fltX, fltZ)
+	var vc4Q := _surface_query(fltX, fltZ)
 	if vc4Q.x >= FLT_REACH:
 		return false
 	if tunnel_inside(vc4Q.z) > 12.0:

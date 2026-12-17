@@ -91,9 +91,15 @@ func _run() -> void:
 	var fltS := 0.0
 	var vc3Start := objRoute.sample_point(0.0)
 	var fltFurthest := 0.0
+	var fltTunnelled := 0.0
 	while fltS < fltLength:
 		fltMaxGrade = maxf(fltMaxGrade, absf(objRoute.grade_at(fltS)))
 		fltMaxCurve = maxf(fltMaxCurve, absf(objRoute.curve_at(fltS)))
+		if objRoute.tunnel_inside(fltS) >= 0.0:
+			# In a tunnel the ground is left whole over the line (checked in _check_tunnels()).
+			fltTunnelled += 10.0
+			fltS += 10.0
+			continue
 		var fltCut := objRoute.cut_at(fltS)
 		fltMaxCut = maxf(fltMaxCut, fltCut)
 		fltMaxFill = maxf(fltMaxFill, -fltCut)
@@ -161,7 +167,8 @@ func _run() -> void:
 	print("[route_check] length %.1f km, %.1f km from the start in a straight line" % [fltLength / 1000.0, fltFurthest / 1000.0])
 	print("[route_check] bed %.0f m to %.0f m, %.0f%% below the snow line (%.0f m)" % [fltLow, fltHigh, fltBelowSnow * 100.0 / fltLength, resSettings.snow_line])
 	print("[route_check] steepest grade %.2f%% (limit %.1f%%), tightest curve %.0f m radius (limit %.0f m)" % [fltMaxGrade * 100.0, FLT_MAX_GRADE * 100.0, 1.0 / maxf(fltMaxCurve, 0.00001), FLT_MIN_RADIUS])
-	print("[route_check] deepest cutting %.1f m, highest embankment %.1f m; %.1f%% of the line over 12 m, %.1f%% over 25 m" % [fltMaxCut, fltMaxFill, fltBigEarthworks * 100.0 / fltLength, fltHugeEarthworks * 100.0 / fltLength])
+	print("[route_check] %d tunnels, %.1f%% of the line in them" % [objRoute.get_tunnel_count(), fltTunnelled * 100.0 / fltLength])
+	print("[route_check] outside tunnels: deepest cutting %.1f m, highest embankment %.1f m; %.1f%% of the line over 12 m, %.1f%% over 25 m" % [fltMaxCut, fltMaxFill, fltBigEarthworks * 100.0 / fltLength, fltHugeEarthworks * 100.0 / fltLength])
 	print("[route_check] levelled ground off the bed by up to %.2f m; %d tree spots on the line" % [fltWorstGround, intTrees])
 	for intG: int in ARR_GRID.size():
 		print("[route_check] ground drawn with a vertex every %.1f m: up to %.2f m above the bed at the sleeper ends; over the sleeper bottoms (%.2f m) on %.2f%% of the line" % [
@@ -178,9 +185,75 @@ func _run() -> void:
 	_expect(fltFurthest > fltLength * 0.3, "line goes somewhere (does not curl up)")
 	_check_stations(objRoute, resSettings)
 	_check_crossings(objRoute, resSettings, fltLength)
+	_check_tunnels(objRoute, resSettings, fltLength)
 	_drive(objRoute)
 	print("[route_check] %s" % ["all checks passed" if _intFailed == 0 else "%d checks FAILED" % _intFailed])
 	quit(1 if _intFailed > 0 else 0)
+
+
+## Tunnels: the mountain left whole over the bore (the ground is the natural ground well
+## inside, at least the bore's height plus a metre over the bed across its width), the
+## approach cutting's floor levelled up to each portal, and no trodden band over them.
+func _check_tunnels(objRoute: RailRoute, resSettings: SnowMountainSettings, fltLength: float) -> void:
+	var intCount := 0
+	var fltWorstNatural := 0.0
+	var fltLeastCover := INF
+	var fltWorstPortal := 0.0
+	var fltWorstTrod := 0.0
+	var fltLongest := 0.0
+	var fltCrown := Tunnel.FLT_WALL_TOP + Tunnel.FLT_HALF_WIDTH
+	for intI: int in objRoute.get_tunnel_count():
+		var objTunnel := objRoute.get_tunnel(intI)
+		if objTunnel.fltTo > fltLength:
+			break
+		intCount += 1
+		fltLongest = maxf(fltLongest, objTunnel.get_length())
+		var fltS := objTunnel.fltFrom
+		while fltS <= objTunnel.fltTo:
+			var vc3P := objRoute.sample_point(fltS)
+			var vc3Fwd := objRoute.sample_forward(fltS)
+			var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
+			var fltIn := objTunnel.inside(fltS)
+			if fltIn < 2.0:
+				fltS += 5.0
+				continue
+			for fltOff: float in [0.0, Tunnel.FLT_HALF_WIDTH, -Tunnel.FLT_HALF_WIDTH]:
+				var vc3Q := vc3P + vc3Side * fltOff
+				var fltH := resSettings.height(vc3Q.x, vc3Q.z)
+				# (Where a later stretch passes over the tunnel, its own levelling shapes the ground.)
+				var vc4Over := objRoute.other_stretch_query(vc3Q.x, vc3Q.z, fltS)
+				if fltIn > 10.0:
+					# Past the steep face up from the portal, where no later stretch passes over.
+					var fltNatural := resSettings.natural_height(vc3Q.x, vc3Q.z)
+					var bolFaceDone := vc3P.y - objRoute.fltFormationDrop + fltIn * RailRoute.FLT_PORTAL_FACE >= fltNatural
+					if vc4Over.x >= RailRoute.FLT_REACH and bolFaceDone:
+						var fltOffNatural := absf(fltH - fltNatural)
+						if fltOffNatural > 0.05 and _bolVerbose:
+							var vc4Near := objRoute.track_query(vc3Q.x, vc3Q.z)
+							print("  tunnel %d at %.0f m (%.0f m in): ground %.2f m off natural; nearest track %.1f m away at %.0f m" % [intI, fltS, fltIn, fltOffNatural, vc4Near.x, vc4Near.z])
+						fltWorstNatural = maxf(fltWorstNatural, fltOffNatural)
+					var fltCover := fltH - vc3P.y - fltCrown
+					if fltCover < 1.0 and _bolVerbose:
+						print("  tunnel %d at %.0f m: %.1f m of ground over the crown; other stretch %.0f m away at %.0f m, bed %.1f (tunnel bed %.1f)" % [
+							intI, fltS, fltCover, vc4Over.x, vc4Over.z, vc4Over.y, vc3P.y])
+					fltLeastCover = minf(fltLeastCover, fltCover)
+				var fltTrod := objRoute.trodden(vc3Q.x, vc3Q.z) if vc4Over.x >= RailRoute.FLT_REACH else 0.0
+				if fltTrod > 0.01 and _bolVerbose:
+					var vc4Near := objRoute.track_query(vc3Q.x, vc3Q.z)
+					print("  tunnel %d at %.0f m (%.0f m in): trodden %.2f; nearest track %.1f m away at %.0f m; other %.0f m away at %.0f m" % [intI, fltS, fltIn, fltTrod, vc4Near.x, vc4Near.z, vc4Over.x, vc4Over.z])
+				fltWorstTrod = maxf(fltWorstTrod, fltTrod)
+			fltS += 5.0
+		for fltEnd: float in [objTunnel.fltFrom - 1.0, objTunnel.fltTo + 1.0]:
+			var vc3P := objRoute.sample_point(fltEnd)
+			fltWorstPortal = maxf(fltWorstPortal, absf(resSettings.height(vc3P.x, vc3P.z) - (vc3P.y - objRoute.fltFormationDrop)))
+	print("[route_check] tunnels: %d, longest %.0f m; ground off natural over them %.2f m, least cover over the crown %.1f m, cutting floor at the portals off by %.2f m" % [
+		intCount, fltLongest, fltWorstNatural, fltLeastCover if intCount > 0 else 0.0, fltWorstPortal])
+	if intCount == 0:
+		return
+	_expect(fltWorstNatural < 0.05, "mountain left whole over the tunnels")
+	_expect(fltLeastCover >= 1.0, "at least 1 m of ground over every tunnel's crown")
+	_expect(fltWorstPortal < 0.05, "cutting floor levelled up to the portals")
+	_expect(fltWorstTrod < 0.01, "no trodden band over tunnels")
 
 
 ## Stations: level and straight along the platform, the yard on the platform side levelled,
@@ -283,7 +356,10 @@ func _check_crossings(objRoute: RailRoute, resSettings: SnowMountainSettings, fl
 				var vc3Q := vc3P + vc3Side * fltOff
 				fltWorstMeet = maxf(fltWorstMeet, absf(resSettings.height(vc3Q.x, vc3Q.z) - (vc3P.y - objRoute.fltFormationDrop)))
 		var vc4B := objRoute.other_stretch_query(vc3P.x, vc3P.z, fltS)
-		if vc4B.x < RailRoute.FLT_REACH:
+		# Over or under a tunnel with plenty of ground between: not beside it.
+		var bolBuried := absf(vc3P.y - vc4B.y) >= RailRoute.FLT_TUNNEL_COVER \
+				and maxf(objRoute.tunnel_inside(fltS), objRoute.tunnel_inside(vc4B.z)) > RailRoute.FLT_TUNNEL_BURIED
+		if vc4B.x < RailRoute.FLT_REACH and not bolBuried:
 			var fltRoom := vc4B.x - fltFlat - objRoute.flat_half_width(vc4B)
 			# Near a crossing the two beds are too close for a wall: that's the bridge or the
 			# diamond (out to where the walls fit at that angle).
