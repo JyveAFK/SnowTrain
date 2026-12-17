@@ -38,8 +38,10 @@ extends RailTrack
 ## which is where the bridge goes.
 ##
 ## Junctions (RailBranch): now and then a station is a siding station: its platform is
-## beside a dead-end siding that leaves the main line at a set of points a little before it
-## (the player picks left or right there going forwards, drives in, calls, and backs out).
+## beside a side track that leaves the main line at a set of points a little before it (the
+## player picks left or right there going forwards). Most (fltStationLoopShare) of these
+## rejoin the main line past the platform's far end, so you call and drive on; the rest are
+## dead ends with a buffer stop, which you back out of.
 ## Between stations there is sometimes a passing loop: a second track beside the main line
 ## for a few hundred metres, with points at both ends. Both are planned beside the main line
 ## on its bed, so the planner places them without changing where the line goes; the ground is
@@ -165,6 +167,9 @@ var fltYardWidth := 24.0
 ## stations that get a passing loop.
 var fltSidingShare := 0.35
 var fltLoopShare := 0.5
+## Share of siding stations whose side track rejoins the main line past the platform (the
+## rest are dead ends you back out of).
+var fltStationLoopShare := 0.7
 
 var _vc2Pos := PackedVector2Array()
 var _fltHeading := PackedFloat32Array() # Radians; direction = (cos, sin) in (x, z).
@@ -608,9 +613,14 @@ func _add_station(fltStart: float, vc2Mid: Vector2, fltA: float) -> void:
 	var rngKind := RandomNumberGenerator.new()
 	rngKind.seed = hash(Vector3i(intSeed, objStation.intIndex, 911))
 	if objStation.intIndex > 0 and rngKind.randf() < fltSidingShare:
-		# A siding station: the platform is beside a siding on the platform side.
-		var objBranch := _add_branch(RailBranch.Kind.SIDING, objStation.intSide,
-				fltStart - RailBranch.FLT_TURNOUT - FLT_SIDING_LEAD, objStation.fltEnd + FLT_SIDING_TAIL)
+		# A siding station: the platform is beside a side track on the platform side, which
+		# either rejoins the main line past the platform's far end or is a dead end.
+		var rngLoop := RandomNumberGenerator.new()
+		rngLoop.seed = hash(Vector3i(intSeed, objStation.intIndex, 913))
+		var bolThrough := rngLoop.randf() < fltStationLoopShare
+		var fltTo := objStation.fltEnd + FLT_SIDING_TAIL + (RailBranch.FLT_TURNOUT if bolThrough else 0.0)
+		var objBranch := _add_branch(RailBranch.Kind.LOOP if bolThrough else RailBranch.Kind.SIDING, objStation.intSide,
+				fltStart - RailBranch.FLT_TURNOUT - FLT_SIDING_LEAD, fltTo)
 		objBranch.intStation = objStation.intIndex
 		objStation.intBranch = objBranch.intIndex
 		objStation.fltTrackOffset = objBranch.fltJoinAt
@@ -643,7 +653,7 @@ func _add_branch(enmKind: RailBranch.Kind, intOnSide: int, fltFrom: float, fltTo
 	fltNew.append_array([fltFrom, fltTo, float(intOnSide), RailBranch.FLT_SPACING, 1.0 if enmKind == RailBranch.Kind.LOOP else 0.0])
 	_fltBranchRanges = fltNew
 	_mtxLock.unlock()
-	print("[RailRoute] %s on the %s from %.0f m to %.0f m" % ["siding" if enmKind == RailBranch.Kind.SIDING else "passing loop",
+	print("[RailRoute] %s on the %s from %.0f m to %.0f m" % ["siding" if enmKind == RailBranch.Kind.SIDING else "loop",
 		"right" if intOnSide > 0 else "left", fltFrom, fltTo])
 	return objBranch
 

@@ -134,6 +134,15 @@ func span(fltLow: float, fltHigh: float) -> Array:
 	return [int(dicA.track), minf(fltA, fltB), maxf(fltA, fltB)]
 
 
+## True when a set of points is under the train or just ahead of it (in the laid path), so
+## it can't be changed now.
+func is_locked(vc2iKey: Vector2i) -> bool:
+	for dicPiece: Dictionary in arrPieces:
+		if (dicPiece.points as Vector2i) == vc2iKey or (dicPiece.get("points_low", Vector2i(-1, -1)) as Vector2i) == vc2iKey:
+			return true
+	return false
+
+
 ## The next set of points ahead of p going intDir (1: growing p), within fltReach metres:
 ## {"points": Vector2i(branch, end), "distance": metres, "locked": already laid in the path},
 ## or {} when there are none that near. Walks the laid path first, then the tracks beyond it

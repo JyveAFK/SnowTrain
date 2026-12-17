@@ -4,8 +4,9 @@ extends RailTrack
 ## FLT_SPACING metres between track centres, on the same level bed:
 ## - SIDING: a dead end with a buffer stop. Siding stations have their platform beside it, on
 ##   the far side from the main line: drive in, call there, and back out.
-## - LOOP: a passing loop that comes back into the main line further on, so you can pick
-##   either side through it.
+## - LOOP: a loop that comes back into the main line further on, so you can pick either side
+##   through it: a passing loop between stations, or a station loop (intStation set) with the
+##   platform beside it: drive in, call, and drive on out at the far end.
 ## The branch leaves the main line at fltJoinAt (the points, where the player picks left or
 ## right going forwards) and eases out to the side over FLT_TURNOUT metres; a loop eases
 ## back in over its last FLT_TURNOUT metres to the second set of points at get_rejoin_at()
@@ -36,7 +37,7 @@ var intSide := 1
 var fltJoinAt := 0.0
 ## Metres along the branch (from the points to the buffer stop, or to the second points).
 var fltLength := 0.0
-## Index of the station at the end of a siding, or -1.
+## Index of the station beside a siding or station loop, or -1.
 var intStation := -1
 
 var _wrfRoute: WeakRef
@@ -107,6 +108,11 @@ func is_ready() -> bool:
 ## "the siding" / "the loop", for the journey card.
 func describe() -> String:
 	return "the siding" if enmKind == Kind.SIDING else "the loop"
+
+
+## True for a station loop (a loop with a platform beside it).
+func is_station_loop() -> bool:
+	return enmKind == Kind.LOOP and intStation >= 0
 
 
 func _route() -> RailRoute:

@@ -90,7 +90,8 @@ func side_name(intSide: int) -> String:
 		return "Straight on"
 	var objBranch: RailBranch = _dicPoints.branch
 	if objBranch.intStation >= 0:
-		return "Siding to %s" % RailStation.make_name(nodTrain.nodRailway.objRoute.intSeed, objBranch.intStation)
+		var strName := RailStation.make_name(nodTrain.nodRailway.objRoute.intSeed, objBranch.intStation)
+		return ("Loop through %s" if objBranch.enmKind == RailBranch.Kind.LOOP else "Siding to %s") % strName
 	return "Passing loop" if objBranch.enmKind == RailBranch.Kind.LOOP else "Siding"
 
 
