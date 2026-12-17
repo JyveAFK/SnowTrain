@@ -130,7 +130,7 @@ asks the route). Planner unchanged. The floating origin itself was already worki
    (journey_check uses its own file via `SaveGame.strPath`).
 20. Keys: F changes direction (was R); R asks "Back to <station>?" (tree paused, card on a
    CanvasLayer that keeps processing; Esc = Keep driving) then reloads the main scene.
-21. `JourneyPanel` (top card), title menu Continue / New journey (press twice to replace).
+21. `JourneyPanel` (card at the bottom), title menu Continue / New journey (press twice to replace).
 
 Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `route_check.gd`.
 

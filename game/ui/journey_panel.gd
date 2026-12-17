@@ -1,6 +1,6 @@
 class_name JourneyPanel
 extends Control
-## A small card at the top of the screen for the journey: the next stop and how far,
+## A small card at the bottom of the screen for the journey: the next stop and how far,
 ## help stopping by the platform, who is getting on and off while calling at a station,
 ## "All aboard!" when done, and what is aboard. Always shown (the Read-out option only hides
 ## the technical read-out). Uses the menus' look (Ui).
@@ -56,9 +56,9 @@ func _process(_fltDelta: float) -> void:
 	_lblHead.text = arrLines[0]
 	_lblBody.text = "\n".join(arrLines.slice(1))
 	_pnlCard.visible = true
-	# Top centre.
+	# Bottom centre, clear of the read-out.
 	_pnlCard.reset_size()
-	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, 14.0)
+	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, size.y - _pnlCard.size.y - 18.0)
 
 
 ## The card's lines: a heading, then the rest.

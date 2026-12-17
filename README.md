@@ -28,7 +28,7 @@ runs on downhill and keeps to about 80 km/h on its own. It never derails.
 
 **Stations:** every few km (1.5 to 7 km apart) the line passes a station: a platform on one
 side, a little station house with a canopy, name boards, lamps, benches, people waiting and
-parcels stacked. A small card at the top says the next stop and how far. Ease to a stop
+parcels stacked. A small card at the bottom says the next stop and how far. Ease to a stop
 with the whole train beside the platform (the red STOP board is where the front of the
 loco should be, but anywhere along it will do; the card tells you if a carriage is hanging
 off the end). Passengers for that station get off, the ones waiting get on, parcels are
@@ -40,12 +40,13 @@ you are away. Passengers mostly go one or two stops on, now and then one back.
 ![A station from across the line](docs/station_across.jpg)
 ![On the platform](docs/station_platform.jpg)
 ![Calling at a station](docs/station_chase.jpg)
+![Coming into the next station, the card says how far to the STOP board](docs/station_ahead.jpg)
 
 **Saving:** the journey (seed, type of mountains, the last station, which way the train
 faced, passengers and parcels aboard, what's been delivered, how often each station has been
 called at) is kept in `user://journey.cfg`, written at every station and when a new journey
 starts. Continue (or R) plans the line out to that station first (about 6 km a second; the
-card at the top counts it) and starts the train standing at its stop board, ready to go.
+card at the bottom counts it) and starts the train standing at its stop board, ready to go.
 
 **Smoke:** the loco puffs a lazy white wisp when standing or coasting, and grey puffs in
 time with the wheels (four chuffs a turn) when working, more and faster the harder you
@@ -121,7 +122,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `FlyCamera` | The free camera (`game/fly_camera.gd`), for looking round; C swaps to it. |
 | `Journey` | Calling at stations and the saved journey (`game/journey.gd`): who is aboard, who is waiting where, seats and parcel room. |
 | `HUD/Info` | Read-out, controls and the snow line keys (`game/hud.gd`). |
-| `HUD/JourneyPanel` | The card at the top: next stop, stopping help, who's getting on and off, what's aboard (`game/ui/journey_panel.gd`). Shown even with the read-out off. |
+| `HUD/JourneyPanel` | The card at the bottom: next stop, stopping help, who's getting on and off, what's aboard (`game/ui/journey_panel.gd`). Shown even with the read-out off. |
 
 The NoiseTerrain's `target` is left empty, so the ground follows whichever camera is in use.
 
