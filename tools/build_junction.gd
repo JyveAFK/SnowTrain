@@ -55,10 +55,11 @@ func _build_signal() -> Node3D:
 		nodFeather.name = "BranchLeft" if intSide < 0 else "BranchRight"
 		nodRoot.add_child(nodFeather)
 		_lamp(nodFeather, "Lamp", Vector3(0, 4.55, -0.24), COL_GREEN, 0.16)
-		for intI: int in 4:
+		for intI: int in 5:
 			# Seen from the train (looking along +Z at the board), its right is -X.
-			var fltX := -float(intSide) * (0.2 + 0.15 * float(intI))
-			_lamp(nodFeather, "Feather%d" % intI, Vector3(fltX, 3.75 + 0.12 * float(intI), -0.24), COL_WHITE, 0.07)
+			# Five big lamps slanting up towards the branch's side, easy to read from afar.
+			var fltX := -float(intSide) * (0.2 + 0.13 * float(intI))
+			_lamp(nodFeather, "Feather%d" % intI, Vector3(fltX, 3.62 + 0.15 * float(intI), -0.24), COL_WHITE, 0.1)
 	return nodRoot
 
 
@@ -86,7 +87,7 @@ func _material(colAlbedo: Color, bolGlow: bool) -> StandardMaterial3D:
 	if bolGlow:
 		matNew.emission_enabled = true
 		matNew.emission = colAlbedo
-		matNew.emission_energy_multiplier = 3.0
+		matNew.emission_energy_multiplier = 4.5
 	_dicMaterials[strKey] = matNew
 	return matNew
 

@@ -1,0 +1,120 @@
+class_name ThrottleControl
+extends CabControl
+## The throttle and brake: a brass lever on a black housing in the bottom-left corner
+## (ModelOverride id "cab/throttle"). Lean it right (forward) for power, upright to coast,
+## left (back) to brake. It shows the train's lever (TrainDrive.fltLever, also moved by
+## W / S, X and Space), easing smoothly to it.
+##
+## Mouse: press on it and drag right or up for more power, left or down for less and then
+## the brakes; let go near the middle and it clicks into coast. The wheel moves it a notch.
+## Double-click: coast. The train's lever follows a drag smoothly (fltFollowRate).
+##
+## Drop it in: a Control under the lower HUD with this script; point `nodTrain` at the Train.
+
+@export var nodTrain: Train
+@export var strModelId: String = "cab/throttle"
+## How far the lever leans at full power or full brake (degrees).
+@export var fltMaxAngle: float = 40.0
+## Pixels of drag (on a 900-pixel-high screen) from full brake to full power.
+@export var fltDragRange: float = 260.0
+## How fast the drawn lever eases to the train's lever (higher = snappier).
+@export var fltShowRate: float = 10.0
+## How fast the train's lever follows a drag (lever units per second; full range is 2).
+@export var fltFollowRate: float = 3.0
+## Within this of the middle, letting go clicks into coast.
+@export var fltCoastNotch: float = 0.08
+## Lever change per mouse-wheel click.
+@export var fltWheelStep: float = 0.1
+
+var _fltShown := 0.0
+var _fltTarget := 0.0
+var _bolFollowing := false # The train's lever is easing to _fltTarget (from the mouse).
+var _bolDragging := false
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	objView = make_view(self, strModelId)
+	objView.fltMaxAngle = deg_to_rad(fltMaxAngle)
+	objView.vc3CameraAt = Vector3(1.3, 0.55, 0.05)
+	objView.vc3LookAt = Vector3(0.0, 0.24, 0.0)
+	objView.aim()
+	tooltip_text = "Throttle: drag right for power, left to brake (W / S, X coast, Space brake)"
+
+
+func _process(fltDelta: float) -> void:
+	var fltScale := get_ui_scale()
+	size = vc2BaseSize * fltScale
+	var ctlParent := get_parent() as Control
+	var fltParentH := ctlParent.size.y if ctlParent != null else get_viewport_rect().size.y
+	position = Vector2(fltEdge * fltScale, fltParentH - size.y - fltEdge * fltScale)
+	visible = nodTrain != null and nodTrain.visible
+	if not visible:
+		return
+	var objDrive := nodTrain.objDrive
+	if _bolFollowing:
+		objDrive.fltLever = move_toward(objDrive.fltLever, _fltTarget, fltFollowRate * fltDelta)
+		if is_equal_approx(objDrive.fltLever, _fltTarget) and not _bolDragging:
+			_bolFollowing = false
+	_fltShown = lerpf(_fltShown, objDrive.fltLever, 1.0 - exp(-fltShowRate * fltDelta))
+	objView.set_lever(_fltShown)
+	queue_redraw()
+
+
+func _gui_input(evtInput: InputEvent) -> void:
+	if nodTrain == null or get_viewport().get_camera_3d() is FlyCamera:
+		return
+	if evtInput is InputEventMouseButton:
+		var evtButton := evtInput as InputEventMouseButton
+		if evtButton.button_index == MOUSE_BUTTON_LEFT:
+			if evtButton.double_click:
+				_set_target(0.0)
+			elif evtButton.pressed:
+				_bolDragging = true
+				_set_target(nodTrain.objDrive.fltLever if not _bolFollowing else _fltTarget)
+			else:
+				_bolDragging = false
+				if absf(_fltTarget) < fltCoastNotch:
+					_set_target(0.0)
+			accept_event()
+		elif evtButton.pressed and (evtButton.button_index == MOUSE_BUTTON_WHEEL_UP or evtButton.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			var fltFrom := _fltTarget if _bolFollowing else nodTrain.objDrive.fltLever
+			_set_target(fltFrom + fltWheelStep * (1.0 if evtButton.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0))
+			accept_event()
+	elif evtInput is InputEventMouseMotion and _bolDragging:
+		var vc2Move := (evtInput as InputEventMouseMotion).relative
+		_set_target(_fltTarget + (vc2Move.x - vc2Move.y) * 2.0 / (fltDragRange * get_ui_scale()))
+		accept_event()
+
+
+func _set_target(fltValue: float) -> void:
+	_fltTarget = clampf(fltValue, -1.0, 1.0)
+	_bolFollowing = true
+
+
+## Seen by the keys: a key moving the lever takes over from the mouse.
+func _unhandled_input(evtInput: InputEvent) -> void:
+	if evtInput is InputEventKey and (evtInput as InputEventKey).pressed:
+		var intKey := (evtInput as InputEventKey).keycode
+		if intKey in [KEY_W, KEY_S, KEY_UP, KEY_DOWN, KEY_X, KEY_SPACE]:
+			_bolFollowing = false
+
+
+func _draw() -> void:
+	draw_card(self)
+	if nodTrain == null:
+		return
+	var fltScale := get_ui_scale()
+	var intSmall := roundi(15.0 * fltScale)
+	var colDim := Color(0.75, 0.78, 0.85)
+	var colOn := Color(1.0, 0.82, 0.3)
+	var fltLever := nodTrain.objDrive.fltLever
+	draw_label(self, Vector2(size.x * 0.2, size.y * 0.08), "BRAKE", intSmall, colOn if fltLever < -0.01 else colDim)
+	draw_label(self, Vector2(size.x * 0.5, size.y * 0.06), "COAST", intSmall, colOn if absf(fltLever) <= 0.01 else colDim)
+	draw_label(self, Vector2(size.x * 0.8, size.y * 0.08), "POWER", intSmall, colOn if fltLever > 0.01 else colDim)
+	var strNow := "Coast"
+	if fltLever > 0.01:
+		strNow = "Power %d%%" % roundi(fltLever * 100.0)
+	elif fltLever < -0.01:
+		strNow = "Brake %d%%" % roundi(-fltLever * 100.0)
+	draw_label(self, Vector2(size.x * 0.5, size.y * 0.92), strNow, roundi(19.0 * fltScale))

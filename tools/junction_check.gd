@@ -6,7 +6,8 @@ extends SceneTree
 ## continuous, ends at the siding's buffer stop, comes back out of a loop onto the main
 ## line, and backs out of a siding onto the main line.
 ## In the main scene: drives into the first siding with its points set for it (A / D), calls
-## at the siding station, backs out onto the main line (the points go back to straight),
+## at the siding station (the points lever slides in, names the tracks, flicks them both
+## ways and slides away past them), backs out onto the main line (the points go back to straight),
 ## and drives on along the main line; then drives through the first passing loop.
 ## godot --headless --path . -s tools/junction_check.gd [-- --seed=3 --km=40 --route-only]
 
@@ -135,7 +136,8 @@ func _check_scene(intSeed: int) -> void:
 	var nodTrain := nodMain.nodTrain
 	var nodRailway := nodMain.nodRailway
 	var nodJourney := nodMain.nodJourney
-	var nodPanel := nodMain.get_node("HUD/JourneyPanel") as JourneyPanel
+	var nodPanel := nodMain.get_node("HUD/Lower/JourneyPanel") as JourneyPanel
+	var nodPoints := nodMain.get_node("HUD/Popups/Points") as PointsControl
 	var intWait := 0
 	while not (nodRailway.bolReady and nodTrain.visible) and intWait < 3000:
 		await physics_frame
@@ -167,15 +169,27 @@ func _check_scene(intSeed: int) -> void:
 	_expect(not dicAhead.is_empty() and (dicAhead.points as Vector2i) == Vector2i(objSiding.intIndex, 0) and not dicAhead.locked and not dicAhead.to_branch,
 		"points ahead found, unlocked, set straight on")
 	var strCard := "\n".join(nodPanel.describe())
-	_expect(strCard.contains("Points in") and strCard.contains(objStation.strName), "card names the points and the siding station")
-	nodTrain.pick_side(-int(dicAhead.branch_side))
+	_expect(nodPoints.fltShown > 0.99 and nodPoints.visible, "points lever has slid in (%.2f)" % nodPoints.fltShown)
+	var intBranchSide := int(dicAhead.branch_side)
+	_expect(nodPoints.side_name(intBranchSide).contains(objStation.strName) and nodPoints.side_name(-intBranchSide) == "Straight on",
+		"points lever names the siding station and straight on")
+	nodTrain.pick_side(-intBranchSide)
 	_expect(not bool(nodRailway.dicPoints.get(Vector2i(objSiding.intIndex, 0), false)), "picking the other side leaves them straight on")
-	nodTrain.pick_side(int(dicAhead.branch_side))
+	nodPoints.flick()
+	_expect(bool(nodRailway.dicPoints.get(Vector2i(objSiding.intIndex, 0), false)), "flicking the points lever sets them for the siding")
+	await _frames(30)
+	nodPoints.flick()
+	_expect(not bool(nodRailway.dicPoints.get(Vector2i(objSiding.intIndex, 0), false)), "flicking it again sets them straight on")
+	await _frames(30)
+	nodTrain.pick_side(intBranchSide)
 	_expect(bool(nodRailway.dicPoints.get(Vector2i(objSiding.intIndex, 0), false)), "picking the siding's side sets them for the siding")
+	_expect(not strCard.is_empty(), "card shows")
 	nodTrain.objDrive.fltLever = 0.6
 	var bolStopped := await _run_until(func() -> bool: return nodTrain.get_lead_track() == objSiding.intIndex and nodTrain.get_speed() < 0.01, 6000)
 	var arrSpan := nodTrain.get_track_span()
 	_expect(bolStopped and not arrSpan.is_empty() and int(arrSpan[0]) == objSiding.intIndex, "drove into the siding and up to the buffer stop")
+	await _frames(90)
+	_expect(not nodPoints.visible, "points lever slid away once past the points")
 	_expect(_cars_coupled(nodTrain), "cars stay coupled through the points")
 	# Ease back to the stop board.
 	nodTrain.objDrive.fltLever = 0.0
