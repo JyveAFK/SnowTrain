@@ -22,10 +22,10 @@ func _run() -> void:
 	for intType: int in GameSettings.ARR_MOUNTAINS.size():
 		GameSettings.intMountainType = intType
 		GameSettings.intWorldSeed = 11 + intType
-		var intFrames := 0
-		while intFrames < 2000 and not (nodTitle._intBuiltType == intType and nodTitle._intTask < 0 and nodTitle._objRoute != null and nodTitle._resWorld.seed == 11 + intType):
+		var intTitleFrames := 0
+		while intTitleFrames < 2000 and not (nodTitle._intBuiltType == intType and nodTitle._intTask < 0 and nodTitle._objRoute != null and nodTitle._resWorld.seed == 11 + intType):
 			await process_frame
-			intFrames += 1
+			intTitleFrames += 1
 		_expect(nodTitle._resWorld != null and nodTitle._resWorld.seed == 11 + intType, "title view built for %s" % GameSettings.ARR_MOUNTAIN_NAMES[intType])
 		_expect(nodTitle.nodCars.visible, "train placed")
 		_expect(nodTitle._mmiTrees.multimesh != null, "trees scattered")

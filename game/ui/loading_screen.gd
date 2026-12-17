@@ -120,6 +120,6 @@ func _stage() -> String:
 			maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
 	if nodTerrain != null and nodTerrain.is_loading():
 		if _intTotal > 0:
-			return "Building the mountains…   %d%%" % (_intDone * 100 / maxi(_intTotal, 1))
+			return "Building the mountains…   %d%%" % floori(float(_intDone) * 100.0 / float(maxi(_intTotal, 1)))
 		return "Building the mountains…"
 	return "Nearly there…"
