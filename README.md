@@ -230,6 +230,8 @@ the ground, never over the lower track), `bridge/abutment` (each end) and
 `crossing/diamond` (boards over a level crossing, along each track). Placeholders by
 `tools/build_crossing.gd`, whose header gives the origin and facing for your own models.
 
+![A placeholder bridge carrying the line over itself (deep gorges, seed 3, 12.3 km)](docs/bridge_over_line.jpg)
+
 **The train** (`game/train.gd`, sums in `game/train_drive.gd`) is placed by distance along
 the line: each car sits on its two bogie points, so it turns and tilts with the track, and the
 wheels turn. The loco and carriage are simple shapes made by `tools/build_train.gd`, to swap

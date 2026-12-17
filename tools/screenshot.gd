@@ -106,9 +106,10 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 	nodRailway.fltPlanBudgetMs = 250.0 # Shots far along the line: plan out to them quickly.
 	for arrShot: Array in arrList:
 		var fltAt: float = arrShot[1]
+		nodTrain.set_physics_process(false) # Hold it still while the ground loads.
+		nodRailway.fltFocus = fltAt # The Railway plans ahead of this.
 		while nodRailway.objRoute.get_length() < fltAt + 3000.0:
 			await process_frame
-		nodTrain.set_physics_process(false) # Hold it still while the ground loads.
 		nodTrain.objDrive.fltDistance = fltAt
 		nodTrain.objDrive.fltSpeed = 0.0
 		nodTrain.objDrive.fltLever = 0.0
