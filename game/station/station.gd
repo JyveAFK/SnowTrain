@@ -23,6 +23,9 @@ const FLT_TOP := 1.55 # m above the bed (about the carriage floors).
 const FLT_FOOT := -0.8 # m above the bed where the platform walls stop (under the ground).
 const FLT_RAMP := 8.0 # m of ramp down to the ground at each end.
 const FLT_SAMPLE := 2.5 # m between platform cross-sections.
+## m above the bed where the ramps end: under the levelled ground (fltFormationDrop, 0.3 m
+## below the bed), so the ramp's end never lies in the ground's plane and flickers.
+const FLT_RAMP_FOOT := -0.55
 
 const STR_BUILDING := "station/building"
 const STR_NAME_BOARD := "station/name_board"
@@ -176,9 +179,9 @@ func _platform_mesh() -> ArrayMesh:
 		var fltS := lerpf(fltS0, fltS1, float(intI) / float(intCount))
 		var fltTop := FLT_TOP
 		if fltS < objStation.fltStart:
-			fltTop = lerpf(-0.3, FLT_TOP, (fltS - fltS0) / FLT_RAMP)
+			fltTop = lerpf(FLT_RAMP_FOOT, FLT_TOP, (fltS - fltS0) / FLT_RAMP)
 		elif fltS > objStation.fltEnd:
-			fltTop = lerpf(FLT_TOP, -0.3, (fltS - objStation.fltEnd) / FLT_RAMP)
+			fltTop = lerpf(FLT_TOP, FLT_RAMP_FOOT, (fltS - objStation.fltEnd) / FLT_RAMP)
 		var vc3Fwd := _forward(fltS)
 		var vc3Out := _out(Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized())
 		var vc3P := _point(fltS) - vc3Shift

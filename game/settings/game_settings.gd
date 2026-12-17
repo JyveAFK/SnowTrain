@@ -55,7 +55,13 @@ const ARR_TIME_NAMES: Array[String] = [
 	"Midday: high sun, bright snow",
 	"Golden hour: long shadows, orange light",
 	"Blue dusk: the last light, lamps lit",
+	"Now: the time on this computer's clock",
 ]
+## The entry of ARR_TIME_NAMES that follows the device's clock.
+const INT_TIME_CLOCK := 4
+## Hour of the day (0 to 24) each preset in ARR_TIMES stands for, used when time passes
+## (bolRealTime) and to place the presets on the day for the clock.
+const ARR_TIME_HOURS: Array[float] = [8.5, 12.5, 17.0, 19.0]
 ## Sun angle (pitch, yaw in degrees), colour and energy; fog colour; ambient energy and
 ## exposure; sky colours (the sky_clouds shader's zenith, horizon, ground, lit and shaded
 ## cloud colours).
@@ -77,6 +83,13 @@ const ARR_TIMES: Array[Dictionary] = [
 		"zenith": Color(0.08, 0.12, 0.3), "horizon": Color(0.55, 0.46, 0.62), "ground": Color(0.18, 0.2, 0.28),
 		"cloud_lit": Color(0.8, 0.62, 0.72), "cloud_shade": Color(0.2, 0.22, 0.34)},
 ]
+## Night (for the clock and time passing): a cool moonlit light from high up, dark blue sky.
+const DIC_NIGHT: Dictionary = {"sun": Vector3(-35.0, 160.0, 0.0), "colour": Color(0.62, 0.7, 0.95), "energy": 0.22,
+		"fog": Color(0.12, 0.15, 0.24), "ambient": 0.4, "exposure": 1.3,
+		"zenith": Color(0.02, 0.035, 0.09), "horizon": Color(0.1, 0.13, 0.24), "ground": Color(0.05, 0.06, 0.1),
+		"cloud_lit": Color(0.28, 0.31, 0.43), "cloud_shade": Color(0.08, 0.09, 0.15)}
+## Before sunrise: the dusk colours with the sun low in the east.
+const DIC_DAWN_SUN := Vector3(-5.0, 120.0, 0.0)
 
 # ------------------------------------------------------------------ options card
 
@@ -92,6 +105,9 @@ const ARR_DETAIL_VIEW_CELLS: Array[int] = [3, 5, 7] # NoiseTerrain.view_cells.
 static var intWorldSeed: int = 3
 static var intMountainType: int = 1
 static var intTimeOfDay: int = 1
+## Time passes during the ride at the real rate (an hour of the day takes an hour), from
+## the time of day picked (or the clock).
+static var bolRealTime: bool = false
 static var intSmoke: int = 2
 static var intCameraDistance: int = 1
 static var intDetail: int = 1
@@ -128,6 +144,7 @@ static func save_settings() -> void:
 	cfgFile.set_value("world", "seed", intWorldSeed)
 	cfgFile.set_value("world", "mountains", intMountainType)
 	cfgFile.set_value("world", "time_of_day", intTimeOfDay)
+	cfgFile.set_value("world", "real_time", bolRealTime)
 	cfgFile.set_value("options", "smoke", intSmoke)
 	cfgFile.set_value("options", "camera_distance", intCameraDistance)
 	cfgFile.set_value("options", "detail", intDetail)
@@ -144,7 +161,8 @@ static func load_settings() -> void:
 		return
 	intWorldSeed = int(cfgFile.get_value("world", "seed", intWorldSeed))
 	intMountainType = clampi(int(cfgFile.get_value("world", "mountains", intMountainType)), 0, ARR_MOUNTAINS.size() - 1)
-	intTimeOfDay = clampi(int(cfgFile.get_value("world", "time_of_day", intTimeOfDay)), 0, ARR_TIMES.size() - 1)
+	intTimeOfDay = clampi(int(cfgFile.get_value("world", "time_of_day", intTimeOfDay)), 0, ARR_TIME_NAMES.size() - 1)
+	bolRealTime = bool(cfgFile.get_value("world", "real_time", bolRealTime))
 	intSmoke = clampi(int(cfgFile.get_value("options", "smoke", intSmoke)), 0, ARR_SMOKE_NAMES.size() - 1)
 	intCameraDistance = clampi(int(cfgFile.get_value("options", "camera_distance", intCameraDistance)), 0, ARR_CAMERA_NAMES.size() - 1)
 	intDetail = clampi(int(cfgFile.get_value("options", "detail", intDetail)), 0, ARR_DETAIL_NAMES.size() - 1)
@@ -173,9 +191,47 @@ static func configure_railway(nodRailway: Railway) -> void:
 	nodRailway.fltValleyCost = planner_valley_cost()
 
 
-## Everything for one time of day (ARR_TIMES entry).
+## Everything for one time of day: an ARR_TIMES preset, or for INT_TIME_CLOCK the look for
+## the clock's time now.
 static func time_values(intWhich: int = intTimeOfDay) -> Dictionary:
+	if intWhich == INT_TIME_CLOCK:
+		return time_at_hour(clock_hour())
 	return ARR_TIMES[clampi(intWhich, 0, ARR_TIMES.size() - 1)].duplicate()
+
+
+## The hour of the day (0 to 24) a time of day starts at: the preset's, or the clock's now.
+static func start_hour(intWhich: int = intTimeOfDay) -> float:
+	if intWhich == INT_TIME_CLOCK:
+		return clock_hour()
+	return ARR_TIME_HOURS[clampi(intWhich, 0, ARR_TIME_HOURS.size() - 1)]
+
+
+## The device's local time of day in hours (0 to 24).
+static func clock_hour() -> float:
+	var dicNow := Time.get_time_dict_from_system()
+	return float(dicNow.hour) + float(dicNow.minute) / 60.0 + float(dicNow.second) / 3600.0
+
+
+## The look for any hour of the day (0 to 24), blended between night, dawn and the four
+## presets (exactly a preset at its hour in ARR_TIME_HOURS). The sun swings east, south, west.
+static func time_at_hour(fltHour: float) -> Dictionary:
+	var dicDawn: Dictionary = ARR_TIMES[3].duplicate()
+	dicDawn["sun"] = DIC_DAWN_SUN
+	var dicNightLate: Dictionary = DIC_NIGHT.duplicate()
+	dicNightLate["sun"] = DIC_NIGHT.sun - Vector3(0.0, 360.0, 0.0) # Unwrapped, so the sun keeps going round.
+	var dicLateDusk: Dictionary = DIC_NIGHT.duplicate()
+	dicLateDusk["sun"] = Vector3(-35.0, -160.0, 0.0)
+	# Hours from 1 (deep night) round to 25 (the same night a day later).
+	var arrHours: Array[float] = [1.0, 5.5, 7.0, ARR_TIME_HOURS[0], ARR_TIME_HOURS[1], ARR_TIME_HOURS[2], ARR_TIME_HOURS[3], 21.5, 25.0]
+	var arrLooks: Array[Dictionary] = [DIC_NIGHT, DIC_NIGHT, dicDawn, ARR_TIMES[0], ARR_TIMES[1], ARR_TIMES[2], ARR_TIMES[3], dicLateDusk, dicNightLate]
+	var fltH := fposmod(fltHour, 24.0)
+	if fltH < 1.0:
+		fltH += 24.0
+	for intI: int in arrHours.size() - 1:
+		if fltH <= arrHours[intI + 1]:
+			var fltF := inverse_lerp(arrHours[intI], arrHours[intI + 1], fltH)
+			return blend_times(arrLooks[intI], arrLooks[intI + 1], smoothstep(0.0, 1.0, fltF))
+	return DIC_NIGHT.duplicate()
 
 
 ## A mix of two time_values(), fltF from 0 (dicA) to 1 (dicB).

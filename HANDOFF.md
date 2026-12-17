@@ -169,6 +169,49 @@ route_check (30 km, seed 3): Fells 0 tunnels; Alpine 8 tunnels, 9% of the line, 
 over 25 m down from 23% to 8.5%; deep gorges 11 and jagged 4 tunnels; every tunnel and ground
 check passes ("goes somewhere" fails on gorges and jagged as it does on main).
 
+## Done (cab controls and quick fixes, 17 Dec 2026)
+
+30. HUD: Tab (not in the fly camera) hides `HUD/Lower` (card, dials, throttle, reverser);
+   the read-out lost the speed / lever / grade line (the dials and throttle show them).
+31. Cab levers (`game/cab/`): `CabModelView` shows a ModelOverride model in its own little
+   SubViewport world (transparent, own camera and lights) and turns its "Lever" node about
+   X; `CabControl` (card, outlined text); `ThrottleControl` (drag / wheel / double-click,
+   the train's lever follows a drag at `fltFollowRate`, coast notch on release),
+   `ReverserControl` (`Train.change_direction()`, shakes when moving). Placeholders by
+   `tools/build_cab.gd`, ids `cab/*`.
+32. Show-when-needed controls: `CabPopup` (override `is_needed()`; `fltShown` slides 0..1)
+   under a `CabPopupRack` (stacks them down the right edge, eased). `PointsControl`: within
+   600 m of points (`Train.get_points_ahead()`), leans to the set track, names both, click =
+   `flick()` (`Train.pick_side()`), greys when locked. The journey card no longer has the
+   points line. The signal's branch feather is now five bigger, brighter lamps.
+33. Tunnels: the chase camera no longer follows inside a tunnel (`Train.tail_in_tunnel()`
+   and `fltTunnelHeight` removed); it stays put and looks at the train.
+34. Time of day: `GameSettings.INT_TIME_CLOCK` ("Now") and `bolRealTime` (saved);
+   `time_at_hour()` blends night, dawn and the four presets (each exact at its
+   `ARR_TIME_HOURS`); `main.gd` advances the hour once a second. The Railway's tunnel
+   dimming re-reads the ambient base when someone else changed it.
+35. Platforms: `RailRoute.platform_kind()` / `platform_length()` (seeded per station: 25%
+   short 90 m, 25% long 150 m, capped by the site window, see its comment);
+   `RailStation.intLengthKind` / `length_name()`; Railway exports. Stations further along a
+   saved line move (their lengths changed), so an old save continues at a station of the
+   same number and name, elsewhere on the line.
+36. Missed stations: `Journey._watch_passing()` marks a station once any of the train is
+   beside its platform on its track; if the whole train gets `FLT_MISS_GAP` (150 m) past
+   without a call, `intMissedStations` += 1 (saved as "missed"), `station_missed`; the card
+   notes it for 8 s.
+37. Smoke: `EngineSmoke._fade_behind()` squeezes the fade gradient to `fltBehindLife`
+   (0.22) of the life while the camera is behind the train (within 400 m), puffs in the air too.
+38. Esc: `TitleMenu.bolInRide` pause menu (tree paused); time and options apply live
+   (`time_changed`, `options_changed`); seed / mountains changed -> New journey (asks once),
+   Esc puts them back and resumes. Detail still needs a new ride.
+39. Station flicker: the house plinth's top is 4 cm under the platform top (it overlapped it
+   coplanar), and the ramps end 0.55 m below the bed, under the levelled ground (they ended
+   in its plane).
+
+Checks: `junction_check` drives the points lever (slides in, names, flicks both ways,
+slides away); `journey_check` also checks platform lengths on the card, a missed station,
+no miss for an overrun, and the time of day at each preset's hour.
+
 ## Compromises in milestone 3
 
 - Branch distances are measured along the main line, so a siding is a fixed 5 m beside it

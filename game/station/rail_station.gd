@@ -34,6 +34,8 @@ var strName := ""
 ## see RailBranch), and fltTrackOffset is where the siding's own distances start.
 var intBranch := -1
 var fltTrackOffset := 0.0
+## -1 a short platform, 0 a normal one, 1 a long one (see RailRoute.platform_length()).
+var intLengthKind := 0
 
 
 ## Where the front of the train should stop (the stop board), travelling in intDirection
@@ -51,6 +53,11 @@ func get_middle() -> float:
 ## with a little slack at either end.
 func holds(fltBack: float, fltFront: float, fltSlack: float = 3.0) -> bool:
 	return fltBack >= fltStart - fltSlack and fltFront <= fltEnd + fltSlack
+
+
+## "short", "normal" or "long" (the platform).
+func length_name() -> String:
+	return ["short", "normal", "long"][clampi(intLengthKind + 1, 0, 2)]
 
 
 ## True for a station at the end of a siding.

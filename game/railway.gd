@@ -64,8 +64,14 @@ signal station_shown(nodStation: Station)
 ## first good spot (straight, even ground), up to a few km further on.
 @export var fltStationSpacingMin: float = 1500.0
 @export var fltStationSpacingMax: float = 3500.0
-## Platform length (m). The train is about 58 m long.
+## Normal platform length (m). The train is about 58 m long.
 @export var fltPlatformLength: float = 120.0
+## Short and long platforms (m), and the share of stations (after the first) with each.
+## Keep the long one at 150 m or under (see RailRoute.platform_length()).
+@export var fltShortPlatform: float = 90.0
+@export var fltLongPlatform: float = 150.0
+@export_range(0.0, 1.0) var fltShortShare: float = 0.25
+@export_range(0.0, 1.0) var fltLongShare: float = 0.25
 ## How far from the centre line the ground is levelled on the platform side (m).
 @export var fltYardWidth: float = 24.0
 ## Metres along the line within which stations are drawn, ahead of and behind the train.
@@ -118,6 +124,7 @@ var _dicCrossings := {} # int crossing index -> Crossing
 var _dicBranches := {} # int branch index -> Node3D (its track and signals)
 var _dicTunnels := {} # int tunnel index -> Tunnel
 var _fltAmbientBase := -1.0 # The environment's own ambient light energy.
+var _fltAmbientSet := -1.0 # What this node last set it to (anything else changed the base: the time of day).
 var _fltDark := 0.0 # 0 outside, 1 deep in a tunnel (eased).
 var _dicBranchAt := {} # int branch index -> Vector2 world x, z of its node's origin
 var _intPlanTask := -1 # WorkerThreadPool task planning the first stretch.
@@ -184,6 +191,10 @@ func _begin() -> void:
 	objRoute.fltStationSpacingMin = fltStationSpacingMin
 	objRoute.fltStationSpacingMax = fltStationSpacingMax
 	objRoute.fltPlatformLength = fltPlatformLength
+	objRoute.fltShortPlatform = fltShortPlatform
+	objRoute.fltLongPlatform = fltLongPlatform
+	objRoute.fltShortShare = fltShortShare
+	objRoute.fltLongShare = fltLongShare
 	objRoute.fltYardWidth = fltYardWidth
 	objRoute = make_route(resSettings, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost, objRoute)
 	fltStartTarget = fltPlanAhead
@@ -441,10 +452,11 @@ func _tunnel_light(fltDelta: float) -> void:
 	if nodEnvironment == null or nodEnvironment.environment == null:
 		return
 	var envWorld := nodEnvironment.environment
-	if _fltAmbientBase < 0.0:
+	if _fltAmbientBase < 0.0 or not is_equal_approx(envWorld.ambient_light_energy, _fltAmbientSet):
 		_fltAmbientBase = envWorld.ambient_light_energy
 	_fltDark = move_toward(_fltDark, camera_in_tunnel(), fltDelta * 1.5)
-	envWorld.ambient_light_energy = _fltAmbientBase * (1.0 - fltTunnelDark * _fltDark)
+	_fltAmbientSet = _fltAmbientBase * (1.0 - fltTunnelDark * _fltDark)
+	envWorld.ambient_light_energy = _fltAmbientSet
 
 
 ## World position -> scene position (they differ after the terrain's origin shifts).

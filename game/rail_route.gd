@@ -154,6 +154,11 @@ var fltValleyCost := 4.0
 var fltStationSpacingMin := 1500.0
 var fltStationSpacingMax := 3500.0
 var fltPlatformLength := 120.0
+## Short and long platforms (m) and the share of stations (after the first) with each.
+var fltShortPlatform := 90.0
+var fltLongPlatform := 150.0
+var fltShortShare := 0.25
+var fltLongShare := 0.25
 var fltYardWidth := 24.0
 ## Share of stations (after the first) that are siding stations, and of the gaps between
 ## stations that get a passing loop.
@@ -485,7 +490,7 @@ func _station_level(intI: int) -> int:
 ## height); after twice that a poor one (radius 300 m, within 40 m); after three times that,
 ## the next place there is.
 func _look_for_station() -> void:
-	var intPlatform := ceili(fltPlatformLength / FLT_STEP)
+	var intPlatform := ceili(platform_length(_arrStations.size()) / FLT_STEP)
 	var intLastStart := _vc2Pos.size() - 1 - intPlatform - INT_STATION_TAIL
 	# The bed must not have reached the levelling lead yet.
 	_intNextSite = maxi(_intNextSite, _vc2Pos.size() - INT_BED_LOOK + INT_LEVEL_LEAD + 1)
@@ -503,6 +508,34 @@ func _look_for_station() -> void:
 		_add_station(fltStart, _vc2Pos[intMid], _fltHeading[intMid])
 		_intNextSite = intI + intPlatform + 1
 		return
+
+
+## -1 short, 0 normal or 1 long: the platform length of station intIndex, seeded (the
+## first station's is normal).
+func platform_kind(intIndex: int) -> int:
+	if intIndex <= 0:
+		return 0
+	var rngLength := RandomNumberGenerator.new()
+	rngLength.seed = hash(Vector3i(intSeed, intIndex, 5113))
+	var fltPick := rngLength.randf()
+	if fltPick < fltShortShare:
+		return -1
+	if fltPick < fltShortShare + fltLongShare:
+		return 1
+	return 0
+
+
+## Platform length (m) of station intIndex. The site search looks at a platform once its
+## nodes and INT_STATION_TAIL more are planned, while the bed is still INT_LEVEL_LEAD nodes
+## short of it: that window is INT_BED_LOOK - INT_LEVEL_LEAD - 1 - INT_STATION_TAIL - platform
+## nodes wide (5 nodes at 120 m, 2 at 150 m, so fewer spots are tried), and shut past 160 m.
+func platform_length(intIndex: int) -> float:
+	match platform_kind(intIndex):
+		-1:
+			return fltShortPlatform
+		1:
+			return minf(fltLongPlatform, float(INT_BED_LOOK - INT_LEVEL_LEAD - 2 - INT_STATION_TAIL) * FLT_STEP)
+	return fltPlatformLength
 
 
 ## Is a platform starting at node intI a site of this grade (0 good, 1 fair, 2 poor)?
@@ -541,7 +574,8 @@ func _add_station(fltStart: float, vc2Mid: Vector2, fltA: float) -> void:
 	var objStation := RailStation.new()
 	objStation.intIndex = _arrStations.size()
 	objStation.fltStart = fltStart
-	objStation.fltEnd = fltStart + fltPlatformLength
+	objStation.fltEnd = fltStart + platform_length(objStation.intIndex)
+	objStation.intLengthKind = platform_kind(objStation.intIndex)
 	var vc2Right := Vector2(-sin(fltA), cos(fltA)) * 15.0
 	var fltG := _ground(vc2Mid)
 	var fltRight := absf(_ground(vc2Mid + vc2Right) - fltG) + absf(_ground(vc2Mid + vc2Right * 1.6) - fltG)

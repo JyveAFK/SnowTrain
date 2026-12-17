@@ -2,12 +2,14 @@ class_name OptionsMenu
 extends PanelContainer
 ## The options card: engine smoke, chase camera distance, detail, the on-screen read-out and
 ## fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
-## detail, camera and read-out take effect from the next ride. Follows SolarPunk Glider's
-## options card.
+## in the ride (Esc) smoke, camera, read-out and fullscreen change at once, detail from the
+## next ride. Follows SolarPunk Glider's options card.
 ##
-## Drop it in: the title menu makes one and listens for `closed`.
+## Drop it in: the title menu makes one and listens for `closed` (and `changed`).
 
 signal closed
+## Any option changed (already saved).
+signal changed
 
 
 func _ready() -> void:
@@ -47,7 +49,7 @@ func _ready() -> void:
 			GameSettings.bolFullscreen = bolOn
 			_changed())
 		vbxOuter.add_child(chkFullscreen)
-	vbxOuter.add_child(Ui.text("Detail sets how far the mountains are drawn in fine detail,\nfrom the next ride. The smoke changes at once.", 15))
+	vbxOuter.add_child(Ui.text("Detail sets how far the mountains are drawn in fine detail,\nfrom the next ride. Everything else changes at once.", 15))
 
 	var btnBack := Ui.button("Back", func() -> void: closed.emit(), 50.0)
 	vbxOuter.add_child(btnBack)
@@ -59,3 +61,4 @@ func _ready() -> void:
 func _changed() -> void:
 	GameSettings.apply()
 	GameSettings.save_settings()
+	changed.emit()
