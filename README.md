@@ -123,6 +123,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `Journey` | Calling at stations and the saved journey (`game/journey.gd`): who is aboard, who is waiting where, seats and parcel room. |
 | `HUD/Info` | Read-out, controls and the snow line keys (`game/hud.gd`). |
 | `HUD/JourneyPanel` | The card at the bottom: next stop, stopping help, who's getting on and off, what's aboard (`game/ui/journey_panel.gd`). Shown even with the read-out off. |
+| `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
 
 The NoiseTerrain's `target` is left empty, so the ground follows whichever camera is in use.
 

@@ -30,6 +30,9 @@ func _init() -> void:
 
 func _run() -> void:
 	var nodScene: Node = load("res://game/main.tscn").instantiate()
+	var nodLoading := nodScene.get_node_or_null("Loading") as LoadingScreen
+	if nodLoading != null:
+		nodLoading.bolShow = false # Shots of the world, not the loading screen.
 	root.add_child(nodScene)
 	var nodTerrain: NoiseTerrain = nodScene.get_node("NoiseTerrain")
 	var nodCamera: Camera3D = nodScene.get_node("FlyCamera")

@@ -1,0 +1,125 @@
+class_name LoadingScreen
+extends CanvasLayer
+## The loading screen: LuvDGodot.png on black, with a line under it saying what is being
+## built (laying the line, building the mountains) while the main scene starts up. It stays
+## until the train is on the line and the ground round it is drawn at full detail, then
+## fades out and frees itself. Shown again whenever the main scene starts (New journey,
+## Continue, R back to the last station). The same picture is the boot splash
+## (Project Settings > Application > Boot Splash), so the two follow on from each other.
+##
+## Drop it in: a CanvasLayer in the main scene with this script; point `nodTerrain`,
+## `nodRailway` and `nodTrain` at the scene's own nodes. Untick `bolShow` to skip it.
+
+## Show the loading screen at all.
+@export var bolShow: bool = true
+@export var texImage: Texture2D = preload("res://LuvDGodot.png")
+@export var colBackground: Color = Color.BLACK
+@export var nodTerrain: NoiseTerrain
+@export var nodRailway: Railway
+@export var nodTrain: Train
+
+@export_group("When to hide")
+## Ground within this distance of the camera must be drawn at full detail (m).
+@export var fltReadyRadius: float = 1500.0
+## And within this distance in front of the camera (m).
+@export var fltReadyAhead: float = 4000.0
+## Shown at least this long, so it doesn't flash by (s).
+@export var fltMinShow: float = 1.0
+## Hidden after this long whatever happens, so it can never get stuck (s).
+@export var fltMaxShow: float = 120.0
+## Fade-out time (s).
+@export var fltFade: float = 0.6
+
+var _ctlRoot: Control
+var _lblStage: Label
+var _intStartMsec := 0
+var _fltShown := 0.0
+var _fltNextCheck := 0.0
+var _intDone := 0
+var _intTotal := 0
+var _bolHiding := false
+
+
+func _ready() -> void:
+	if not bolShow:
+		queue_free()
+		return
+	layer = 30
+	_intStartMsec = Time.get_ticks_msec()
+	_ctlRoot = Control.new()
+	_ctlRoot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ctlRoot.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ctlRoot.theme = Ui.theme()
+	add_child(_ctlRoot)
+	var rctBack := ColorRect.new()
+	rctBack.color = colBackground
+	rctBack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rctBack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ctlRoot.add_child(rctBack)
+	var trcImage := TextureRect.new()
+	trcImage.texture = texImage
+	trcImage.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	trcImage.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	trcImage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	trcImage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ctlRoot.add_child(trcImage)
+	_lblStage = Ui.text("", 22)
+	_lblStage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lblStage.add_theme_color_override("font_color", Color(0.75, 0.78, 0.82))
+	_lblStage.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_lblStage.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_lblStage.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_lblStage.offset_bottom = -60.0
+	_ctlRoot.add_child(_lblStage)
+	if nodTerrain != null:
+		nodTerrain.progress.connect(func(intDone: int, intTotal: int) -> void:
+			_intDone = intDone
+			_intTotal = intTotal)
+	_lblStage.text = _stage()
+
+
+func _process(_fltDelta: float) -> void:
+	if _bolHiding:
+		return
+	# Wall-clock time: frames can be long while the world builds.
+	_fltShown = float(Time.get_ticks_msec() - _intStartMsec) / 1000.0
+	_lblStage.text = _stage()
+	if _fltShown < _fltNextCheck:
+		return
+	_fltNextCheck = _fltShown + 0.25 # is_ready_around walks every cell, so not every frame.
+	if (_fltShown >= fltMinShow and is_world_ready()) or _fltShown >= fltMaxShow:
+		hide_now()
+
+
+## True once the train is on the line and the ground round the camera is drawn.
+func is_world_ready() -> bool:
+	if nodRailway != null and (not nodRailway.bolReady or nodRailway.is_planning_start()):
+		return false
+	if nodTrain != null and not nodTrain.visible:
+		return false
+	if nodTerrain != null and not nodTerrain.is_ready_around(fltReadyRadius, fltReadyAhead):
+		return false
+	return true
+
+
+## Fade out and free the loading screen.
+func hide_now() -> void:
+	if _bolHiding:
+		return
+	_bolHiding = true
+	print("[SnowTrain] loaded in %.1f s" % _fltShown)
+	var twnFade := create_tween()
+	twnFade.tween_property(_ctlRoot, "modulate:a", 0.0, fltFade)
+	twnFade.tween_callback(queue_free)
+
+
+## The line under the picture: what is being built and how far along it is.
+func _stage() -> String:
+	if nodRailway != null and nodRailway.is_planning_start():
+		return "Laying the line…   %.0f of %.0f km" % [nodRailway.fltStartPlanned / 1000.0,
+			maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
+	if nodTerrain != null and nodTerrain.is_loading():
+		if _intTotal > 0:
+			return "Building the mountains…   %d%%" % (_intDone * 100 / maxi(_intTotal, 1))
+		return "Building the mountains…"
+	return "Nearly there…"

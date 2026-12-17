@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://game/main.gd" id="14_main"]
 [ext_resource type="Script" path="res://game/journey.gd" id="15_journey"]
 [ext_resource type="Script" path="res://game/ui/journey_panel.gd" id="16_panel"]
+[ext_resource type="Script" path="res://game/ui/loading_screen.gd" id="17_loading"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -177,3 +178,10 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("16_panel")
 nodJourney = NodePath("../../Journey")
+
+[node name="Loading" type="CanvasLayer" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodTrain")]
+layer = 30
+script = ExtResource("17_loading")
+nodTerrain = NodePath("../NoiseTerrain")
+nodRailway = NodePath("../Railway")
+nodTrain = NodePath("../Train")
