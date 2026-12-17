@@ -1,4 +1,4 @@
-# SnowTrain: handoff notes (17 Dec 2026, milestone 2: stations and saving)
+# SnowTrain: handoff notes (17 Dec 2026, milestone 3: junctions, tunnels, cameras)
 
 For whoever continues this (person or AI). Read with `README.md`.
 
@@ -147,6 +147,38 @@ Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `
   at least 1 s and at most 120 s (wall clock). About 13 s headless on CPU.
   `tools/screenshot.gd` turns it off.
 
+## Done (milestone 3: junctions, tunnels, cameras, dials, 17 Dec 2026)
+
+26. Cameras: `ChaseCamera` has views CHASE, FRONT, REAR; C cycles them then the fly camera.
+   The chase orbit pivots on the middle of the train (`Train.get_scene_point(half length)`),
+   radius distance + half the train, aims at the pivot (look-ahead fades with cos(yaw)) and
+   smooths the heading angle, not the position (was: pivot on the tail, so right-mouse
+   orbits only covered the back half). In a tunnel it follows the centre line.
+27. Dials: `TrainDials` (`game/ui/train_dials.gd`), adapted from SolarPunkGlider's
+   instruments, beside `JourneyPanel.get_card_rect()`.
+28. Junctions: `RailTrack` base (RailRoute and RailBranch), `RailBranch` (SIDING / LOOP),
+   `TrainPath`, points keyed `Vector2i(branch, end)` (end 0 where it leaves, 1 where a loop
+   rejoins) in `Railway.dicPoints`. Stations carry `intBranch` and `fltTrackOffset`.
+29. Tunnels: `RailRoute._follow_tunnel()`, `RailTunnel`, `Tunnel`, `TunnelPortal`, terrain
+   shader cutout; planner and ground code skip "buried" track (>20 m inside a tunnel and
+   12 m or more below the other bed), so later lines may pass over tunnels.
+
+Checks: camera_check, junction_check (seed 3, 40 km: 9 stations, 3 sidings, 1 loop; drove
+in, called, backed out, drove on, through the loop), scene_check and journey_check pass.
+route_check (30 km, seed 3): Fells 0 tunnels; Alpine 8 tunnels, 9% of the line, earthworks
+over 25 m down from 23% to 8.5%; deep gorges 11 and jagged 4 tunnels; every tunnel and ground
+check passes ("goes somewhere" fails on gorges and jagged as it does on main).
+
+## Compromises in milestone 3
+
+- Branch distances are measured along the main line, so a siding is a fixed 5 m beside it
+  (no diverging branch lines, no switch blades or frogs drawn; rails just ease apart).
+- Points reset to straight once the whole train is back on the main line.
+- The lining is swept along the line; the ground cutout is one box per portal, so a hillside
+  that meets the portal at a sharp skew may show a seam round the opening.
+- No tunnel sounds or lamps inside yet (polish).
+- A bridge over a tunnel's hill is never planned: tunnels keep 150 m clear of crossings.
+
 ## Done (bridges and level crossings, 17 Dec 2026)
 
 22. Planner: `RailRoute._old_track_cost()` replaces the flat +60 near old track: still +60
@@ -267,7 +299,7 @@ every ground, crossing and station check passes.
 ## Next (milestones, see project notes)
 
 2. Stations: done (above).
-3. Junctions and dead-end sidings, more cameras.
+3. Junctions and dead-end sidings, more cameras: done (above), with tunnels.
 4. Passenger jobs and the route map.
-5. Tunnels (TerrainTunnel), in place of the deepest cuttings.
+5. Tunnels: done in milestone 3.
 6. Cozy polish (steam, sounds, lights, real models).
