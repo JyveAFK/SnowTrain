@@ -226,6 +226,14 @@ func get_lead_track() -> int:
 	return int(objPath.locate(get_lead_distance())[0]) if objPath != null else -1
 
 
+## F or the reverser: changes direction, only when stopped. Returns true if it changed.
+func change_direction() -> bool:
+	if not objDrive.reverse():
+		return false
+	direction_changed.emit(objDrive.intDirection)
+	return true
+
+
 ## A / D: sets the next points ahead for the left (-1) or right (1) track, unless locked.
 func pick_side(intSide: int) -> void:
 	var dicNext := get_points_ahead()
@@ -248,21 +256,6 @@ func place_at(intTrack: int, fltFront: float) -> void:
 	_intLastBranch = intTrack
 
 
-## True while the end of the train the chase camera sits behind (the back going forwards,
-## the loco going backwards), or the line up to fltBeyond metres behind that end, is a
-## little way into a tunnel.
-func tail_in_tunnel(fltBeyond: float = 0.0) -> bool:
-	if objPath == null:
-		return false
-	var fltTail := get_back_distance() if objDrive.intDirection > 0 else objDrive.fltDistance
-	var fltAway := -float(objDrive.intDirection)
-	for fltOut: float in [0.0, fltBeyond * 0.5, fltBeyond]:
-		var fltP := fltTail + fltAway * fltOut
-		if int(objPath.locate(fltP)[0]) < 0 and nodRailway.objRoute.tunnel_inside(objPath.main_distance(fltP)) > 3.0:
-			return true
-	return false
-
-
 func _unhandled_input(evtInput: InputEvent) -> void:
 	if not _driving() or not (evtInput is InputEventKey):
 		return
@@ -272,8 +265,7 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 	if evtKey.keycode == KEY_X:
 		objDrive.fltLever = 0.0
 	elif evtKey.keycode == KEY_F:
-		if objDrive.reverse():
-			direction_changed.emit(objDrive.intDirection)
+		change_direction()
 	elif evtKey.keycode == KEY_A or evtKey.keycode == KEY_LEFT:
 		pick_side(-1)
 	elif evtKey.keycode == KEY_D or evtKey.keycode == KEY_RIGHT:

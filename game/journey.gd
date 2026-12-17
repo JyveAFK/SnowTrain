@@ -18,6 +18,8 @@ extends Node
 
 ## Sent whenever what the journey panel shows may have changed.
 signal changed
+## Sent when the train has run right past a station without calling there.
+signal station_missed(objStation: RailStation)
 
 enum Phase { TRAVELLING, CALLING, READY }
 
@@ -26,6 +28,9 @@ const INT_PARCEL_ROOM := 12
 ## Seconds per passenger or parcel getting on or off.
 const FLT_STEP_TIME := 0.5
 const FLT_STILL := 0.05 # m/s: slower than this counts as stopped.
+## A station counts as missed once the whole train is this far (m) past its platform
+## without having called there (so overrunning and backing up to it isn't a miss).
+const FLT_MISS_GAP := 150.0
 const ARR_PARCEL_KINDS: Array[String] = ["parcel", "sack of mail", "milk churn", "bundle of firewood",
 		"crate of apples", "box of books", "basket of eggs"]
 
@@ -40,6 +45,10 @@ var arrPassengers: Array[Dictionary] = []
 var arrParcels: Array[Dictionary] = []
 var intDeliveredPassengers := 0
 var intDeliveredParcels := 0
+## Times the train ran past a station without calling (for the score card).
+var intMissedStations := 0
+## The station missed last (null if none yet), for the panel.
+var objLastMissed: RailStation
 ## Station index -> times called at.
 var dicVisits := {}
 var intLastStation := 0
@@ -52,6 +61,7 @@ var _intSeed := 0
 var _dicWaiting := {} # Station index -> {"passengers": Array[Dictionary], "parcels": Array[Dictionary]}
 var _arrSteps: Array[Dictionary] = [] # What's still to happen at this stop: {"what": "off"/"unload"/"on"/"load", "item": Dictionary}
 var _fltTimer := 0.0
+var _dicPassing := {} # Station index -> true while the train is passing it without having called.
 
 
 func _ready() -> void:
@@ -66,6 +76,7 @@ func _physics_process(fltDelta: float) -> void:
 		_start()
 	var objHolding := nodTrain.station_holding()
 	var bolStill := nodTrain.get_speed() < FLT_STILL
+	_watch_passing()
 	match enmPhase:
 		Phase.TRAVELLING:
 			if bolStill and objHolding != null:
@@ -95,6 +106,7 @@ func _start() -> void:
 	_intSeed = nodRailway.objRoute.intSeed
 	if dicStart.is_empty():
 		intLastStation = 0
+		_dicPassing[0] = false # Starting there counts as calling.
 		_save()
 		print("[Journey] a new journey from %s" % RailStation.make_name(_intSeed, 0))
 	else:
@@ -107,8 +119,10 @@ func _start() -> void:
 		for varKey: Variant in dicSavedVisits:
 			dicVisits[int(varKey)] = int(dicSavedVisits[varKey])
 		# Standing at the last station, all done there.
+		intMissedStations = int(dicStart.get("missed", 0))
 		objHere = nodRailway.objRoute.get_station(intLastStation)
 		if objHere != null:
+			_dicPassing[objHere.intIndex] = false
 			enmPhase = Phase.READY
 			_dicWaiting[intLastStation] = {"passengers": [] as Array[Dictionary], "parcels": [] as Array[Dictionary]}
 		print("[Journey] carrying on from %s with %d passengers and %d parcels aboard" % [
@@ -120,6 +134,7 @@ func _start() -> void:
 
 func _begin_call(objStation: RailStation) -> void:
 	objHere = objStation
+	_dicPassing[objStation.intIndex] = false # Called: not a miss.
 	enmPhase = Phase.CALLING
 	_fltTimer = FLT_STEP_TIME * 2.0
 	_arrSteps.clear()
@@ -195,7 +210,35 @@ func _save() -> void:
 		"delivered_passengers": intDeliveredPassengers,
 		"delivered_parcels": intDeliveredParcels,
 		"visits": dicVisits.duplicate(),
+		"missed": intMissedStations,
 	})
+
+
+## Notes stations the train runs alongside, and counts one as missed once the whole train
+## is FLT_MISS_GAP past its platform without having called there.
+func _watch_passing() -> void:
+	var arrSpan := nodTrain.get_track_span()
+	if arrSpan.is_empty():
+		return
+	var intTrack: int = arrSpan[0]
+	var fltLow: float = arrSpan[1]
+	var fltHigh: float = arrSpan[2]
+	var objRoute := nodRailway.objRoute
+	for intI: int in objRoute.get_station_count():
+		var objStation := objRoute.get_station(intI)
+		if objStation.intBranch != intTrack:
+			continue
+		var bolBeside := objStation.fltEnd >= fltLow and objStation.fltStart <= fltHigh
+		if bolBeside and not _dicPassing.has(intI):
+			_dicPassing[intI] = true
+		elif not bolBeside and _dicPassing.has(intI) and (fltLow > objStation.fltEnd + FLT_MISS_GAP or fltHigh < objStation.fltStart - FLT_MISS_GAP):
+			if bool(_dicPassing[intI]):
+				intMissedStations += 1
+				objLastMissed = objStation
+				print("[Journey] ran past %s without calling (%d missed)" % [objStation.strName, intMissedStations])
+				station_missed.emit(objStation)
+				changed.emit()
+			_dicPassing.erase(intI)
 
 
 # ------------------------------------------------------------------ who is waiting

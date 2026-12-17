@@ -3,13 +3,35 @@ extends Control
 ## The title screen's card: pick the seed (same seed, same mountains and same line), the
 ## type of mountains and the time of day, then All aboard. Options opens the options card.
 ## Every choice is saved (GameSettings) when you set off. Follows SolarPunk Glider's
-## title menu.
+## title menu. The time of day has a "real time" tick box beside it: time then passes
+## during the ride, an hour of the day in an hour.
 ##
-## Drop it in: the title scene makes one under a CanvasLayer and listens for `drive_pressed`.
+## In the ride (Esc, `bolInRide`): the same card as a pause menu. Keep driving (or Esc) carries
+## on where you are; a change of time of day or options is used at once. Only a change of
+## seed or mountains needs the world built again: Keep driving then turns into "New journey
+## in these mountains" (press twice, it replaces the saved journey).
+##
+## Drop it in: the title scene makes one under a CanvasLayer and listens for `drive_pressed`;
+## the main scene makes one (bolInRide) and listens for `resume_pressed`, `drive_pressed`,
+## `title_pressed` and `time_changed`.
 
 signal drive_pressed
 ## Continue the saved journey (GameSettings.bolContinue is set before this is sent).
 signal continue_pressed
+## In the ride: carry on driving (nothing that needs a new world changed).
+signal resume_pressed
+## In the ride: back to the title screen.
+signal title_pressed
+## The time of day or the real-time tick box changed.
+signal time_changed
+## Something on the options card changed (already saved).
+signal options_changed
+
+## Shown as the pause menu in the ride (set before adding it).
+var bolInRide := false
+## The ride's seed and type of mountains (bolInRide), to tell whether they were changed.
+var intRideSeed := 0
+var intRideMountains := 0
 
 var _pnlMenu: PanelContainer
 var _objOptions: OptionsMenu
@@ -18,6 +40,8 @@ var _optMountains: OptionButton
 var _optTime: OptionButton
 var _btnDrive: Button
 var _btnContinue: Button
+var _chkRealTime: CheckBox
+var _bolSureRestart := false
 var _dicSave := {}
 var _bolSureNew := false
 
@@ -29,13 +53,16 @@ func _ready() -> void:
 	theme = Ui.theme()
 	_pnlMenu = Ui.card(self, 0.78)
 	var vbxMenu := _pnlMenu.get_child(0) as VBoxContainer
-	vbxMenu.add_child(Ui.title("SnowTrain", 54))
+	vbxMenu.add_child(Ui.title("Paused" if bolInRide else "SnowTrain", 54))
 	var lblSub := Ui.text("A little train, an endless line, snowy mountains all round.", 20)
 	lblSub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbxMenu.add_child(lblSub)
 
-	_dicSave = SaveGame.read()
-	if not _dicSave.is_empty():
+	_dicSave = SaveGame.read() if SaveGame.bolEnabled else {}
+	if bolInRide:
+		_btnContinue = Ui.button("Keep driving", _on_keep_driving, 60.0)
+		vbxMenu.add_child(_btnContinue)
+	elif not _dicSave.is_empty():
 		_btnContinue = Ui.button("Continue from %s" % RailStation.make_name(int(_dicSave.seed), int(_dicSave.station)), func() -> void:
 			GameSettings.save_settings()
 			GameSettings.bolContinue = true
@@ -53,30 +80,55 @@ func _ready() -> void:
 	_spnSeed.max_value = 99999999
 	_spnSeed.value = GameSettings.intWorldSeed
 	_spnSeed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_spnSeed.value_changed.connect(func(fltValue: float) -> void: GameSettings.intWorldSeed = int(fltValue))
+	_spnSeed.value_changed.connect(func(fltValue: float) -> void:
+		GameSettings.intWorldSeed = int(fltValue)
+		_world_changed())
 	hbxSeed.add_child(_spnSeed)
 	hbxSeed.add_child(Ui.button("Random", func() -> void: _spnSeed.value = randi() % 100000))
 	vbxMenu.add_child(Ui.row("Seed", hbxSeed, 160.0))
 	_optMountains = Ui.options(GameSettings.ARR_MOUNTAIN_NAMES, GameSettings.intMountainType,
-			func(intI: int) -> void: GameSettings.intMountainType = intI)
+			func(intI: int) -> void:
+				GameSettings.intMountainType = intI
+				_world_changed())
 	vbxMenu.add_child(Ui.row("Mountains", _optMountains, 160.0))
 	_optTime = Ui.options(GameSettings.ARR_TIME_NAMES, GameSettings.intTimeOfDay,
-			func(intI: int) -> void: GameSettings.intTimeOfDay = intI)
-	vbxMenu.add_child(Ui.row("Time of day", _optTime, 160.0))
+			func(intI: int) -> void:
+				GameSettings.intTimeOfDay = intI
+				GameSettings.save_settings()
+				time_changed.emit())
+	var hbxTime := HBoxContainer.new()
+	hbxTime.add_theme_constant_override("separation", 10)
+	_optTime.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbxTime.add_child(_optTime)
+	_chkRealTime = CheckBox.new()
+	_chkRealTime.text = "Real time"
+	_chkRealTime.tooltip_text = "Time passes during the ride: an hour of the day takes an hour."
+	_chkRealTime.button_pressed = GameSettings.bolRealTime
+	_chkRealTime.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolRealTime = bolOn
+		GameSettings.save_settings()
+		time_changed.emit())
+	hbxTime.add_child(_chkRealTime)
+	vbxMenu.add_child(Ui.row("Time of day", hbxTime, 160.0))
 
 	_btnDrive = Ui.button("All aboard" if _dicSave.is_empty() else "New journey", _on_new_journey, 60.0 if _dicSave.is_empty() else 50.0)
 	vbxMenu.add_child(_btnDrive)
+	_btnDrive.visible = not bolInRide
 	var hbxButtons := HBoxContainer.new()
 	hbxButtons.add_theme_constant_override("separation", 12)
 	var btnOptions := Ui.button("Options", _show_options, 46.0)
 	btnOptions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbxButtons.add_child(btnOptions)
+	if bolInRide:
+		var btnTitle := Ui.button("Title screen", func() -> void: title_pressed.emit(), 46.0)
+		btnTitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbxButtons.add_child(btnTitle)
 	if not OS.has_feature("web"):
 		var btnQuit := Ui.button("Quit", func() -> void: get_tree().quit(), 46.0)
 		btnQuit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbxButtons.add_child(btnQuit)
 	vbxMenu.add_child(hbxButtons)
-	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · R back to the last station · Right mouse look · C cameras (chase, front, rear, fly) · Esc back here", 15))
+	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · A / D points · R back to the last station · Right mouse look\nC cameras (chase, front, rear, fly) · Tab hide the lower HUD · Esc pause and choices", 15))
 	_pnlMenu.custom_minimum_size = Vector2(640.0, 0.0)
 	# On the left, leaving the right for the view of the train.
 	_pnlMenu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 48)
@@ -85,6 +137,7 @@ func _ready() -> void:
 	_objOptions = OptionsMenu.new()
 	_objOptions.visible = false
 	add_child(_objOptions)
+	_objOptions.changed.connect(func() -> void: options_changed.emit())
 	_objOptions.closed.connect(func() -> void:
 		_objOptions.visible = false
 		_pnlMenu.visible = true
@@ -97,6 +150,32 @@ func _focus_first() -> void:
 		_btnContinue.grab_focus()
 	else:
 		_btnDrive.grab_focus()
+
+
+## In the ride: true when the seed or mountains differ from the ride's (a new world).
+func world_changed() -> bool:
+	return bolInRide and (GameSettings.intWorldSeed != intRideSeed or GameSettings.intMountainType != intRideMountains)
+
+
+func _world_changed() -> void:
+	if not bolInRide:
+		return
+	_bolSureRestart = false
+	_btnContinue.text = "New journey in these mountains" if world_changed() else "Keep driving"
+
+
+## In the ride: carry on, or (seed or mountains changed) start a new journey there, asking once.
+func _on_keep_driving() -> void:
+	GameSettings.save_settings()
+	if not world_changed():
+		resume_pressed.emit()
+		return
+	if not _bolSureRestart and not _dicSave.is_empty():
+		_bolSureRestart = true
+		_btnContinue.text = "Replace the journey at %s? Press again" % RailStation.make_name(int(_dicSave.seed), int(_dicSave.station))
+		return
+	GameSettings.bolContinue = false
+	drive_pressed.emit()
 
 
 ## New journey: with a journey saved, asks once (press again) before replacing it.
@@ -123,6 +202,7 @@ func refresh() -> void:
 	_spnSeed.set_value_no_signal(GameSettings.intWorldSeed)
 	_optMountains.selected = GameSettings.intMountainType
 	_optTime.selected = GameSettings.intTimeOfDay
+	_chkRealTime.set_pressed_no_signal(GameSettings.bolRealTime)
 
 
 func _show_options() -> void:
@@ -131,7 +211,17 @@ func _show_options() -> void:
 
 
 func _unhandled_input(evtInput: InputEvent) -> void:
-	if visible and _objOptions.visible and evtInput is InputEventKey and (evtInput as InputEventKey).pressed \
-			and (evtInput as InputEventKey).keycode == KEY_ESCAPE:
+	if not visible or not (evtInput is InputEventKey) or not (evtInput as InputEventKey).pressed \
+			or (evtInput as InputEventKey).echo or (evtInput as InputEventKey).keycode != KEY_ESCAPE:
+		return
+	if _objOptions.visible:
 		get_viewport().set_input_as_handled()
 		_objOptions.closed.emit()
+	elif bolInRide:
+		get_viewport().set_input_as_handled()
+		if world_changed():
+			# Esc puts the seed and mountains back and carries on.
+			GameSettings.intWorldSeed = intRideSeed
+			GameSettings.intMountainType = intRideMountains
+			GameSettings.save_settings()
+		resume_pressed.emit()

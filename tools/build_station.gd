@@ -68,7 +68,8 @@ func _root(strName: String) -> Node3D:
 ## platform, warm lit windows and snow on the roofs.
 func _build_house() -> Node3D:
 	var nodRoot := _root("StationHouse")
-	_box(nodRoot, "Plinth", Vector3(12.4, 3.0, 6.4), Vector3(0, -1.5, 3.0), COL_STONE)
+	# The plinth's top is 4 cm under the floor, so it never fights the platform top it overlaps.
+	_box(nodRoot, "Plinth", Vector3(12.4, 3.0, 6.4), Vector3(0, -1.54, 3.0), COL_STONE)
 	_box(nodRoot, "Walls", Vector3(12.0, 3.4, 6.0), Vector3(0, 1.7, 3.0), COL_WALL)
 	_box(nodRoot, "Eaves", Vector3(12.3, 0.2, 6.3), Vector3(0, 3.45, 3.0), COL_TRIM)
 	var nodRoof := _prism(nodRoot, "Roof", Vector3(7.0, 2.0, 13.0), Vector3(0, 4.55, 3.0), COL_ROOF)

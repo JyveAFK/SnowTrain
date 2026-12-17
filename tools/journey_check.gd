@@ -6,7 +6,9 @@ extends SceneTree
 ## for it get off, new ones get on, saved again); stopping with the loco past the platform
 ## gives a hint and no call; Continue starts the main scene again at that station, facing
 ## the same way, with the same load, standing ready; and a journey saved far along the line
-## (--far=N stations, default 6) is carried on from there.
+## (--far=N stations, default 6) is carried on from there. Also: the card gives the next
+## platform's length; running right past a station counts one missed (overrunning a platform
+## and backing up to it doesn't); the time of day for any hour matches the presets at theirs.
 ## godot --headless --path . -s tools/journey_check.gd [-- --seed=7 --far=6]
 
 const STR_TEST_PATH := "user://journey_check.cfg"
@@ -34,6 +36,16 @@ func _run() -> void:
 	GameSettings.intMountainType = 1
 	GameSettings.bolContinue = false
 
+	# ---- Time of day: each preset at its hour, and a sensible night.
+	for intT: int in GameSettings.ARR_TIMES.size():
+		var dicAt := GameSettings.time_at_hour(GameSettings.ARR_TIME_HOURS[intT])
+		var dicWant: Dictionary = GameSettings.ARR_TIMES[intT]
+		_expect((dicAt.colour as Color).is_equal_approx(dicWant.colour) and absf(float(dicAt.energy) - float(dicWant.energy)) < 0.001,
+			"time of day at %.1f h is the %s preset" % [GameSettings.ARR_TIME_HOURS[intT], GameSettings.ARR_TIME_NAMES[intT].get_slice(":", 0)])
+	_expect(float(GameSettings.time_at_hour(2.0).energy) < 0.3 and float(GameSettings.time_at_hour(23.5).energy) < 0.3, "night is dark")
+	var fltClock := GameSettings.start_hour(GameSettings.INT_TIME_CLOCK)
+	_expect(fltClock >= 0.0 and fltClock < 24.0, "clock time of day reads %.2f h" % fltClock)
+
 	# ---- A new journey.
 	var nodMain := await _start_main()
 	var objRoute := nodMain.nodRailway.objRoute
@@ -52,9 +64,9 @@ func _run() -> void:
 	_expect(objNext != null, "a second station planned (%s at %.1f km)" % [objNext.strName if objNext != null else "-", objNext.fltStart / 1000.0 if objNext != null else 0.0])
 	await _move_to(nodMain, objNext.fltStart - 500.0)
 	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING, "travelling between stations")
-	var nodPanel := nodMain.get_node("HUD/JourneyPanel") as JourneyPanel
+	var nodPanel := nodMain.get_node("HUD/Lower/JourneyPanel") as JourneyPanel
 	var strPanel := "\n".join(nodPanel.describe())
-	_expect(strPanel.contains(objNext.strName), "panel names the next stop")
+	_expect(strPanel.contains(objNext.strName) and strPanel.contains("%s platform" % objNext.length_name()), "panel names the next stop and its platform (%s, %.0f m)" % [objNext.length_name(), objNext.fltEnd - objNext.fltStart])
 	await _move_to(nodMain, objNext.fltEnd + 15.0)
 	strPanel = "\n".join(nodPanel.describe())
 	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING and strPanel.contains("past the platform"), "loco past the platform: a hint, no call")
@@ -66,12 +78,27 @@ func _run() -> void:
 	_expect(nodMain.nodJourney.intDeliveredPassengers == intDelivered + intForNext and nodMain.nodJourney.passengers_for(1) == 0, "%d passengers for there got off" % intForNext)
 	dicSaved = SaveGame.read()
 	_expect(int(dicSaved.station) == 1, "journey saved at %s" % objNext.strName)
+	_expect(nodMain.nodJourney.intMissedStations == 0, "overrunning and backing up to a platform isn't a miss")
 	var arrAboard := nodMain.nodJourney.arrPassengers.duplicate(true)
 	var nodStation := nodMain.nodRailway.get_station_node(1)
 	_expect(nodStation != null and nodStation.find_child("Platform", false, false) != null, "station drawn with its platform")
 	if nodStation != null:
 		var vc3Board := nodStation.global_position
 		print("[journey_check] %s drawn at scene (%.0f, %.0f, %.0f) with %d pieces" % [objNext.strName, vc3Board.x, vc3Board.y, vc3Board.z, nodStation.get_child_count()])
+	# ---- Running past the station after (on the main line) without stopping.
+	var intMiss := 2
+	while objRoute.get_station(intMiss) != null and objRoute.get_station(intMiss).is_siding():
+		intMiss += 1
+	var objMiss := objRoute.get_station(intMiss)
+	var dicLengths := {}
+	for intS: int in objRoute.get_station_count():
+		var objS := objRoute.get_station(intS)
+		dicLengths[objS.length_name()] = int(dicLengths.get(objS.length_name(), 0)) + 1
+	print("[journey_check] platforms: %s" % dicLengths)
+	if objMiss != null:
+		await _move_to(nodMain, objMiss.fltStart + 20.0) # Part of the train beside it.
+		await _move_to(nodMain, objMiss.fltEnd + nodMain.nodTrain.get_train_length() + Journey.FLT_MISS_GAP + 20.0)
+		_expect(nodMain.nodJourney.intMissedStations == 1 and nodMain.nodJourney.objLastMissed == objMiss, "ran past %s: one station missed" % objMiss.strName)
 	nodMain.queue_free()
 	await process_frame
 

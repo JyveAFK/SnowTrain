@@ -13,8 +13,8 @@ extends Camera3D
 ## and always looks at that middle (a little ahead of it when behind the train), so a full
 ## swing round keeps the whole train in view. It smooths the angle round the train, not the
 ## position, so on curves it swings round instead of cutting across.
-## In a tunnel, the chase view follows along the line inside the bore (never up through the
-## mountain).
+## Going into a tunnel changes nothing: the chase view stays where it is (above the hill if
+## that's where it is) and keeps looking at the train inside.
 ##
 ## Drop it in: a Camera3D in the main scene with this script, `current` ticked; point
 ## `nodTrain` at the Train, `nodTerrain` at the NoiseTerrain and `camOther` at the fly camera.
@@ -49,17 +49,12 @@ enum View { CHASE, FRONT, REAR }
 @export var fltCabLook: float = 60.0
 @export var fltCabFov: float = 70.0
 
-@export_group("In a tunnel")
-## Height above the rails for the chase view inside a tunnel (keep under the bore's crown).
-@export var fltTunnelHeight: float = 3.9
-
 ## The view in use while this camera is current.
 var enmView := View.CHASE
 
 var _fltYaw := 0.0 # Swing round the train (radians, 0 = behind).
 var _fltPitch := 0.0 # Extra tilt (radians).
 var _fltHeading := 0.0 # Smoothed direction the camera sits behind (radians round Y).
-var _fltTunnelBlend := 0.0 # 0 outside, 1 following inside a tunnel.
 var _fltChaseFov := 60.0
 var _bolOrbiting := false
 var _bolKeepView := false
@@ -170,17 +165,6 @@ func _chase(fltDelta: float) -> void:
 		var fltGround := nodTerrain.get_height(vc3Want.x, vc3Want.z)
 		vc3Want.y = maxf(vc3Want.y, fltGround + fltMinClearance)
 	var vc3Look := vc3Pivot + vc3Flat * fltLookAhead * maxf(cos(_fltYaw), 0.0) + Vector3.UP * 2.0
-	# In a tunnel: follow along the line behind the train, inside the bore.
-	var fltTunnel := 1.0 if nodTrain.tail_in_tunnel(fltDistance + 10.0) else 0.0
-	_fltTunnelBlend = fltTunnel if _bolSnap else move_toward(_fltTunnelBlend, fltTunnel, fltDelta * 1.5)
-	if _fltTunnelBlend > 0.0:
-		var fltBack := nodTrain.get_train_length() + 14.0
-		var fltDir := float(nodTrain.get_direction())
-		var fltAt := fltBack if fltDir > 0.0 else -14.0
-		var vc3Inside := nodTrain.get_scene_point(fltAt) + Vector3.UP * fltTunnelHeight
-		var fltS := smoothstep(0.0, 1.0, _fltTunnelBlend)
-		vc3Want = vc3Want.lerp(vc3Inside, fltS)
-		vc3Look = vc3Look.lerp(nodTrain.get_scene_point(fltHalf - fltDir * fltHalf) + Vector3.UP * 2.5, fltS)
 	global_position = vc3Want
 	if global_position.distance_to(vc3Look) > 0.5:
 		look_at(vc3Look, Vector3.UP)

@@ -18,6 +18,10 @@
 [ext_resource type="Script" path="res://game/ui/journey_panel.gd" id="16_panel"]
 [ext_resource type="Script" path="res://game/ui/loading_screen.gd" id="17_loading"]
 [ext_resource type="Script" path="res://game/ui/train_dials.gd" id="18_dials"]
+[ext_resource type="Script" path="res://game/cab/throttle_control.gd" id="19_throttle"]
+[ext_resource type="Script" path="res://game/cab/reverser_control.gd" id="20_reverser"]
+[ext_resource type="Script" path="res://game/cab/cab_popup_rack.gd" id="21_rack"]
+[ext_resource type="Script" path="res://game/cab/points_control.gd" id="22_points"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -77,7 +81,7 @@ albedo_color = Color(0.45, 0.4, 0.37, 1)
 metallic = 0.6
 roughness = 0.4
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodTrain", "nodJourney", "nodReadout")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodTrain", "nodJourney", "nodReadout", "nodLowerHud")]
 script = ExtResource("14_main")
 nodTrain = NodePath("Train")
 nodJourney = NodePath("Journey")
@@ -87,6 +91,7 @@ nodSun = NodePath("Sun")
 nodEnvironment = NodePath("WorldEnvironment")
 nodChaseCamera = NodePath("ChaseCamera")
 nodReadout = NodePath("HUD/Info")
+nodLowerHud = NodePath("HUD/Lower")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -170,7 +175,16 @@ script = ExtResource("8_hud")
 nodTerrain = NodePath("../../NoiseTerrain")
 nodTrain = NodePath("../../Train")
 
-[node name="JourneyPanel" type="Control" parent="HUD" node_paths=PackedStringArray("nodJourney")]
+[node name="Lower" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="JourneyPanel" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodJourney")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -179,9 +193,9 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("16_panel")
-nodJourney = NodePath("../../Journey")
+nodJourney = NodePath("../../../Journey")
 
-[node name="Dials" type="Control" parent="HUD" node_paths=PackedStringArray("nodTrain", "nodPanel")]
+[node name="Dials" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain", "nodPanel")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -190,8 +204,38 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("18_dials")
-nodTrain = NodePath("../../Train")
+nodTrain = NodePath("../../../Train")
 nodPanel = NodePath("../JourneyPanel")
+
+[node name="Throttle" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("19_throttle")
+nodTrain = NodePath("../../../Train")
+
+[node name="Reverser" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("20_reverser")
+nodTrain = NodePath("../../../Train")
+vc2BaseSize = Vector2(220, 250)
+
+[node name="Popups" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("21_rack")
+
+[node name="Points" type="Control" parent="HUD/Popups" node_paths=PackedStringArray("nodTrain")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("22_points")
+nodTrain = NodePath("../../../Train")
+vc2BaseSize = Vector2(380, 240)
 
 [node name="Loading" type="CanvasLayer" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodTrain")]
 layer = 30

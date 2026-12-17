@@ -2,17 +2,24 @@ class_name JourneyPanel
 extends Control
 ## A small card at the bottom of the screen for the journey: the next stop and how far,
 ## help stopping by the platform, who is getting on and off while calling at a station,
-## "All aboard!" when done, and what is aboard. Always shown (the Read-out option only hides
-## the technical read-out). Uses the menus' look (Ui).
+## "All aboard!" when done, and what is aboard, the next platform's length (short, normal or
+## long) and a note for a while after running past a station without calling. Tab hides it
+## with the rest of the lower HUD (game/main.gd). Uses the menus' look (Ui).
 ##
 ## Drop it in: a Control under a CanvasLayer in the main scene with this script; point
 ## `nodJourney` at the Journey node.
 
 @export var nodJourney: Journey
+## Room kept clear at each side of the card for the dial beside it and the cab lever in the
+## corner (pixels on a 900-pixel-high screen); longer lines wrap instead.
+@export var fltSideRoom: float = 470.0
 
 var _lblHead: Label
 var _lblBody: Label
 var _pnlCard: PanelContainer
+var _fltMissedShown := 0.0 # Seconds left showing the "missed" note.
+## Seconds the "missed a station" note stays on the card.
+const FLT_MISSED_TIME := 8.0
 
 
 func _ready() -> void:
@@ -37,9 +44,12 @@ func _ready() -> void:
 	_lblBody.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbxInside.add_child(_lblBody)
 	_pnlCard.visible = false
+	if nodJourney != null:
+		nodJourney.station_missed.connect(func(_objStation: RailStation) -> void: _fltMissedShown = FLT_MISSED_TIME)
 
 
-func _process(_fltDelta: float) -> void:
+func _process(fltDelta: float) -> void:
+	_fltMissedShown = maxf(_fltMissedShown - fltDelta, 0.0)
 	if nodJourney == null or nodJourney.nodTrain == null:
 		_pnlCard.visible = false
 		return
@@ -57,8 +67,25 @@ func _process(_fltDelta: float) -> void:
 	_lblBody.text = "\n".join(arrLines.slice(1))
 	_pnlCard.visible = true
 	# Bottom centre, clear of the read-out.
-	_pnlCard.reset_size()
+	_fit_width()
 	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, size.y - _pnlCard.size.y - 18.0)
+
+
+## Sizes the card to its text, wrapping the lines if it would reach into the side room.
+func _fit_width() -> void:
+	var fltMax := maxf(size.x - 2.0 * fltSideRoom * size.y / 900.0, 320.0)
+	var sbxCard := _pnlCard.get_theme_stylebox("panel")
+	var fltInside := fltMax - (sbxCard.get_margin(SIDE_LEFT) + sbxCard.get_margin(SIDE_RIGHT) if sbxCard != null else 0.0)
+	var fltWidest := 0.0
+	for lblLine: Label in [_lblHead, _lblBody]:
+		var fntLine := lblLine.get_theme_font("font")
+		var intSize := lblLine.get_theme_font_size("font_size")
+		for strLine: String in lblLine.text.split("\n"):
+			fltWidest = maxf(fltWidest, fntLine.get_string_size(strLine, HORIZONTAL_ALIGNMENT_LEFT, -1, intSize).x + 2.0)
+	for lblLine: Label in [_lblHead, _lblBody]:
+		lblLine.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lblLine.custom_minimum_size.x = minf(fltWidest, fltInside)
+	_pnlCard.reset_size()
 
 
 ## The card's rectangle on screen (empty while it is hidden), for the dials beside it.
@@ -100,38 +127,20 @@ func describe() -> Array[String]:
 				else:
 					var objNext: RailStation = dicNext.station
 					var fltTo: float = dicNext.distance
-					arrLines.append("Next stop: %s, %s%s" % [objNext.strName, _distance(fltTo), " (in a siding)" if objNext.is_siding() else ""])
+					arrLines.append("Next stop: %s, %s%s   ·   %s platform" % [objNext.strName, _distance(fltTo), " (in a siding)" if objNext.is_siding() else "", objNext.length_name()])
 					var intOff := nodJourney.passengers_for(objNext.intIndex)
 					var intParcels := nodJourney.parcels_for(objNext.intIndex)
 					if fltTo < 700.0:
 						arrLines.append("Ease to a stop by the STOP board (%s), all the train beside the platform" % _distance(fltTo))
 					elif intOff + intParcels > 0:
 						arrLines.append("%s for there" % _aboard(intOff, intParcels))
-			var strPoints := _points_line(objTrain)
-			if not strPoints.is_empty():
-				arrLines.append(strPoints)
+	if _fltMissedShown > 0.0 and nodJourney.objLastMissed != null:
+		arrLines.append("Missed %s (noted for the score card: %d missed)" % [nodJourney.objLastMissed.strName, nodJourney.intMissedStations])
 	var strAboard := "Aboard: %s" % _aboard(nodJourney.arrPassengers.size(), nodJourney.arrParcels.size())
 	if nodJourney.intDeliveredPassengers + nodJourney.intDeliveredParcels > 0:
 		strAboard += "   ·   delivered: %s" % _aboard(nodJourney.intDeliveredPassengers, nodJourney.intDeliveredParcels)
 	arrLines.append(strAboard)
 	return arrLines
-
-
-## The next points ahead: which way they're set and how to change them.
-func _points_line(objTrain: Train) -> String:
-	var dicPoints := objTrain.get_points_ahead(800.0)
-	if dicPoints.is_empty():
-		return ""
-	var objBranch: RailBranch = dicPoints.branch
-	var strSide := "left" if int(dicPoints.branch_side) < 0 else "right"
-	var strOther := "right" if int(dicPoints.branch_side) < 0 else "left"
-	var strBranch := objBranch.describe()
-	if objBranch.intStation >= 0:
-		strBranch = "the siding to %s" % nodJourney.station_name(objBranch.intStation)
-	var strWay := "%s (%s)" % [strBranch, strSide] if dicPoints.to_branch else "straight on (%s), %s is %s" % [strOther, strBranch, strSide]
-	if dicPoints.locked:
-		return "Points %s: set for %s" % [_distance(dicPoints.distance) + " ahead", strWay]
-	return "Points in %s, set for %s   ·   A / D: left / right" % [_distance(dicPoints.distance), strWay]
 
 
 ## What to do when no station is ahead this way.
@@ -185,8 +194,8 @@ func _next_stop(objTrain: Train, intDirection: int) -> String:
 			return "Journey saved   ·   press F and back out to the main line"
 		return "No more stations this way: press F to change direction" if intDirection < 0 else "Journey saved"
 	var objNext: RailStation = dicNext.station
-	return "Next stop: %s, %s %s   ·   journey saved" % [objNext.strName, _distance(dicNext.distance),
-		"ahead" if intDirection > 0 else "back down the line"]
+	return "Next stop: %s, %s %s (%s platform)   ·   journey saved" % [objNext.strName, _distance(dicNext.distance),
+		"ahead" if intDirection > 0 else "back down the line", objNext.length_name()]
 
 
 static func _distance(fltMetres: float) -> String:

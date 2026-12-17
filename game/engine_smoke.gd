@@ -6,6 +6,8 @@ extends GPUParticles3D
 ## with the wheels (four chuffs a turn of the driving wheels) when working, more and
 ## faster the harder the lever is pushed, blending into a steady plume at speed.
 ## The Smoke option (GameSettings.intSmoke) thins it or turns it off.
+## When the camera is behind the train (the chase view, the rear view, or flying back
+## there) the puffs fade out early, so the trail doesn't hide the line ahead.
 ##
 ## Drop it in: a GPUParticles3D under the loco at the top of the chimney with this script
 ## (game/loco.tscn has one, "Smoke"). It finds the Train above it by itself; with no Train
@@ -41,9 +43,20 @@ extends GPUParticles3D
 @export_range(0.0, 1.0) var fltWorkWithoutTrain: float = 0.0
 @export var fltSpeedWithoutTrain: float = 0.0
 
+@export_group("Camera behind the train")
+## Share of a puff's life it lasts while the camera is right behind the train (0 to 1).
+@export_range(0.05, 1.0) var fltBehindLife: float = 0.22
+## Beyond this distance (m) from the loco the camera never counts as behind.
+@export var fltBehindRange: float = 400.0
+## How quickly the fade follows the camera moving behind or away (per second).
+@export var fltBehindRate: float = 3.0
+
 var _nodTrain: Train
 var _matProcess: ParticleProcessMaterial
 var _fltPhase := 0.0 # Chuff beat, in chuffs.
+var _grdFade: Gradient # The puffs' fade over their life (made here), squeezed when the camera is behind.
+var _fltBehind := 0.0 # 0: camera not behind the train, 1: right behind it (eased).
+var _fltLifeShown := 1.0 # The share of life the fade gradient is set for now.
 
 
 func _ready() -> void:
@@ -91,6 +104,38 @@ func _process(fltDelta: float) -> void:
 	_matProcess.initial_velocity_min = fltOut * 0.8
 	_matProcess.initial_velocity_max = fltOut * 1.2
 	_matProcess.color = colIdle.lerp(colWorking, fltWork)
+	_fade_behind(fltDelta)
+
+
+## Squeezes the puffs' fade into a shorter life while the camera is behind the train, so
+## puffs already in the air fade too.
+func _fade_behind(fltDelta: float) -> void:
+	if _grdFade == null or _nodTrain == null:
+		return
+	var fltWant := 0.0
+	var camNow := get_viewport().get_camera_3d()
+	if camNow != null:
+		var vc3To := camNow.global_position - global_position
+		var fltAway := vc3To.length()
+		if fltAway < fltBehindRange and fltAway > 0.01:
+			# The way the train is going (smoke trails the other way).
+			var vc3Going := _nodTrain.get_forward() * float(_nodTrain.get_direction())
+			var vc3Flat := Vector3(vc3To.x, 0.0, vc3To.z).normalized()
+			var vc3GoFlat := Vector3(vc3Going.x, 0.0, vc3Going.z).normalized()
+			fltWant = smoothstep(0.0, 0.5, -vc3Flat.dot(vc3GoFlat)) * (1.0 - smoothstep(fltBehindRange * 0.6, fltBehindRange, fltAway))
+	_fltBehind = move_toward(_fltBehind, fltWant, fltBehindRate * fltDelta)
+	var fltLife := lerpf(1.0, fltBehindLife, _fltBehind)
+	if absf(fltLife - _fltLifeShown) < 0.02:
+		return
+	_fltLifeShown = fltLife
+	_set_fade(fltLife)
+
+
+## The fade over a puff's life: in quickly, thinning, gone at fltLife (share of the life).
+func _set_fade(fltLife: float) -> void:
+	_grdFade.offsets = PackedFloat32Array([0.0, 0.06 * minf(fltLife * 2.0, 1.0), 0.5 * fltLife, fltLife, 1.0])
+	_grdFade.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 1.0),
+			Color(0.97, 0.97, 0.98, 0.75), Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.0)])
 
 
 func _make_process_material() -> ParticleProcessMaterial:
@@ -119,13 +164,10 @@ func _make_process_material() -> ParticleProcessMaterial:
 	texGrow.curve = crvGrow
 	matNew.scale_curve = texGrow
 	# Fades in quickly, thins out slowly.
-	var grdFade := Gradient.new()
-	grdFade.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
-	grdFade.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
-	grdFade.add_point(0.06, Color(1.0, 1.0, 1.0, 1.0))
-	grdFade.add_point(0.5, Color(0.97, 0.97, 0.98, 0.75))
+	_grdFade = Gradient.new()
+	_set_fade(1.0)
 	var texFade := GradientTexture1D.new()
-	texFade.gradient = grdFade
+	texFade.gradient = _grdFade
 	matNew.color_ramp = texFade
 	matNew.color = colIdle
 	matNew.turbulence_enabled = true

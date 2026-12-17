@@ -131,92 +131,92 @@ height = 3.0
 radial_segments = 12
 rings = 1
 
-[node name="StationHouse" type="Node3D" unique_id=1071770182]
+[node name="StationHouse" type="Node3D" unique_id=1322958960]
 
-[node name="Plinth" type="MeshInstance3D" parent="." unique_id=1543388683]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, 3)
+[node name="Plinth" type="MeshInstance3D" parent="." unique_id=54573749]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.54, 3)
 mesh = SubResource("BoxMesh_hxnbs")
 
-[node name="Walls" type="MeshInstance3D" parent="." unique_id=180613410]
+[node name="Walls" type="MeshInstance3D" parent="." unique_id=2115671445]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 3)
 mesh = SubResource("BoxMesh_c47ao")
 
-[node name="Eaves" type="MeshInstance3D" parent="." unique_id=871959908]
+[node name="Eaves" type="MeshInstance3D" parent="." unique_id=658715574]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 3)
 mesh = SubResource("BoxMesh_t1c1l")
 
-[node name="Roof" type="MeshInstance3D" parent="." unique_id=927505395]
+[node name="Roof" type="MeshInstance3D" parent="." unique_id=1022818380]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 4.55, 3)
 mesh = SubResource("PrismMesh_5w02i")
 
-[node name="Roof snow" type="MeshInstance3D" parent="." unique_id=832621273]
+[node name="Roof snow" type="MeshInstance3D" parent="." unique_id=2126432693]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 4.66, 3)
 mesh = SubResource("PrismMesh_86c76")
 
-[node name="Chimney" type="MeshInstance3D" parent="." unique_id=1795831607]
+[node name="Chimney" type="MeshInstance3D" parent="." unique_id=1142307921]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 5.2, 4.2)
 mesh = SubResource("BoxMesh_28kh4")
 
-[node name="Chimney snow" type="MeshInstance3D" parent="." unique_id=436004109]
+[node name="Chimney snow" type="MeshInstance3D" parent="." unique_id=2013727413]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 6.36, 4.2)
 mesh = SubResource("BoxMesh_p5k86")
 
-[node name="Door" type="MeshInstance3D" parent="." unique_id=492311671]
+[node name="Door" type="MeshInstance3D" parent="." unique_id=517507700]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -0.02)
 mesh = SubResource("BoxMesh_lpvyr")
 
-[node name="Window" type="MeshInstance3D" parent="." unique_id=460680311]
+[node name="Window" type="MeshInstance3D" parent="." unique_id=1498037828]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 1.8, -0.03)
 mesh = SubResource("BoxMesh_0ydmj")
 
-[node name="Sill" type="MeshInstance3D" parent="." unique_id=621070271]
+[node name="Sill" type="MeshInstance3D" parent="." unique_id=1149920539]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 1.1, -0.08)
 mesh = SubResource("BoxMesh_5bj7o")
 
-[node name="Window2" type="MeshInstance3D" parent="." unique_id=359989806]
+[node name="Window2" type="MeshInstance3D" parent="." unique_id=1358250473]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 1.8, -0.03)
 mesh = SubResource("BoxMesh_6072s")
 
-[node name="Sill2" type="MeshInstance3D" parent="." unique_id=1783357879]
+[node name="Sill2" type="MeshInstance3D" parent="." unique_id=2057307584]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 1.1, -0.08)
 mesh = SubResource("BoxMesh_p8jrh")
 
-[node name="Window3" type="MeshInstance3D" parent="." unique_id=1452611781]
+[node name="Window3" type="MeshInstance3D" parent="." unique_id=327635677]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1, 1.8, -0.03)
 mesh = SubResource("BoxMesh_eh4sy")
 
-[node name="Sill3" type="MeshInstance3D" parent="." unique_id=1530848553]
+[node name="Sill3" type="MeshInstance3D" parent="." unique_id=683884945]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1, 1.1, -0.08)
 mesh = SubResource("BoxMesh_ubh3y")
 
-[node name="Window4" type="MeshInstance3D" parent="." unique_id=168131474]
+[node name="Window4" type="MeshInstance3D" parent="." unique_id=1837343644]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 1.8, -0.03)
 mesh = SubResource("BoxMesh_j6lo3")
 
-[node name="Sill4" type="MeshInstance3D" parent="." unique_id=696609335]
+[node name="Sill4" type="MeshInstance3D" parent="." unique_id=217355698]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 1.1, -0.08)
 mesh = SubResource("BoxMesh_hlbn0")
 
-[node name="Canopy" type="MeshInstance3D" parent="." unique_id=1205151847]
+[node name="Canopy" type="MeshInstance3D" parent="." unique_id=2128497087]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, -1.8)
 mesh = SubResource("BoxMesh_30t0u")
 
-[node name="Canopy snow" type="MeshInstance3D" parent="." unique_id=921019764]
+[node name="Canopy snow" type="MeshInstance3D" parent="." unique_id=1484105300]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -1.8)
 mesh = SubResource("BoxMesh_u0mxr")
 
-[node name="Valance" type="MeshInstance3D" parent="." unique_id=1043679057]
+[node name="Valance" type="MeshInstance3D" parent="." unique_id=78625970]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, -3.58)
 mesh = SubResource("BoxMesh_85j5o")
 
-[node name="Post" type="MeshInstance3D" parent="." unique_id=676023344]
+[node name="Post" type="MeshInstance3D" parent="." unique_id=1315117573]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 1.5, -3.3)
 mesh = SubResource("CylinderMesh_gaoni")
 
-[node name="Post2" type="MeshInstance3D" parent="." unique_id=53648182]
+[node name="Post2" type="MeshInstance3D" parent="." unique_id=1317814745]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -3.3)
 mesh = SubResource("CylinderMesh_nnlx3")
 
-[node name="Post3" type="MeshInstance3D" parent="." unique_id=1442235931]
+[node name="Post3" type="MeshInstance3D" parent="." unique_id=776461874]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 1.5, -3.3)
 mesh = SubResource("CylinderMesh_lqx6q")
