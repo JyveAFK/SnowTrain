@@ -1,4 +1,4 @@
-# SnowTrain: handoff notes (17 Dec 2026, milestone 1 + engine smoke and title screen)
+# SnowTrain: handoff notes (17 Dec 2026, milestone 2: stations and saving)
 
 For whoever continues this (person or AI). Read with `README.md`.
 
@@ -99,6 +99,59 @@ Shots: `docs/track_edge_shallow.jpg`, `_deep`, `_fill` (embankment), `_rails` (s
 Cost: `height()` near the line about 30% slower (bigger buckets; `moisture()` now also
 asks the route). Planner unchanged. The floating origin itself was already working.
 
+## Done (milestone 2: stations and saving, 17 Dec 2026)
+
+15. Station sites: `RailRoute._look_for_station()` picks them from nodes already planned, so
+   the line goes exactly where it would without stations (station 0 at 15 to 135 m, by the
+   buffer stop; then 1.5 to 3.5 km on, seeded, the first good / fair / poor site, see
+   README). `_lay_beds()` eases the grade to 0 over `INT_LEVEL_LEAD` (10) nodes before a
+   platform at up to `FLT_LEVEL_EASE` per node, and holds it level along it. A site is picked
+   only once its platform nodes are planned but before the bed reaches the lead (the window
+   is exactly 5 nodes: keep `INT_BED_LOOK - INT_LEVEL_LEAD - 1 >= platform nodes + tail + INT_COMMIT`).
+16. Station ground through `height()` (no cell overrides): `track_query()` gives distance,
+   bed, distance along and side; `flat_half_width()` (binary search over the station ranges,
+   copied on write for the terrain threads) widens the flat to `fltYardWidth` on the
+   platform side. `trodden()`, `keeps_trees_off()` and `near_flat()` (ice) follow it.
+   NoiseTerrain building cells in front of the camera first changes nothing: the height
+   function is the same whichever cell asks first, and stations are fixed 9 km ahead.
+17. `Station` (`game/station/station.gd`): platform mesh plus pieces from ModelOverride ids
+   (`model_placeholders.cfg`; placeholders by `tools/build_station.gd`). Railway streams them
+   (`_stream_stations()`, `station_shown` signal) and moves them with the floating origin.
+18. `Journey` (`game/journey.gd`): TRAVELLING -> CALLING (still, whole train beside a
+   platform: off, unload, on, load, 0.5 s each, paused while moving, ended by leaving the
+   platform) -> READY (saved) -> TRAVELLING when it leaves (the station's waiting people are
+   made again from seed + station + visits). 72 seats, room for 12 parcels.
+19. Saving: `SaveGame` (`game/settings/save_game.gd`, `user://journey.cfg`). New journeys
+   save at once; each call saves. `GameSettings.bolContinue` (title's Continue, or R after
+   its card) makes `main.gd` take seed, type, station and direction from the save; the
+   Railway plans out to that station on a worker thread while the terrain is held
+   (`set_process(false)` from its stage 3 until the line is ready); Train starts at the stop
+   board (`intStartStation`, `intStartDirection`). Tools set `SaveGame.bolEnabled = false`
+   (journey_check uses its own file via `SaveGame.strPath`).
+20. Keys: F changes direction (was R); R asks "Back to <station>?" (tree paused, card on a
+   CanvasLayer that keeps processing; Esc = Keep driving) then reloads the main scene.
+21. `JourneyPanel` (top card), title menu Continue / New journey (press twice to replace).
+
+Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `route_check.gd`.
+
+## Compromises in milestone 2
+
+- **Gaps between stations vary** from about 2 to 7 km: the planner waits for a good site and
+  the alpine valleys are mostly in earthworks. Where it falls back to a poor site a platform
+  can sit in a 25 to 40 m cutting or on an embankment (no viaduct or retaining walls yet).
+- **Platforms can be gently curved** (radius 1 km or more at good sites, 300 m at worst):
+  the platform and pieces follow the line, but the stop board is still where the loco front goes.
+- **Long continues take a while:** the line is planned again from the start (about 6 km a
+  second here, so 100 km is about 15 s) with the "Laying the line" card. Saving the route
+  itself would make it instant if that gets annoying.
+- **Self-crossing** (separate list item) can still pass through a yard planned before the
+  later line arrived; new stations are never put near earlier line.
+- **Passengers** are only counts and a destination (milestone 4 brings jobs and the route
+  map); they pop on and off rather than walk. No sounds yet (whistle on departure later).
+- **Dead-end sidings** (milestone 3): a station is a platform beside the line between two
+  distances on one side, so a siding station can use the same RailStation and Station once
+  junctions exist.
+
 ## Compromises in the smoke and title screen
 
 - **The line can cross itself** on some seeds now that any seed can be picked (found while
@@ -129,7 +182,7 @@ asks the route). Planner unchanged. The floating origin itself was already worki
   occasional dip below, lower the snow-line cost in `RailRoute._look()` or let the planner
   aim for a low basin now and then.
 - **The line only goes one way from a buffer stop.** No junctions or sidings yet; reversing
-  works (R when stopped) but the line behind the start is a dead end.
+  works (F when stopped) but the line behind the start is a dead end.
 - **No cant (banking) on curves**, and the train does not lean. Speed is not limited on
   curves; the curves are gentle enough at 80 km/h.
 - **Placeholder train models** made of boxes and cylinders; no sound yet (smoke added since; the lamp glows).
@@ -153,8 +206,7 @@ asks the route). Planner unchanged. The floating origin itself was already worki
 
 ## Next (milestones, see project notes)
 
-2. Stations (platforms beside the line where it is level and straight; the planner could be
-   asked for a level straight every few km).
+2. Stations: done (above).
 3. Junctions and dead-end sidings, more cameras.
 4. Passenger jobs and the route map.
 5. Tunnels (TerrainTunnel), in place of the deepest cuttings.

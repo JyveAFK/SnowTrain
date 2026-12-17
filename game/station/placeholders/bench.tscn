@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n2fl7"]
+albedo_color = Color(0.42, 0.28, 0.17, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_pf0tg"]
+material = SubResource("StandardMaterial3D_n2fl7")
+size = Vector3(1.8, 0.08, 0.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gtt0h"]
+material = SubResource("StandardMaterial3D_n2fl7")
+size = Vector3(1.8, 0.45, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ot0ea"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_sc6ax"]
+material = SubResource("StandardMaterial3D_ot0ea")
+size = Vector3(1.7, 0.04, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_12lps"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_y453y"]
+material = SubResource("StandardMaterial3D_12lps")
+size = Vector3(0.08, 0.45, 0.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tlfog"]
+material = SubResource("StandardMaterial3D_12lps")
+size = Vector3(0.08, 0.45, 0.45)
+
+[node name="Bench" type="Node3D" unique_id=588647605]
+
+[node name="Seat" type="MeshInstance3D" parent="." unique_id=1176075777]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+mesh = SubResource("BoxMesh_pf0tg")
+
+[node name="Back" type="MeshInstance3D" parent="." unique_id=1298607901]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0.22)
+mesh = SubResource("BoxMesh_gtt0h")
+
+[node name="Seat snow" type="MeshInstance3D" parent="." unique_id=952418028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.51, 0.05)
+mesh = SubResource("BoxMesh_sc6ax")
+
+[node name="Leg" type="MeshInstance3D" parent="." unique_id=1704303971]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.22, 0)
+mesh = SubResource("BoxMesh_y453y")
+
+[node name="Leg2" type="MeshInstance3D" parent="." unique_id=1956816797]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.22, 0)
+mesh = SubResource("BoxMesh_tlfog")

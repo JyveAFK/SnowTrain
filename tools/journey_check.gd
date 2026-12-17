@@ -1,0 +1,143 @@
+extends SceneTree
+## Checks stations and saving headless, in the main scene, with a journey file of its own
+## (your saved journey is never touched):
+## a new journey starts at the first station's stop board and calls there (passengers board,
+## the journey is saved); stopping by the next station's platform calls there (passengers
+## for it get off, new ones get on, saved again); stopping with the loco past the platform
+## gives a hint and no call; Continue starts the main scene again at that station, facing
+## the same way, with the same load, standing ready; and a journey saved far along the line
+## (--far=N stations, default 6) is carried on from there.
+## godot --headless --path . -s tools/journey_check.gd [-- --seed=7 --far=6]
+
+const STR_TEST_PATH := "user://journey_check.cfg"
+
+var _intFailed := 0
+
+
+func _init() -> void:
+	_run()
+
+
+func _run() -> void:
+	var intSeed := 7
+	var intFar := 6
+	for strArg: String in OS.get_cmdline_user_args():
+		if strArg.begins_with("--seed="):
+			intSeed = int(strArg.trim_prefix("--seed="))
+		if strArg.begins_with("--far="):
+			intFar = int(strArg.trim_prefix("--far="))
+	GameSettings.setup()
+	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType}
+	SaveGame.strPath = STR_TEST_PATH
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
+	GameSettings.intWorldSeed = intSeed
+	GameSettings.intMountainType = 1
+	GameSettings.bolContinue = false
+
+	# ---- A new journey.
+	var nodMain := await _start_main()
+	var objRoute := nodMain.nodRailway.objRoute
+	var objFirst := objRoute.get_station(0)
+	_expect(absf(nodMain.nodTrain.get_distance() - objFirst.stop_at(1)) < 0.5, "new journey starts at the first stop board (%.1f m, board %.1f m)" % [nodMain.nodTrain.get_distance(), objFirst.stop_at(1)])
+	await _wait_ready(nodMain.nodJourney)
+	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.READY and nodMain.nodJourney.objHere == objFirst, "called at the first station")
+	var intBoarded := nodMain.nodJourney.arrPassengers.size()
+	_expect(intBoarded >= 2, "passengers boarded there (%d)" % intBoarded)
+	var dicSaved := SaveGame.read()
+	_expect(not dicSaved.is_empty() and int(dicSaved.station) == 0 and (dicSaved.passengers as Array).size() == intBoarded, "journey saved at the first station")
+	print("[journey_check] %s: %d passengers, %d parcels aboard" % [objFirst.strName, intBoarded, nodMain.nodJourney.arrParcels.size()])
+
+	# ---- Off to the next station: stopped with the loco past the platform first.
+	var objNext := objRoute.get_station(1)
+	_expect(objNext != null, "a second station planned (%s at %.1f km)" % [objNext.strName if objNext != null else "-", objNext.fltStart / 1000.0 if objNext != null else 0.0])
+	await _move_to(nodMain, objNext.fltStart - 500.0)
+	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING, "travelling between stations")
+	var nodPanel := nodMain.get_node("HUD/JourneyPanel") as JourneyPanel
+	var strPanel := "\n".join(nodPanel.describe())
+	_expect(strPanel.contains(objNext.strName), "panel names the next stop")
+	await _move_to(nodMain, objNext.fltEnd + 15.0)
+	strPanel = "\n".join(nodPanel.describe())
+	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING and strPanel.contains("past the platform"), "loco past the platform: a hint, no call")
+	var intForNext := nodMain.nodJourney.passengers_for(1)
+	var intDelivered := nodMain.nodJourney.intDeliveredPassengers
+	await _move_to(nodMain, objNext.stop_at(1) + 2.0)
+	await _wait_ready(nodMain.nodJourney)
+	_expect(nodMain.nodJourney.objHere == objNext and nodMain.nodJourney.enmPhase == Journey.Phase.READY, "called at %s" % objNext.strName)
+	_expect(nodMain.nodJourney.intDeliveredPassengers == intDelivered + intForNext and nodMain.nodJourney.passengers_for(1) == 0, "%d passengers for there got off" % intForNext)
+	dicSaved = SaveGame.read()
+	_expect(int(dicSaved.station) == 1, "journey saved at %s" % objNext.strName)
+	var arrAboard := nodMain.nodJourney.arrPassengers.duplicate(true)
+	var nodStation := nodMain.nodRailway.get_station_node(1)
+	_expect(nodStation != null and nodStation.find_child("Platform", false, false) != null, "station drawn with its platform")
+	if nodStation != null:
+		var vc3Board := nodStation.global_position
+		print("[journey_check] %s drawn at scene (%.0f, %.0f, %.0f) with %d pieces" % [objNext.strName, vc3Board.x, vc3Board.y, vc3Board.z, nodStation.get_child_count()])
+	nodMain.queue_free()
+	await process_frame
+
+	# ---- Continue from there.
+	GameSettings.intWorldSeed = intSeed + 100 # The save's seed must win.
+	GameSettings.bolContinue = true
+	nodMain = await _start_main()
+	_expect(nodMain.nodRailway.objRoute.intSeed == intSeed, "continued journey uses the saved seed")
+	_expect(absf(nodMain.nodTrain.get_distance() - objNext.stop_at(1)) < 0.5, "continues at %s's stop board" % objNext.strName)
+	for intI: int in 30:
+		await physics_frame
+	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.READY and nodMain.nodJourney.objHere != null and nodMain.nodJourney.objHere.intIndex == 1, "standing ready there (no second call)")
+	_expect(nodMain.nodJourney.arrPassengers == arrAboard, "same passengers aboard")
+	nodMain.queue_free()
+	await process_frame
+
+	# ---- Carry on from far along the line, facing backwards.
+	dicSaved.station = intFar
+	dicSaved.direction = -1
+	SaveGame.write(dicSaved)
+	GameSettings.bolContinue = true
+	var intStart := Time.get_ticks_msec()
+	nodMain = await _start_main()
+	var objFar := nodMain.nodRailway.objRoute.get_station(intFar)
+	print("[journey_check] carried on from station %d (%s, %.1f km along) after %.1f s" % [intFar, objFar.strName, objFar.fltStart / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0])
+	_expect(nodMain.nodTrain.get_direction() == -1 and absf(nodMain.nodTrain.get_lead_distance() - objFar.stop_at(-1)) < 0.5, "far station: facing backwards at its other stop board")
+	_expect(nodMain.nodRailway.objRoute.get_length() >= objFar.fltEnd + nodMain.nodRailway.fltPlanAhead - 60.0, "line planned on past it")
+	nodMain.queue_free()
+	await process_frame
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
+	GameSettings.intWorldSeed = dicSettings.seed
+	GameSettings.intMountainType = dicSettings.type
+	print("[journey_check] %s" % ("all passed" if _intFailed == 0 else "%d FAILED" % _intFailed))
+	quit(1 if _intFailed > 0 else 0)
+
+
+func _start_main() -> SnowTrainMain:
+	var nodMain: SnowTrainMain = load("res://game/main.tscn").instantiate()
+	root.add_child(nodMain)
+	var intFrames := 0
+	while not (nodMain.nodRailway.bolReady and nodMain.nodTrain.visible) and intFrames < 6000:
+		await physics_frame
+		intFrames += 1
+	_expect(nodMain.nodTrain.visible, "train placed")
+	return nodMain
+
+
+func _wait_ready(nodJourney: Journey) -> void:
+	var intFrames := 0
+	while intFrames < 3000 and nodJourney.enmPhase != Journey.Phase.READY:
+		await physics_frame
+		intFrames += 1
+
+
+## Puts the train (standing still, facing forwards) with its front at fltAt and lets the
+## journey and the stations catch up.
+func _move_to(nodMain: SnowTrainMain, fltAt: float) -> void:
+	nodMain.nodTrain.objDrive.fltDistance = fltAt
+	nodMain.nodTrain.objDrive.fltSpeed = 0.0
+	nodMain.nodTrain.objDrive.fltLever = 0.0
+	for intI: int in 40:
+		await physics_frame
+
+
+func _expect(bolOk: bool, strWhat: String) -> void:
+	print("[journey_check] %s %s" % ["ok  " if bolOk else "FAIL", strWhat])
+	if not bolOk:
+		_intFailed += 1

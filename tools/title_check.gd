@@ -9,6 +9,7 @@ var _intFailed := 0
 
 
 func _init() -> void:
+	SaveGame.bolEnabled = false # Never touch your saved journey.
 	_run()
 
 
@@ -28,7 +29,7 @@ func _run() -> void:
 		_expect(nodTitle._resWorld != null and nodTitle._resWorld.seed == 11 + intType, "title view built for %s" % GameSettings.ARR_MOUNTAIN_NAMES[intType])
 		_expect(nodTitle.nodCars.visible, "train placed")
 		_expect(nodTitle._mmiTrees.multimesh != null, "trees scattered")
-		var fltRail := nodTitle._objRoute.sample_point(nodTitle.fltTrainAt).y
+		var fltRail := nodTitle._objRoute.sample_point(nodTitle._fltFront).y
 		var fltLoco := nodTitle._arrCars[0].global_position.y
 		_expect(absf(fltLoco - (fltRail + TrackMesh.FLT_RAIL_TOP)) < 0.5, "loco on the rails (%.1f m, rails %.1f m)" % [fltLoco, fltRail])
 		print("[title_check] %s: mountains up to %.0f m above the floor, line starts %.0f m up" % [

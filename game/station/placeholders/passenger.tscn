@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kqxnv"]
+albedo_color = Color(0.3, 0.4, 0.6, 1)
+roughness = 0.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_hlr7n"]
+material = SubResource("StandardMaterial3D_kqxnv")
+radius = 0.24
+height = 1.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7wc82"]
+albedo_color = Color(0.93, 0.76, 0.62, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_og36i"]
+material = SubResource("StandardMaterial3D_7wc82")
+radius = 0.16
+height = 0.32
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1oe0i"]
+albedo_color = Color(0.72, 0.12, 0.1, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ap3jj"]
+material = SubResource("StandardMaterial3D_1oe0i")
+top_radius = 0.15
+bottom_radius = 0.15
+height = 0.16
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2bmwt"]
+albedo_color = Color(0.92, 0.88, 0.76, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_xv4yr"]
+material = SubResource("StandardMaterial3D_2bmwt")
+size = Vector3(0.36, 0.1, 0.36)
+
+[node name="Passenger" type="Node3D" unique_id=1498076481]
+
+[node name="Coat" type="MeshInstance3D" parent="." unique_id=108359018]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+mesh = SubResource("CapsuleMesh_hlr7n")
+
+[node name="Head" type="MeshInstance3D" parent="." unique_id=1610772504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+mesh = SubResource("SphereMesh_og36i")
+
+[node name="Hat" type="MeshInstance3D" parent="." unique_id=707995818]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+mesh = SubResource("CylinderMesh_ap3jj")
+
+[node name="Scarf" type="MeshInstance3D" parent="." unique_id=768691942]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.27, 0)
+mesh = SubResource("BoxMesh_xv4yr")

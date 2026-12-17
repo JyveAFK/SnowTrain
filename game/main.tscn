@@ -14,6 +14,8 @@
 [ext_resource type="PackedScene" path="res://game/carriage.tscn" id="12_carriage"]
 [ext_resource type="Script" path="res://game/chase_camera.gd" id="13_chase"]
 [ext_resource type="Script" path="res://game/main.gd" id="14_main"]
+[ext_resource type="Script" path="res://game/journey.gd" id="15_journey"]
+[ext_resource type="Script" path="res://game/ui/journey_panel.gd" id="16_panel"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -73,8 +75,10 @@ albedo_color = Color(0.45, 0.4, 0.37, 1)
 metallic = 0.6
 roughness = 0.4
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodReadout")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodTrain", "nodJourney", "nodReadout")]
 script = ExtResource("14_main")
+nodTrain = NodePath("Train")
+nodJourney = NodePath("Journey")
 nodTerrain = NodePath("NoiseTerrain")
 nodRailway = NodePath("Railway")
 nodSun = NodePath("Sun")
@@ -126,6 +130,11 @@ nodRailway = NodePath("../Railway")
 
 [node name="Carriage3" parent="Train" instance=ExtResource("12_carriage")]
 
+[node name="Journey" type="Node" parent="." node_paths=PackedStringArray("nodTrain", "nodRailway")]
+script = ExtResource("15_journey")
+nodTrain = NodePath("../Train")
+nodRailway = NodePath("../Railway")
+
 [node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("nodTrain", "nodTerrain", "camOther")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1250, 0)
 current = true
@@ -157,3 +166,14 @@ theme_override_constants/outline_size = 4
 script = ExtResource("8_hud")
 nodTerrain = NodePath("../../NoiseTerrain")
 nodTrain = NodePath("../../Train")
+
+[node name="JourneyPanel" type="Control" parent="HUD" node_paths=PackedStringArray("nodJourney")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("16_panel")
+nodJourney = NodePath("../../Journey")

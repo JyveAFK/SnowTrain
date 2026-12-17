@@ -15,6 +15,7 @@ var arrShots: Array = [
 
 
 func _init() -> void:
+	SaveGame.bolEnabled = false # Never touch your saved journey.
 	_run()
 
 

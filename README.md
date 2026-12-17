@@ -3,9 +3,12 @@
 A cozy train game in endless snowy mountains (Godot 4.8, GDScript and shaders).
 Drive a little steam train along an endless line that winds through the valleys.
 
-Run the project: it opens on the title screen (`game/title.tscn`). Pick a **seed** (same
-seed, same mountains and same line; Random picks one), the **type of mountains** and the
-**time of day**, then **All aboard** loads the ride (`game/main.tscn`). The view behind the
+Run the project: it opens on the title screen (`game/title.tscn`). **Continue from <station>**
+(at the top, picked by default) carries on your journey from the last station you called
+at. For a new journey pick a **seed** (same seed, same mountains, same line and the same
+stations; Random picks one), the **type of mountains** and the **time of day**, then **New
+journey** (it asks once before replacing a saved journey; with none saved it's **All
+aboard**) loads the ride (`game/main.tscn`). The view behind the
 menu is the real place for your choices: the line's buffer stop, the ground, trees and
 mountains round it change as you change them. **Options** holds engine smoke (off, light,
 full), chase camera distance, detail, the read-out and fullscreen. Choices are saved in
@@ -18,9 +21,31 @@ full), chase camera distance, detail, the read-out and fullscreen. Choices are s
 ![Options](docs/options.jpg)
 
 **Driving:** W / Up raises the lever (more power), S / Down lowers it (less power, then the
-brakes once past coast), X sets it to coast, Space holds the brakes on gently, R changes
-direction when stopped. The train has weight: it takes a while to get going, slows on climbs,
+brakes once past coast), X sets it to coast, Space holds the brakes on gently, F changes
+direction when stopped, **R** goes back to the last station you called at (after a
+"Back to <station>?" card; Esc or Keep driving to stay). The train has weight: it takes a while to get going, slows on climbs,
 runs on downhill and keeps to about 80 km/h on its own. It never derails.
+
+**Stations:** every few km (1.5 to 7 km apart) the line passes a station: a platform on one
+side, a little station house with a canopy, name boards, lamps, benches, people waiting and
+parcels stacked. A small card at the top says the next stop and how far. Ease to a stop
+with the whole train beside the platform (the red STOP board is where the front of the
+loco should be, but anywhere along it will do; the card tells you if a carriage is hanging
+off the end). Passengers for that station get off, the ones waiting get on, parcels are
+unloaded and loaded, one at a time, then "All aboard!" and the journey is saved. No
+timetable, nothing to fail: leave early and the rest wait for next time; skip a station and
+its passengers stay aboard until you come back for it. New people gather at a station while
+you are away. Passengers mostly go one or two stops on, now and then one back.
+
+![A station from across the line](docs/station_across.jpg)
+![On the platform](docs/station_platform.jpg)
+![Calling at a station](docs/station_chase.jpg)
+
+**Saving:** the journey (seed, type of mountains, the last station, which way the train
+faced, passengers and parcels aboard, what's been delivered, how often each station has been
+called at) is kept in `user://journey.cfg`, written at every station and when a new journey
+starts. Continue (or R) plans the line out to that station first (about 6 km a second; the
+card at the top counts it) and starts the train standing at its stop board, ready to go.
 
 **Smoke:** the loco puffs a lazy white wisp when standing or coasting, and grey puffs in
 time with the wheels (four chuffs a turn) when working, more and faster the harder you
@@ -94,7 +119,9 @@ Every node is its own node in the scene, to adjust in the editor:
 | `Train` | The train (`game/train.gd`): driving settings (top speed, weight, pull, power, brakes, where it starts). Its children are the cars, loco first: `Loco` (`game/loco.tscn`) and `Carriage1` to `3` (`game/carriage.tscn`). Add or remove carriages here. The loco's `Smoke` node (`game/engine_smoke.gd`) has the puff size, life, colours, breeze and how it answers the lever. |
 | `ChaseCamera` | The Camera3D you start with (`game/chase_camera.gd`): distance, height, how tightly it follows. |
 | `FlyCamera` | The free camera (`game/fly_camera.gd`), for looking round; C swaps to it. |
+| `Journey` | Calling at stations and the saved journey (`game/journey.gd`): who is aboard, who is waiting where, seats and parcel room. |
 | `HUD/Info` | Read-out, controls and the snow line keys (`game/hud.gd`). |
+| `HUD/JourneyPanel` | The card at the top: next stop, stopping help, who's getting on and off, what's aboard (`game/ui/journey_panel.gd`). Shown even with the read-out off. |
 
 The NoiseTerrain's `target` is left empty, so the ground follows whichever camera is in use.
 
@@ -155,6 +182,30 @@ about 4 m each side, wooden sleepers every 0.65 m
 and two flat-bottom rails at standard gauge, swept along the line in 200 m chunks from 1.5 km
 behind the train to 3 km ahead. Chunks follow the terrain's floating origin.
 
+**Stations** (`game/station/`) are picked by the route as it plans, without changing where
+the line goes: the first stands by the buffer stop, then the planner waits 1.5 to 3.5 km
+(seeded) and takes the first 120 m stretch that is straight or nearly (radius 1 km or more),
+over fairly even ground near the line's height, gentle across, and not near another part of
+the line. If none turns up within 1.5 km it takes a fair one (400 m radius, rougher ground),
+then a poor one, then anywhere (`RailRoute._look_for_station()`). The track bed eases to
+level over 100 m before the platform and stays level along it, and the station's ground is
+levelled the same way as the track bed, through the height function (so NoiseTerrain's
+cells, whichever it builds first, always agree): `RailRoute.flat_half_width()` widens the
+flat ground on the platform side to 24 m (`fltYardWidth`) along the platform, tapering back
+over 40 m past each end, and the cutting or embankment face starts from there. The yard
+is trodden snow, with no trees or ice. Planned over 12 seeds, the line's big earthworks are
+the same as without stations (about 20% of it over 25 m deep or high, as before).
+
+The **Station** node (`game/station/station.gd`) sweeps the platform along the line (it
+follows a gentle curve, with ramps at the ends) and places the rest through the
+**ModelOverride** addon (`addons/model_override`, from JyveAFK/ModelOverride), so your own
+models replace them: ids `station/building`, `station/name_board`, `station/stop_board`,
+`station/lamp`, `station/bench`, `station/passenger` and `station/parcel`, registered in
+`model_placeholders.cfg`. The placeholders are simple shapes made by
+`tools/build_station.gd`; its header gives the origin and facing your models should keep
+(origin at platform-top height, -Z towards the track). The Railway draws stations within
+4 km of the train.
+
 **The train** (`game/train.gd`, sums in `game/train_drive.gd`) is placed by distance along
 the line: each car sits on its two bogie points, so it turns and tilts with the track, and the
 wheels turn. The loco and carriage are simple shapes made by `tools/build_train.gd`, to swap
@@ -165,7 +216,8 @@ for real models later (keep the `TrainCar` script on the root).
 Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 
 - `check_scripts.gd`: loads every script and shader, prints any that fail, exits 1 if any did.
-- `route_check.gd`: plans 30 km of line and checks grade and curve limits, that the ground is
+- `route_check.gd`: plans 30 km of line and checks grade and curve limits, stations (platforms
+  level and straight or gently curved, yards levelled with no trees, spacing), that the ground is
   levelled under it and free of trees, that the ground as the terrain cells draw it stays
   clear of the sleepers (prints how steep and how sharply bent the earthwork sides get), that it goes somewhere, and drives a train along it
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
@@ -174,6 +226,13 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.
+- `journey_check.gd`: stations and saving in the main scene, with its own save file: a new
+  journey calls at the first station, stopping past a platform gives a hint, calling at the
+  next one lets its passengers off and saves, Continue starts there with the same load, and a
+  journey saved 6 stations along (facing backwards) carries on from there (`-- --seed=7 --far=6`).
+- `station_stats.gd`: plans the line for 12 seeds and prints how much is in big earthworks,
+  the gaps between stations and the cutting at each platform (`-- --km=20 --seeds=1-12 --mountains=1`).
+- `build_station.gd`: rebuilds the station placeholders in `game/station/placeholders/`.
 - `title_check.gd`: builds the title view for each type of mountains (train on the rails,
   trees), eases to a new time of day, and checks the main scene hands the seed and type of
   mountains to the world and the route planner. Leaves the saved settings alone.
@@ -189,9 +248,13 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `screenshot.gd` (needs a display, not headless): test shots to `user://shots`;
   `-- --view=name:x:y:z:pitch:yaw` for your own (negative y = metres above the ground),
   `--quick` for less detail, `--train` for the train shots above, `--shot=name:metres:view`
-  for your own (view: chase, side, front, above, rails).
+  for your own (view: chase, side, front, above, rails, station, platform).
+- The checks that load the main scene never write your saved journey.
 
 ## Credits
 
-`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged. The title and
+`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged (it already builds
+the cells in front of the camera first; nothing here depends on the order).
+`addons/model_override` is JyveAFK/ModelOverride's addon, copied unchanged; enable it in
+Project Settings > Plugins for the Models dock (editor only). The title and
 options cards follow JyveAFK/SolarPunkGlider's.

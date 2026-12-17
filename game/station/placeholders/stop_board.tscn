@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_12lps"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fbqs5"]
+material = SubResource("StandardMaterial3D_12lps")
+top_radius = 0.05
+bottom_radius = 0.05
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1oe0i"]
+albedo_color = Color(0.72, 0.12, 0.1, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_crbsf"]
+material = SubResource("StandardMaterial3D_1oe0i")
+size = Vector3(0.7, 0.55, 0.05)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ot0ea"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_v32pu"]
+material = SubResource("StandardMaterial3D_ot0ea")
+size = Vector3(0.72, 0.05, 0.1)
+
+[node name="StopBoard" type="Node3D" unique_id=482084859]
+
+[node name="Post" type="MeshInstance3D" parent="." unique_id=322056732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CylinderMesh_fbqs5")
+
+[node name="Sign" type="MeshInstance3D" parent="." unique_id=1960795687]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_crbsf")
+
+[node name="Sign snow" type="MeshInstance3D" parent="." unique_id=1269085142]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+mesh = SubResource("BoxMesh_v32pu")
+
+[node name="StopText" type="Label3D" parent="." unique_id=292472008]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 2.1, -0.035)
+pixel_size = 0.004
+double_sided = false
+text = "STOP"
+font_size = 48
+outline_size = 0

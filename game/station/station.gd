@@ -1,0 +1,226 @@
+class_name Station
+extends Node3D
+## One station by the line, drawn: the platform (swept along the line, so it follows a
+## gentle curve, with ramps at both ends), the station house with its canopy, name boards,
+## lamps, benches, a stop board at each end, and the passengers and parcels waiting.
+##
+## Drop it in: you don't; the Railway node makes one for each station near the train (and
+## the title scene one for the first station). build() lays it out from a RailStation.
+## Everything but the platform comes from ModelOverride ids (see model_placeholders.cfg and
+## tools/build_station.gd), so your own models in user_models/ are used where you have them.
+##
+## Like the track chunks, its children are placed relative to `vc2At` (world x, z of the
+## platform's middle) and the node itself is put there in scene space, so it follows the
+## terrain's floating origin.
+
+const FLT_EDGE := 1.65 # m from the centre line to the platform edge.
+const FLT_COPING := 0.45 # m of pale edging along the top of the edge.
+const FLT_BACK := 6.8 # m from the centre line to the back of the platform.
+const FLT_TOP := 1.55 # m above the bed (about the carriage floors).
+const FLT_FOOT := -0.8 # m above the bed where the platform walls stop (under the ground).
+const FLT_RAMP := 8.0 # m of ramp down to the ground at each end.
+const FLT_SAMPLE := 2.5 # m between platform cross-sections.
+
+const STR_BUILDING := "station/building"
+const STR_NAME_BOARD := "station/name_board"
+const STR_STOP_BOARD := "station/stop_board"
+const STR_LAMP := "station/lamp"
+const STR_BENCH := "station/bench"
+const STR_PASSENGER := "station/passenger"
+const STR_PARCEL := "station/parcel"
+
+const ARR_COATS: Array[Color] = [Color(0.72, 0.16, 0.14), Color(0.16, 0.3, 0.55), Color(0.2, 0.45, 0.3),
+		Color(0.85, 0.62, 0.2), Color(0.45, 0.25, 0.5), Color(0.3, 0.3, 0.33), Color(0.9, 0.85, 0.75)]
+
+var objStation: RailStation
+## World x, z of the platform's middle; the node is placed here (in scene space).
+var vc2At := Vector2.ZERO
+
+var _objRoute: RailRoute
+var _nodWaiting: Node3D
+var _intShownPassengers := -1
+var _intShownParcels := -1
+
+static var _matPlatform: StandardMaterial3D
+static var _dicCoats := {}
+
+
+## Lays the station out for objNewStation on objRoute.
+func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
+	_objRoute = objRoute
+	objStation = objNewStation
+	name = "Station%d" % objStation.intIndex
+	var vc3Mid := objRoute.sample_point(objStation.get_middle())
+	vc2At = Vector2(vc3Mid.x, vc3Mid.z)
+	var mshPlatform := MeshInstance3D.new()
+	mshPlatform.name = "Platform"
+	mshPlatform.mesh = _platform_mesh()
+	add_child(mshPlatform)
+
+	var fltMid := objStation.get_middle()
+	_place(STR_BUILDING, fltMid, FLT_BACK, 0.0)
+	for fltAlong: float in [-30.0, 30.0]:
+		var nodBoard := _place(STR_NAME_BOARD, fltMid + fltAlong, FLT_BACK - 1.1, 0.0)
+		if nodBoard != null:
+			_set_name_text(nodBoard)
+	var fltS := objStation.fltStart + 9.0
+	while fltS <= objStation.fltEnd - 9.0:
+		if absf(fltS - fltMid) > 8.0:
+			_place(STR_LAMP, fltS, FLT_BACK - 0.6, 0.0)
+		fltS += 17.0
+	for fltAlong: float in [-42.0, -14.0, 14.0, 42.0]:
+		_place(STR_BENCH, fltMid + fltAlong, FLT_BACK - 1.0, 0.0)
+	# Stop boards: the front of a train going forwards stops at the far end's, going
+	# backwards at the near end's. Each faces the train coming towards it.
+	_place(STR_STOP_BOARD, objStation.stop_at(1), FLT_EDGE + 0.35, 1.0)
+	_place(STR_STOP_BOARD, objStation.stop_at(-1), FLT_EDGE + 0.35, -1.0)
+	_nodWaiting = Node3D.new()
+	_nodWaiting.name = "Waiting"
+	add_child(_nodWaiting)
+
+
+## Shows this many passengers and parcels waiting on the platform.
+func show_waiting(intPassengers: int, intParcels: int) -> void:
+	if _nodWaiting == null or (intPassengers == _intShownPassengers and intParcels == _intShownParcels):
+		return
+	_intShownPassengers = intPassengers
+	_intShownParcels = intParcels
+	for nodOld: Node in _nodWaiting.get_children():
+		nodOld.queue_free()
+	var rngSpots := RandomNumberGenerator.new()
+	rngSpots.seed = hash(Vector2i(objStation.intIndex, 977))
+	var fltMid := objStation.get_middle()
+	for intI: int in intPassengers:
+		# Little groups along the platform, a step back from the edge.
+		var fltAlong := fltMid + rngSpots.randf_range(-36.0, 36.0)
+		var nodPerson := _place(STR_PASSENGER, fltAlong, rngSpots.randf_range(FLT_EDGE + 1.2, FLT_BACK - 1.8), 0.0, _nodWaiting)
+		if nodPerson == null:
+			continue
+		nodPerson.rotate_y(rngSpots.randf_range(-0.7, 0.7))
+		var nodCoat := nodPerson.find_child("Coat", true, false) as MeshInstance3D
+		if nodCoat != null:
+			nodCoat.material_override = _coat(ARR_COATS[rngSpots.randi() % ARR_COATS.size()])
+	for intI: int in intParcels:
+		var nodParcel := _place(STR_PARCEL, fltMid + 9.0 + float(intI % 3) * 0.8, FLT_BACK - 2.0 - float(intI / 3) * 0.7, 0.0, _nodWaiting)
+		if nodParcel != null:
+			nodParcel.rotate_y(rngSpots.randf_range(-0.2, 0.2))
+
+
+## A piece from ModelOverride at fltS along the line, fltOff out from the centre line on the
+## platform side, standing on the platform. fltFacing 0: -Z faces the track; 1 or -1: -Z
+## faces a train coming along the line going forwards or backwards.
+func _place(strId: String, fltS: float, fltOff: float, fltFacing: float, nodParent: Node3D = self) -> Node3D:
+	var nodPiece := ModelOverride.instantiate(strId)
+	if nodPiece == null:
+		return null
+	var vc3Fwd := _objRoute.sample_forward(fltS)
+	var vc3Flat := Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized()
+	var vc3Out := _out(vc3Flat)
+	var vc3Look := -vc3Out if fltFacing == 0.0 else -vc3Flat * fltFacing
+	var vc3At := _objRoute.sample_point(fltS) + vc3Out * fltOff + Vector3.UP * FLT_TOP
+	# Keep any offset, turn or scale your model map gave the piece, in its own frame.
+	var basFace := Basis.looking_at(vc3Look, Vector3.UP)
+	nodPiece.transform = Transform3D(basFace, vc3At - Vector3(vc2At.x, 0.0, vc2At.y)) * nodPiece.transform
+	nodParent.add_child(nodPiece)
+	return nodPiece
+
+
+## Away from the track on the platform side.
+func _out(vc3Flat: Vector3) -> Vector3:
+	return Vector3(-vc3Flat.z, 0.0, vc3Flat.x) * float(objStation.intSide)
+
+
+func _set_name_text(nodBoard: Node3D) -> void:
+	var lblName := nodBoard.find_child("NameText", true, false) as Label3D
+	if lblName == null:
+		lblName = Label3D.new()
+		lblName.name = "NameText"
+		lblName.font_size = 64
+		lblName.pixel_size = 0.004
+		lblName.modulate = Color(0.08, 0.12, 0.2)
+		lblName.rotation.y = PI
+		lblName.double_sided = false
+		var nodMarker := nodBoard.find_child("Name", true, false) as Node3D
+		if nodMarker != null:
+			nodMarker.add_child(lblName)
+		else:
+			lblName.position = Vector3(0.0, 2.2, -0.07)
+			nodBoard.add_child(lblName)
+	lblName.text = objStation.strName
+
+
+## The platform: a slab from the edge to the back, swept along the line, ramping down to
+## the ground at each end. Stone sides, pale edging, a snowy-grey top.
+func _platform_mesh() -> ArrayMesh:
+	var stTool := SurfaceTool.new()
+	stTool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vc3Shift := Vector3(vc2At.x, 0.0, vc2At.y)
+	var fltS0 := objStation.fltStart - FLT_RAMP
+	var fltS1 := objStation.fltEnd + FLT_RAMP
+	var intCount := maxi(ceili((fltS1 - fltS0) / FLT_SAMPLE), 1)
+	var arrSections: Array[PackedVector3Array] = []
+	var arrOut: Array[Vector3] = []
+	for intI: int in intCount + 1:
+		var fltS := lerpf(fltS0, fltS1, float(intI) / float(intCount))
+		var fltTop := FLT_TOP
+		if fltS < objStation.fltStart:
+			fltTop = lerpf(-0.3, FLT_TOP, (fltS - fltS0) / FLT_RAMP)
+		elif fltS > objStation.fltEnd:
+			fltTop = lerpf(FLT_TOP, -0.3, (fltS - objStation.fltEnd) / FLT_RAMP)
+		var vc3Fwd := _objRoute.sample_forward(fltS)
+		var vc3Out := _out(Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized())
+		var vc3P := _objRoute.sample_point(fltS) - vc3Shift
+		# Cross-section from the foot of the edge, up, across the top, down the back.
+		var arrSection := PackedVector3Array([
+			vc3P + vc3Out * FLT_EDGE + Vector3.UP * FLT_FOOT,
+			vc3P + vc3Out * FLT_EDGE + Vector3.UP * fltTop,
+			vc3P + vc3Out * (FLT_EDGE + FLT_COPING) + Vector3.UP * fltTop,
+			vc3P + vc3Out * FLT_BACK + Vector3.UP * fltTop,
+			vc3P + vc3Out * FLT_BACK + Vector3.UP * FLT_FOOT])
+		arrSections.append(arrSection)
+		arrOut.append(vc3Out)
+	var arrColours: Array[Color] = [Color(0.5, 0.47, 0.44), Color(0.9, 0.87, 0.76), Color(0.74, 0.76, 0.8), Color(0.5, 0.47, 0.44)]
+	for intI: int in intCount:
+		var arrA := arrSections[intI]
+		var arrB := arrSections[intI + 1]
+		for intE: int in 4:
+			var vc3A0 := arrA[intE]
+			var vc3A1 := arrA[intE + 1]
+			var vc3B0 := arrB[intE]
+			var vc3B1 := arrB[intE + 1]
+			# Outward normal: the section edge turned a quarter (up -> towards the track,
+			# across -> up, down -> away).
+			var vc3Edge := vc3A1 - vc3A0
+			var fltAcross := vc3Edge.dot(arrOut[intI])
+			var vc3Normal := (arrOut[intI] * vc3Edge.y * -1.0 + Vector3.UP * fltAcross).normalized()
+			_quad(stTool, vc3A0, vc3A1, vc3B1, vc3B0, vc3Normal, arrColours[intE])
+	stTool.set_material(_platform_material())
+	return stTool.commit()
+
+
+## Two triangles, wound so they face vc3Normal (Godot: clockwise seen from the front).
+static func _quad(stTool: SurfaceTool, vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3D: Vector3, vc3Normal: Vector3, colFace: Color) -> void:
+	var bolFlip := (vc3B - vc3A).cross(vc3C - vc3A).dot(vc3Normal) > 0.0
+	var arrOrder := PackedVector3Array([vc3A, vc3C, vc3B, vc3A, vc3D, vc3C]) if bolFlip else PackedVector3Array([vc3A, vc3B, vc3C, vc3A, vc3C, vc3D])
+	for vc3V: Vector3 in arrOrder:
+		stTool.set_color(colFace)
+		stTool.set_normal(vc3Normal)
+		stTool.add_vertex(vc3V)
+
+
+static func _platform_material() -> StandardMaterial3D:
+	if _matPlatform == null:
+		_matPlatform = StandardMaterial3D.new()
+		_matPlatform.vertex_color_use_as_albedo = true
+		_matPlatform.roughness = 0.9
+	return _matPlatform
+
+
+static func _coat(colCoat: Color) -> StandardMaterial3D:
+	var strKey := colCoat.to_html()
+	if not _dicCoats.has(strKey):
+		var matCoat := StandardMaterial3D.new()
+		matCoat.albedo_color = colCoat
+		matCoat.roughness = 0.85
+		_dicCoats[strKey] = matCoat
+	return _dicCoats[strKey]

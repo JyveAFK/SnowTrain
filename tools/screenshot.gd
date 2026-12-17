@@ -5,7 +5,8 @@ extends SceneTree
 ## repeatable; a negative y means "this many metres above the ground").
 ## "--quick" builds less detail, for a fast look.
 ## "--train" renders the train shots instead: "--shot=name:distance:view" for your own, where
-## distance is metres along the line and view is chase, side, front, above or rails.
+## distance is metres along the line and view is chase, side, front, above, rails, station
+## (from across the line, the train at a platform) or platform (standing on the platform).
 
 var arrTrainShots: Array = [
 	["train_chase", 2400.0, "chase"],
@@ -23,6 +24,7 @@ var arrShots: Array = [
 
 
 func _init() -> void:
+	SaveGame.bolEnabled = false # Never touch your saved journey.
 	_run()
 
 
@@ -128,6 +130,15 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 				"above":
 					camFly.global_position = vc3Train - vc3Flat * 500.0 + vc3Side * 250.0 + Vector3.UP * 420.0
 					camFly.look_at(vc3Train + vc3Flat * 600.0)
+				"station", "platform":
+					var objStation := nodRailway.objRoute.station_holding(nodTrain.get_back_distance(), nodTrain.get_distance())
+					var vc3Out := vc3Side * (float(objStation.intSide) if objStation != null else 1.0)
+					if strView == "station":
+						camFly.global_position = vc3Mid - vc3Out * 26.0 - vc3Flat * 6.0 + Vector3.UP * 9.0
+						camFly.look_at(vc3Mid + vc3Out * 6.0 + Vector3.UP * 2.0)
+					else:
+						camFly.global_position = vc3Train + vc3Flat * 14.0 + vc3Out * 4.6 + Vector3.UP * 2.6
+						camFly.look_at(vc3Mid + vc3Out * 1.5 + Vector3.UP * 1.8)
 				"rails":
 					var vc3Ahead := vc3Train + vc3Flat * 40.0
 					camFly.global_position = vc3Ahead + vc3Side * 3.5 + Vector3.UP * 1.6

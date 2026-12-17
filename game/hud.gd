@@ -44,7 +44,10 @@ func _process(_fltDelta: float) -> void:
 	if camNow == null:
 		return
 	var strState := "ready"
-	if nodTerrain.is_loading():
+	var nodRailway := nodTrain.nodRailway if nodTrain != null else null
+	if nodRailway != null and nodRailway.is_planning_start():
+		strState = "laying the line %.0f / %.0f km" % [nodRailway.fltStartPlanned / 1000.0, maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
+	elif nodTerrain.is_loading():
 		strState = "building the mountains %d / %d (%d%%)" % [_intDone, _intTotal, _intDone * 100 / maxi(_intTotal, 1)]
 	var arrLines: Array[String] = ["%d fps   %s" % [Engine.get_frames_per_second(), strState]]
 	if nodTrain != null and nodTrain.visible:
@@ -67,6 +70,6 @@ func _process(_fltDelta: float) -> void:
 		arrLines.append("flying at %.0f, %.0f, %.0f m up, %.0f m/s" % [vc3World.x, vc3World.z, vc3World.y, (camNow as FlyCamera).fltSpeed])
 		arrLines.append("Right mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: fly speed   C: back to the train")
 	else:
-		arrLines.append("W / S: power up / down (down past coast = brake)   Space: brake   X: coast   R: change direction when stopped")
+		arrLines.append("W / S: power up / down (down past coast = brake)   Space: brake   X: coast   F: change direction when stopped   R: back to the last station")
 		arrLines.append("Right mouse: look round   Wheel: closer / further   V: keep the view   C: fly camera")
 	text = "\n".join(arrLines)
