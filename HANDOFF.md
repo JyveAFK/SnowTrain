@@ -74,6 +74,31 @@ Checks: `tools/title_check.gd`; `route_check.gd` takes `--mountains=N --world-se
 Route check over 15 km, seed 3 for both: all four types pass; cuttings and embankments:
 fells 10 m / 18 m, alpine 52 m / 57 m, giants 57 m / 50 m, gorges 45 m / 17 m.
 
+## Done (ground beside the track, 17 Dec 2026)
+
+Owner saw snow over the sleeper ends 77 km along the line. Cause: the flat bed was 4.2 m
+each side and only 5 cm below the track bed, so a ground triangle reaching from the bed onto
+a cutting slope rose over the sleepers; worst in cells coarser than the finest (`route_check`
+at a 10.7 m vertex spacing: 12.7% of seed 1's line buried before, 0% now). Fixes:
+
+11. `RailRoute.shape_ground()`: flat out to `fltFormationHalfWidth + fltShoulderWidth` (7.2 m),
+   `fltFormationDrop` (0.3 m) below the bed, then a face of `fltSlopeSteepness` (0.65) eased
+   in over `FLT_FACE_FOOT` and smooth-min'd into the hillside over `FLT_FACE_ROUND` (the
+   FloatingIslands `edge_steepness` idea). `FLT_REACH` 80 -> 120 m; deeper faces steepen to
+   fit. Exports on the Railway ("Ground beside the track").
+12. `TrackMesh.ARR_BALLAST`: gravel shoulder to 3.9 m, dipping under the ground by 4.5 m.
+13. Trodden band: `SnowMountainSettings.moisture()` drops to `FLT_TRODDEN_MOISTURE` (0.1)
+   within `fltTrodHalfWidth` (9 m) of the line; the shader draws COLOR.r below 0.43 as grey
+   trodden snow (dirt below the snow line), fading out past `trodden_fade_distance`. Below
+   0.43 NoiseTerrain's tree quick-skip also skips those squares (no trees there anyway).
+14. Shader patterns use `xz + mod(world_origin, PATTERN_WRAP)` (6144 m; every pattern scale
+   divides it, origin moves are whole 4096 m cells) so snow no longer jumps on an origin
+   shift. `n_huge` scale 6000 -> 6144, ice streaks 0.02 -> 1/48.
+
+Shots: `docs/track_edge_shallow.jpg`, `_deep`, `_fill` (embankment), `_rails` (seed 1 at 3.1, 1.1, 3.75 km).
+Cost: `height()` near the line about 30% slower (bigger buckets; `moisture()` now also
+asks the route). Planner unchanged. The floating origin itself was already working.
+
 ## Compromises in the smoke and title screen
 
 - **The line can cross itself** on some seeds now that any seed can be picked (found while
@@ -108,8 +133,7 @@ fells 10 m / 18 m, alpine 52 m / 57 m, giants 57 m / 50 m, gorges 45 m / 17 m.
 - **No cant (banking) on curves**, and the train does not lean. Speed is not limited on
   curves; the curves are gentle enough at 80 km/h.
 - **Placeholder train models** made of boxes and cylinders; no sound yet (smoke added since; the lamp glows).
-- **Ground detail under the track:** the finest terrain cells have a vertex every 2.7 m, so
-  the edge of the bed is a little ragged where the ground is cut; the ballast covers most of it.
+- **Ground detail under the track:** see "Ground beside the track" above (fixed 17 Dec).
   Ground cells built before the line reached them (more than 9 km away, coarse) are not
   levelled; they are swapped for fresh, levelled cells as you get closer.
 - **Line nodes are 10 m apart** and stored as 32-bit floats: fine for a few hundred km from

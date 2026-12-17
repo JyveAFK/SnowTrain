@@ -14,8 +14,12 @@ extends NoiseTerrainSettings
 ## "Detail noise" and "Lakes" are not used by this shape; "Climate" still sets `snow_line`
 ## (pushed to the terrain shader) and `tree_line` (where trees stop growing).
 ##
-## Per-vertex values for the terrain shader: COLOR.r = moisture (packed to fresh powder),
-## COLOR.g = forest cover, COLOR.b = ice (frozen ponds, see ground_extra()).
+## Per-vertex values for the terrain shader: COLOR.r = moisture (packed to fresh powder, 0.45
+## to 1; below 0.43 the trodden band beside the railway, see moisture()), COLOR.g = forest
+## cover, COLOR.b = ice (frozen ponds, see ground_extra()).
+
+## COLOR.r on the trodden band right beside the line (the shader's trodden_moisture).
+const FLT_TRODDEN_MOISTURE := 0.1
 
 @export_group("Valley floors")
 ## Average height of the valley floors (m). Keep it a little above snow_line so the line is
@@ -147,8 +151,13 @@ func _noise_height(fltX: float, fltZ: float) -> float:
 
 ## Packed (0) to fresh powder (1). Kept at 0.45 or more: NoiseTerrain skips tree squares
 ## where moisture() is below 0.43, and tree clumps here come from tree_moisture().
+## Beside the railway it drops below that, down to FLT_TRODDEN_MOISTURE on the trodden band
+## (the terrain shader draws grey, trodden snow there; no trees grow there anyway).
 func moisture(fltX: float, fltZ: float) -> float:
-	return clampf(_nseSnow.get_noise_2d(fltX, fltZ) * 0.9 + 0.72, 0.45, 1.0)
+	var fltMoist := clampf(_nseSnow.get_noise_2d(fltX, fltZ) * 0.9 + 0.72, 0.45, 1.0)
+	if objRoute == null:
+		return fltMoist
+	return lerpf(fltMoist, FLT_TRODDEN_MOISTURE, objRoute.trodden(fltX, fltZ))
 
 
 ## Clumps of trees: forest grows where this is above about 0.46 (full at 0.6). None close

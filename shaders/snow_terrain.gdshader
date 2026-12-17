@@ -13,6 +13,13 @@ shader_type spatial;
 //
 // snow_line is set from the settings' snow_line when the terrain starts; the game's HUD can
 // move it live ([ and ]) to judge where it looks best.
+//
+// Beside the railway, COLOR.r (moisture) drops below 0.43 (SnowMountainSettings.moisture()):
+// that band is drawn as trodden, grey snow (dirt and gravel below the snow line).
+//
+// The snow and grass patterns are read at the true world position (world_origin, wrapped
+// every PATTERN_WRAP metres, which all their scales divide), so they don't jump when the
+// floating origin moves.
 
 #include "res://addons/noise_terrain/shaders/clouds.gdshaderinc"
 #include "res://addons/noise_terrain/shaders/tree_fade.gdshaderinc"
@@ -22,6 +29,10 @@ uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropi
 uniform float sea_level = -1000.0; // Set by NoiseTerrain; unused here (no water).
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3); // Towards the sun.
 uniform float cloud_shadow_strength : hint_range(0.0, 1.0) = 0.55;
+
+// Every pattern scale below divides this (m), and the floating origin moves in whole
+// NoiseTerrain cells (4096 m), so the wrapped world position never shows a seam.
+const float PATTERN_WRAP = 6144.0;
 
 group_uniforms snow_line;
 uniform float snow_line = 1000.0; // Height (m) where snow and grass meet.
@@ -50,6 +61,17 @@ uniform vec3 grass_forest_floor_color : source_color = vec3(0.24, 0.25, 0.17);
 uniform vec3 grass_canopy_color : source_color = vec3(0.09, 0.17, 0.1);
 // Rock poking through the grass on flat ground (0 none, 1 lots).
 uniform float grass_rockiness : hint_range(0.0, 1.0) = 0.45;
+group_uniforms;
+
+group_uniforms trodden;
+// COLOR.r right beside the line (SnowMountainSettings.FLT_TRODDEN_MOISTURE).
+uniform float trodden_moisture = 0.1;
+uniform float trodden_strength : hint_range(0.0, 1.0) = 0.75;
+uniform vec3 trodden_snow_color : source_color = vec3(0.64, 0.64, 0.66); // Grey, trodden snow.
+uniform vec3 trodden_ground_color : source_color = vec3(0.4, 0.37, 0.32); // Dirt and gravel below the snow line.
+// The band fades out this far (m) from the camera, where the ground cells get too coarse to
+// draw it narrow.
+uniform float trodden_fade_distance = 700.0;
 group_uniforms;
 
 group_uniforms rock_and_ice;
@@ -96,14 +118,16 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(world_normal);
-	vec2 xz = world_pos.xz;
+	vec2 xz = world_pos.xz + mod(world_origin, vec2(PATTERN_WRAP));
 	float dist = length(VERTEX);
 	float n_fine = texture(detail_noise, xz / 16.0).r;
 	float n_mid = texture(detail_noise, xz / 128.0).r;
 	float n_big = texture(detail_noise, xz / 1024.0).r;
-	float n_huge = texture(detail_noise, xz / 6000.0).r;
+	float n_huge = texture(detail_noise, xz / PATTERN_WRAP).r;
 
-	float moist = COLOR.r + (n_big - 0.5) * 0.12;
+	// The trodden band beside the railway (COLOR.r below 0.43), only near enough to draw well.
+	float trodden = (1.0 - smoothstep(trodden_moisture, 0.43, COLOR.r)) * smoothstep(trodden_fade_distance, trodden_fade_distance * 0.6, dist);
+	float moist = max(COLOR.r, 0.45) + (n_big - 0.5) * 0.12;
 	float forest = COLOR.g;
 	float ice = clamp(COLOR.b, 0.0, 1.0);
 	float h = world_pos.y;
@@ -138,6 +162,8 @@ void fragment() {
 	grass = mix(grass, grass_canopy_color * (0.7 + 0.6 * n_mid), canopy * 0.9);
 
 	vec3 colour = mix(grass, snow, snowy);
+	vec3 trod = mix(trodden_ground_color, trodden_snow_color, snowy) * (0.86 + 0.18 * n_fine + 0.08 * n_mid);
+	colour = mix(colour, trod, trodden * trodden_strength);
 
 	// Rock on the steep faces, with snow caught on the parts that face up (above the line).
 	vec3 rock_pos = world_pos + vec3(world_origin.x, 0.0, world_origin.y);
@@ -152,15 +178,15 @@ void fragment() {
 	colour = mix(colour, rock, rock_mix);
 
 	// Ice: glassy, darker where "deeper" (noise), pale frost streaks across it.
-	float streak = smoothstep(0.6, 0.85, texture(detail_noise, vec2(xz.x * 0.02, xz.y * 0.25)).r);
+	float streak = smoothstep(0.6, 0.85, texture(detail_noise, vec2(xz.x / 48.0, xz.y * 0.25)).r);
 	vec3 ice_col = mix(ice_deep_color, ice_color, n_mid) + vec3(0.25) * streak;
 	colour = mix(colour, ice_col, ice);
 
 	// A little glitter on the snow in the sun, close up.
-	float glint = step(0.9985, hash12(floor(xz * 9.0))) * smoothstep(25.0, 3.0, dist) * snowy * (1.0 - rock_mix) * (1.0 - ice);
+	float glint = step(0.9985, hash12(mod(floor(xz * 9.0), vec2(PATTERN_WRAP * 9.0)))) * smoothstep(25.0, 3.0, dist) * snowy * (1.0 - rock_mix) * (1.0 - ice) * (1.0 - trodden);
 
 	ALBEDO = colour;
-	ROUGHNESS = mix(mix(mix(0.95, snow_roughness, snowy), 0.95, rock_mix), ice_roughness, ice);
+	ROUGHNESS = mix(mix(mix(mix(0.95, snow_roughness, snowy), 0.95, trodden), 0.95, rock_mix), ice_roughness, ice);
 	SPECULAR = mix(mix(0.15, snow_specular, snowy), 0.6, ice);
 	EMISSION = vec3(glint * sparkle_strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
