@@ -48,7 +48,7 @@ func _process(_fltDelta: float) -> void:
 	if nodRailway != null and nodRailway.is_planning_start():
 		strState = "laying the line %.0f / %.0f km" % [nodRailway.fltStartPlanned / 1000.0, maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
 	elif nodTerrain.is_loading():
-		strState = "building the mountains %d / %d (%d%%)" % [_intDone, _intTotal, _intDone * 100 / maxi(_intTotal, 1)]
+		strState = "building the mountains %d / %d (%d%%)" % [_intDone, _intTotal, floori(_intDone * 100.0 / maxi(_intTotal, 1))]
 	var arrLines: Array[String] = ["%d fps   %s" % [Engine.get_frames_per_second(), strState]]
 	if nodTrain != null and nodTrain.visible:
 		var objDrive := nodTrain.objDrive

@@ -37,8 +37,8 @@ static func build(objRoute: RailRoute, fltS0: float, fltS1: float, vc2At: Vector
 	var arrFrames: Array = []
 	var intCount := maxi(ceili((fltS1 - fltS0) / FLT_SAMPLE), 1)
 	for intI: int in intCount + 1:
-		var fltS := lerpf(fltS0, fltS1, float(intI) / float(intCount))
-		arrFrames.append(_frame(objRoute, fltS, vc3Shift))
+		var fltSample := lerpf(fltS0, fltS1, float(intI) / float(intCount))
+		arrFrames.append(_frame(objRoute, fltSample, vc3Shift))
 	var mshTrack := ArrayMesh.new()
 
 	var stBallast := SurfaceTool.new()

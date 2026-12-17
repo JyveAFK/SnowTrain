@@ -144,8 +144,8 @@ func start(vc2Near: Vector2) -> void:
 	_fltPlanBed = fltG0
 	_add_node(vc2Best, _fltStartHeading, 0.0)
 	_rngStations.seed = hash(Vector2i(intSeed, 4241))
-	var vc2Dir := Vector2(cos(_fltStartHeading), sin(_fltStartHeading))
-	_add_station(FLT_FIRST_PLATFORM, vc2Best + vc2Dir * (FLT_FIRST_PLATFORM + fltPlatformLength * 0.5), _fltStartHeading)
+	var vc2StartDir := Vector2(cos(_fltStartHeading), sin(_fltStartHeading))
+	_add_station(FLT_FIRST_PLATFORM, vc2Best + vc2StartDir * (FLT_FIRST_PLATFORM + fltPlatformLength * 0.5), _fltStartHeading)
 	_intNextSite = 0
 	print("[RailRoute] line starts at (%.0f, %.0f), %.0f m up, heading %.0f deg" % [vc2Best.x, vc2Best.y, fltG0, rad_to_deg(_fltStartHeading)])
 
@@ -295,7 +295,7 @@ func _look_for_station() -> void:
 		var intGrade := mini(floori(fltPast / FLT_SITE_SEARCH), 3)
 		if intGrade < 3 and not _site_ok(intI, intPlatform, intGrade):
 			continue
-		var intMid := intI + intPlatform / 2
+		var intMid := intI + floori(intPlatform / 2.0)
 		_add_station(fltStart, _vc2Pos[intMid], _fltHeading[intMid])
 		_intNextSite = intI + intPlatform + 1
 		return
@@ -317,13 +317,13 @@ func _site_ok(intI: int, intPlatform: int, intGrade: int) -> bool:
 	if fltHigh - fltLow > arrRange[intGrade]:
 		return false
 	# Near the height the line is heading for (no station deep in a cutting or high up).
-	if absf(_fltGround[intI + intPlatform / 2] - _fltPlanBed) > arrCut[intGrade]:
+	if absf(_fltGround[intI + floori(intPlatform / 2.0)] - _fltPlanBed) > arrCut[intGrade]:
 		return false
 	# Not where the line passes near itself (the yard would be levelled for both).
 	for intJ: int in range(intI - 4, intI + intPlatform + INT_STATION_TAIL + 1, 4):
 		if _near_old_track(_vc2Pos[intJ], intI - 40):
 			return false
-	var intMid := intI + intPlatform / 2
+	var intMid := intI + floori(intPlatform / 2.0)
 	var vc2Mid := _vc2Pos[intMid]
 	var vc2Side := Vector2(-sin(_fltHeading[intMid]), cos(_fltHeading[intMid])) * 20.0
 	var fltCross := absf(_ground(vc2Mid + vc2Side) - _ground(vc2Mid - vc2Side)) / 40.0
@@ -562,7 +562,7 @@ func flat_half_width(vc4Q: Vector4) -> float:
 	_mtxLock.lock()
 	var fltRanges := _fltStationRanges
 	_mtxLock.unlock()
-	var intCount := fltRanges.size() / 3
+	var intCount := floori(fltRanges.size() / 3.0)
 	if intCount == 0:
 		return fltBase
 	# Last station starting before the far end of this one's taper (binary search).
@@ -572,7 +572,7 @@ func flat_half_width(vc4Q: Vector4) -> float:
 	if fltRanges[0] > fltFind:
 		return fltBase
 	while intLo < intHi:
-		var intMid := (intLo + intHi + 1) / 2
+		var intMid := floori((intLo + intHi + 1) / 2.0)
 		if fltRanges[intMid * 3] <= fltFind:
 			intLo = intMid
 		else:

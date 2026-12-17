@@ -45,7 +45,7 @@ func _run() -> void:
 	var vc3Light := Vector3(-1.0, 1.5, -0.6).normalized()
 	for intY: int in intPx:
 		if intY % 200 == 0:
-			print("[route_map] shading %d%%" % (intY * 100 / intPx))
+			print("[route_map] shading %d%%" % floori(intY * 100.0 / intPx))
 		for intX: int in intPx:
 			var fltX := vc2Min.x + float(intX) * fltPx
 			var fltZ := vc2Min.y + float(intY) * fltPx

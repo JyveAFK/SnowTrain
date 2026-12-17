@@ -101,7 +101,7 @@ func show_waiting(intPassengers: int, intParcels: int) -> void:
 		if nodCoat != null:
 			nodCoat.material_override = _coat(ARR_COATS[rngSpots.randi() % ARR_COATS.size()])
 	for intI: int in intParcels:
-		var nodParcel := _place(STR_PARCEL, fltMid + 9.0 + float(intI % 3) * 0.8, FLT_BACK - 2.0 - float(intI / 3) * 0.7, 0.0, _nodWaiting)
+		var nodParcel := _place(STR_PARCEL, fltMid + 9.0 + float(intI % 3) * 0.8, FLT_BACK - 2.0 - floorf(intI / 3.0) * 0.7, 0.0, _nodWaiting)
 		if nodParcel != null:
 			nodParcel.rotate_y(rngSpots.randf_range(-0.2, 0.2))
 
