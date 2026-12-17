@@ -27,6 +27,16 @@ extends RefCounted
 ## shape_ground() levels a yard fltYardWidth out on the platform side (tapering off past
 ## the platform ends) for the station buildings.
 ##
+## Where the line comes back across an earlier stretch of itself (it may, on its endless
+## wander) it crosses at a proper angle: the planner counts running along or close beside
+## old track, or through an old station yard, as very costly, and a crossing at more than
+## 40 degrees as only a little. Each crossing found (RailCrossing) has the newer track's bed
+## steered to meet the old one level (a diamond crossing) or to clear it by
+## RailCrossing.FLT_CLEARANCE (a bridge), whichever is nearer. Where two stretches share
+## ground, shape_ground() levels for both: the lower one keeps its cutting clear, the upper
+## one keeps its bed supported by a steep wall, except where the lower one passes under it,
+## which is where the bridge goes.
+##
 ## All distances are along the line, in metres from the start (the buffer stop) at 0.
 ## Positions are world positions (NoiseTerrain world, not scene, coordinates).
 ## bed_query(), shape_ground() and keeps_trees_off() are safe on any thread.
@@ -48,6 +58,28 @@ const INT_LEVEL_LEAD := 10 # Nodes before a platform over which the bed eases to
 const FLT_LEVEL_EASE := 0.0036 # Most the grade changes per node there (a little quicker than usual).
 const FLT_FIRST_PLATFORM := 15.0 # m from the buffer stop to the first platform.
 const FLT_SITE_SEARCH := 1500.0 # m past the wanted spot that a good site is looked for, then a fair one.
+## Segments further apart than this (nodes along the line) are separate stretches of track
+## (the line passing near itself); nearer ones are the same stretch. The line can't bend back
+## within FLT_REACH of itself in 400 m.
+const INT_STRETCH_GAP := 40
+## Rise over run of the walls where two stretches of track share ground (retaining walls and
+## bridge abutments): steeper than the earthwork faces, so they fit between the tracks.
+const FLT_WALL_STEEP := 2.0
+## Cos of the shallowest angle the line may cross old track at without a big cost (40 deg).
+const FLT_CROSS_COS := 0.766
+const FLT_CROSS_COST := 20.0 # Per look-ahead sample, crossing old track at a good angle.
+const FLT_CLASH_COST := 300.0 # Per sample, running along or beside old track, or through an old yard.
+## A level crossing is picked over a bridge unless it is this much (m) further from where the
+## line would go on its own.
+const FLT_LEVEL_SNAP := 3.5
+## Most the grade may change per node (rise over run) on the way into a crossing.
+const FLT_CROSS_BEND := 0.012
+const INT_SPAN_WAIT := 30 # Nodes of bed laid past a crossing before its bridge is measured.
+const FLT_SPAN_SEARCH := 300.0 # m along the upper track looked at either way for the bridge ends.
+const FLT_SPAN_STEP := 1.0 # m between looks for the bridge ends.
+const FLT_SPAN_GAP := 0.04 # m below the upper track's levelled ground that needs a bridge.
+const FLT_SPAN_CONFIRM := 20.0 # m of ground back up at the bed past a bridge's end.
+const FLT_SPAN_PAD := 2.0 # m added to each end of a bridge, resting on the abutment.
 
 # Planner settings (the Railway copies its exports in before start()).
 var intSeed := 1
@@ -103,6 +135,8 @@ var _fltStationRanges := PackedFloat32Array()
 var _fltNextStationAt := 0.0
 var _intNextSite := 0 # First node not yet looked at as a platform start.
 var _rngStations := RandomNumberGenerator.new()
+var _arrPending: Array[RailCrossing] = [] # Found, newer bed not yet laid far enough past.
+var _arrCrossings: Array[RailCrossing] = [] # Finished, in the order found.
 
 
 ## Picks a flat spot near vc2Near (world x, z) and a heading along the valley, and lays the
@@ -189,6 +223,7 @@ func plan_step() -> void:
 		var fltG := _ground(vc2P)
 		_fltPlanBed = clampf(fltG, _fltPlanBed - fltMaxGrade * FLT_STEP, _fltPlanBed + fltMaxGrade * FLT_STEP)
 		_add_node(vc2P, fltA, fltK)
+		_find_crossings(_vc2Pos.size() - 1)
 	_look_for_station()
 	_lay_beds()
 
@@ -221,8 +256,7 @@ func _look(vc2P: Vector2, fltA: float, fltK: float, fltTarget: float, fltBed: fl
 		var fltWant := _fltStartHeading + _nseWander.get_noise_1d(fltDist) * fltWander * 2.0
 		fltCost += (1.0 - cos(angle_difference(fltA, fltWant))) * 1.5
 		fltCost += absf(fltK) * fltMinRadius * 0.15 # A little preference for straights.
-		if _near_old_track(vc2P, intOldBefore):
-			fltCost += 60.0
+		fltCost += _old_track_cost(vc2P, fltA, fltBed, intOldBefore)
 	return [fltCost, vc2P, fltA, fltK, fltBed, fltDist]
 
 
@@ -249,13 +283,34 @@ func _lay_beds() -> void:
 			if intLevel == 1:
 				fltWant = 0.0 # Easing to level before a platform.
 				fltEase = maxf(fltGradeEase, FLT_LEVEL_EASE)
-			_fltBedGrade = move_toward(_fltBedGrade, fltWant, fltEase)
+			_fltBedGrade = clampf(move_toward(_fltBedGrade, fltWant, fltEase), -fltMaxGrade, fltMaxGrade)
 			fltBed = _fltBed[intI - 1] + _fltBedGrade * FLT_STEP
+			# Into and across a crossing, as planned for it (_plan_crossing()).
+			for objCross: RailCrossing in _arrPending:
+				var intK := intI - objCross.intProfileStart
+				if intK == 0 and absf(_fltBed[intI - 1] - objCross.fltProfileBase) > 0.001:
+					# The bed came in elsewhere than planned (a bridge before this one kept
+					# it higher or lower): plan again from here.
+					_plan_crossing(objCross)
+					intK = intI - objCross.intProfileStart
+				if intK < 0 or intK >= objCross.fltProfile.size():
+					continue
+				var fltP := objCross.fltProfile[intK]
+				if objCross.intProfileMode == 0:
+					fltBed = fltP
+				elif objCross.intProfileMode > 0:
+					fltBed = maxf(fltBed, fltP)
+				else:
+					fltBed = minf(fltBed, fltP)
+				_fltBedGrade = (fltBed - _fltBed[intI - 1]) / FLT_STEP
+				break
 		_mtxLock.lock()
 		_fltBed.append(fltBed)
 		if intI > 0:
 			_register_segment(intI - 1)
 		_mtxLock.unlock()
+	while not _arrPending.is_empty() and _fltBed.size() - 1 >= ceili(_arrPending[0].fltNewAt / FLT_STEP) + INT_SPAN_WAIT:
+		_finish_crossing(_arrPending.pop_front())
 
 
 ## 2 when node intI is along a platform (or just past either end), 1 in the INT_LEVEL_LEAD
@@ -389,6 +444,202 @@ func _near_old_track(vc2P: Vector2, intBefore: int) -> bool:
 	return false
 
 
+## Look-ahead cost of being at vc2P heading fltA with a rough bed of fltBed, near track
+## laid before node intBefore: a little anywhere near it (as before crossings were handled),
+## a little more where it is too close to leave room for a wall between the two beds but
+## crosses at a good angle, and a lot where it runs along or beside it at a shallow angle or
+## through an old station yard.
+func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) -> float:
+	if intBefore <= 0:
+		return 0.0
+	var fltSegs := _bucket(vc2P.x, vc2P.y)
+	var bolNear := false
+	var fltClash := 0.0
+	var vc2Dir := Vector2(cos(fltA), sin(fltA))
+	var fltOwnFlat := fltFormationHalfWidth + fltShoulderWidth
+	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
+		if int(fltSegs[intS + 6]) >= intBefore:
+			continue
+		bolNear = true
+		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
+		var vc2S := Vector2(fltSegs[intS + 2], fltSegs[intS + 3]) - vc2C
+		var fltT := clampf((vc2P - vc2C).dot(vc2S) / maxf(vc2S.length_squared(), 0.0001), 0.0, 1.0)
+		var fltD := vc2P.distance_to(vc2C + vc2S * fltT)
+		var fltOldBed := lerpf(fltSegs[intS + 4], fltSegs[intS + 5], fltT)
+		var fltSide := 1.0 if (vc2P - vc2C).dot(Vector2(-vc2S.y, vc2S.x)) >= 0.0 else -1.0
+		var fltOldFlat := flat_half_width(Vector4(fltD, fltOldBed, (fltSegs[intS + 6] + fltT) * FLT_STEP, fltSide))
+		var fltRoom := fltD - fltOwnFlat - fltOldFlat
+		if fltRoom >= absf(fltBed - fltOldBed) / FLT_WALL_STEEP + 2.0:
+			continue
+		var bolYard := fltOldFlat > fltOwnFlat + 0.01
+		if not bolYard and absf(vc2S.normalized().dot(vc2Dir)) < FLT_CROSS_COS:
+			fltClash = maxf(fltClash, FLT_CROSS_COST)
+		else:
+			fltClash = FLT_CLASH_COST
+	return (60.0 if bolNear else 0.0) + fltClash
+
+
+## Looks for old track that the segment ending at node intN crosses, and adds a crossing
+## for each (to be steered for as the bed is laid).
+func _find_crossings(intN: int) -> void:
+	if intN < 1:
+		return
+	var vc2A := _vc2Pos[intN - 1]
+	var vc2R := _vc2Pos[intN] - vc2A
+	var vc2Mid := vc2A + vc2R * 0.5
+	var fltSegs := _bucket(vc2Mid.x, vc2Mid.y)
+	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
+		var intOld := int(fltSegs[intS + 6])
+		if intOld >= intN - INT_STRETCH_GAP:
+			continue
+		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
+		var vc2S := Vector2(fltSegs[intS + 2], fltSegs[intS + 3]) - vc2C
+		var fltDen := vc2R.cross(vc2S)
+		if absf(fltDen) < 0.000001:
+			continue
+		var vc2CA := vc2C - vc2A
+		var fltT := vc2CA.cross(vc2S) / fltDen
+		var fltU := vc2CA.cross(vc2R) / fltDen
+		if fltT < 0.0 or fltT >= 1.0 or fltU < 0.0 or fltU >= 1.0:
+			continue
+		var objCross := RailCrossing.new()
+		objCross.fltNewAt = (float(intN - 1) + fltT) * FLT_STEP
+		objCross.fltOldAt = (float(intOld) + fltU) * FLT_STEP
+		objCross.vc2At = vc2A + vc2R * fltT
+		objCross.fltOldBed = lerpf(fltSegs[intS + 4], fltSegs[intS + 5], fltU)
+		var fltCos := vc2R.normalized().dot(vc2S.normalized())
+		objCross.fltAngle = acos(clampf(absf(fltCos), 0.0, 1.0))
+		objCross.fltPlaneGrade = (fltSegs[intS + 5] - fltSegs[intS + 4]) / maxf(vc2S.length(), 0.001) * fltCos
+		_plan_crossing(objCross)
+		_arrPending.append(objCross)
+
+
+## Picks level, over or under for a crossing just found, from the bed laid so far, and plans
+## the newer bed's way into it: a smooth curve (Hermite, from the last bed height and grade)
+## onto the old track's plane, or that plus or minus the clearance, held across the crossing.
+## Level wins when within FLT_LEVEL_SNAP of where the line would go on its own; a bridge
+## where the line clears anyway only keeps it from dipping (or rising) too close.
+func _plan_crossing(objCross: RailCrossing) -> void:
+	var intStart := _fltBed.size()
+	var fltB0 := _fltBed[intStart - 1]
+	var fltG0 := (fltB0 - _fltBed[intStart - 2]) / FLT_STEP if intStart >= 2 else 0.0
+	# Another crossing just before this one: carry on from the end of its plan.
+	for objOther: RailCrossing in _arrPending:
+		var intEnd := objOther.intProfileStart + objOther.fltProfile.size()
+		if objOther != objCross and objOther.fltProfile.size() >= 2 and intEnd > intStart:
+			intStart = intEnd
+			fltB0 = objOther.fltProfile[objOther.fltProfile.size() - 1]
+			fltG0 = (fltB0 - objOther.fltProfile[objOther.fltProfile.size() - 2]) / FLT_STEP
+	var fltC := objCross.fltNewAt / FLT_STEP
+	var intHold := clampi(ceili(4.0 / maxf(sin(objCross.fltAngle), 0.1) / FLT_STEP), 1, 4)
+	var intFrom := maxi(floori(fltC) - intHold, intStart + 2)
+	var intTo := ceili(fltC) + intHold
+	# Where the line would go on its own: the ground there, about.
+	var fltNatural := 0.0
+	var intCount := 0
+	for intJ: int in range(maxi(intFrom - 6, 0), mini(intTo + 1, _fltGround.size())):
+		fltNatural += _fltGround[intJ]
+		intCount += 1
+	fltNatural /= float(maxi(intCount, 1))
+	var fltLift := RailCrossing.FLT_CLEARANCE + 0.4
+	var fltBestCost := INF
+	for fltOff: float in [0.0, fltLift, -fltLift]:
+		# Node by node, heading for the plane (plus fltOff) at intFrom and then along it,
+		# within the grade limit and FLT_CROSS_BEND.
+		var arrProfile := PackedFloat32Array()
+		var fltBed := fltB0
+		var fltGrade := fltG0
+		var fltMiss := 0.0
+		for intJ: int in range(intStart, intTo + 1):
+			var intAim := maxi(intJ, intFrom)
+			var fltAim := _plane_at(objCross, intAim) + fltOff
+			var fltWant := (fltAim - fltBed) / (float(intAim - intJ + 1) * FLT_STEP)
+			if intAim > intJ:
+				# Leave room to bend onto the plane's own grade by the time it gets there.
+				var fltRoomToBend := FLT_CROSS_BEND * float(intAim - intJ)
+				fltWant = clampf(fltWant, objCross.fltPlaneGrade - fltRoomToBend, objCross.fltPlaneGrade + fltRoomToBend)
+			fltGrade = clampf(clampf(fltWant, fltGrade - FLT_CROSS_BEND, fltGrade + FLT_CROSS_BEND), -fltMaxGrade, fltMaxGrade)
+			fltBed += fltGrade * FLT_STEP
+			arrProfile.append(fltBed)
+			if intJ >= intFrom:
+				var fltOut := fltBed - (_plane_at(objCross, intJ) + fltOff)
+				if fltOff != 0.0:
+					fltOut = minf(fltOut * signf(fltOff), 0.0) # Further away is fine for a bridge.
+				fltMiss = maxf(fltMiss, absf(fltOut))
+		var fltCost := absf(objCross.fltOldBed + fltOff - fltNatural)
+		var intMode := 0
+		if fltOff == 0.0:
+			fltCost -= FLT_LEVEL_SNAP
+			if absf(cos(objCross.fltAngle)) > FLT_CROSS_COS:
+				fltCost += 1000.0 # Too shallow for a diamond crossing.
+		else:
+			intMode = 1 if fltOff > 0.0 else -1
+			if (fltNatural - objCross.fltOldBed - fltOff) * float(intMode) >= 0.0:
+				fltCost = 0.0 # Clears on its own.
+		# Can't get there from here in time.
+		if fltMiss > (RailCrossing.FLT_LEVEL_TOLERANCE * 0.5 if intMode == 0 else 0.3):
+			fltCost += 1000.0 + fltMiss
+		if fltCost < fltBestCost:
+			fltBestCost = fltCost
+			objCross.fltProfile = arrProfile
+			objCross.intProfileStart = intStart
+			objCross.fltProfileBase = fltB0
+			objCross.intProfileMode = intMode
+			objCross.enmKind = RailCrossing.Kind.LEVEL if intMode == 0 else RailCrossing.Kind.BRIDGE
+			objCross.fltNewBed = objCross.fltOldBed + fltOff
+
+
+## The older track's bed (on its plane, see RailCrossing.fltPlaneGrade) at node intNode of
+## the newer track.
+func _plane_at(objCross: RailCrossing, intNode: int) -> float:
+	return objCross.fltOldBed + objCross.fltPlaneGrade * (float(intNode) * FLT_STEP - objCross.fltNewAt)
+
+
+## Once the newer bed is laid past it: what the crossing turned out as, and for a bridge,
+## where the deck starts and ends on the upper track.
+func _finish_crossing(objCross: RailCrossing) -> void:
+	var fltF := objCross.fltNewAt / FLT_STEP
+	var intI := floori(fltF)
+	objCross.fltNewBed = lerpf(_fltBed[intI], _fltBed[intI + 1], fltF - float(intI))
+	var fltGap := objCross.get_clearance()
+	if fltGap <= RailCrossing.FLT_LEVEL_TOLERANCE:
+		objCross.enmKind = RailCrossing.Kind.LEVEL
+	else:
+		objCross.enmKind = RailCrossing.Kind.BRIDGE
+		objCross.bolTight = fltGap < RailCrossing.FLT_CLEARANCE - 0.05
+		objCross.fltSpanFrom = _span_end(objCross.upper_at(), -1.0) - FLT_SPAN_PAD
+		objCross.fltSpanTo = _span_end(objCross.upper_at(), 1.0) + FLT_SPAN_PAD
+	objCross.intIndex = _arrCrossings.size()
+	_arrCrossings.append(objCross)
+	print("[RailRoute] %s at %.0f m over %.0f m, %.0f deg, %.2f m bed to bed%s" % [
+		"level crossing" if objCross.enmKind == RailCrossing.Kind.LEVEL else "bridge %.0f m long" % (objCross.fltSpanTo - objCross.fltSpanFrom),
+		objCross.fltNewAt, objCross.fltOldAt, rad_to_deg(objCross.fltAngle), fltGap, " (TIGHT)" if objCross.bolTight else ""])
+
+
+## Walks along the line from fltAt (going fltDir) to where the levelled ground comes back up
+## to the bed across the whole formation (centre and both edges), and stays up for
+## FLT_SPAN_CONFIRM metres: the end of the bridge.
+func _span_end(fltAt: float, fltDir: float) -> float:
+	var fltEnd := fltAt
+	var fltNext := fltAt
+	var fltEdge := fltFormationHalfWidth + fltShoulderWidth - 0.5
+	while absf(fltNext - fltAt) < FLT_SPAN_SEARCH and absf(fltNext - fltEnd) < FLT_SPAN_CONFIRM:
+		fltNext += fltDir * FLT_SPAN_STEP
+		if fltNext <= 0.0 or fltNext >= get_length():
+			break
+		var vc3P := sample_point(fltNext)
+		var vc3Fwd := sample_forward(fltNext)
+		var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
+		var bolGap := false
+		for fltOff: float in [0.0, 2.0, -2.0, fltEdge, -fltEdge]:
+			var vc3Q := vc3P + vc3Side * fltOff
+			if shape_ground(vc3Q.x, vc3Q.z, _ground(Vector2(vc3Q.x, vc3Q.z))) < vc3P.y - fltFormationDrop - FLT_SPAN_GAP:
+				bolGap = true
+		if bolGap:
+			fltEnd = fltNext
+	return fltEnd
+
+
 func _add_node(vc2P: Vector2, fltA: float, fltK: float) -> void:
 	var fltG := _ground(vc2P)
 	_mtxLock.lock()
@@ -498,6 +749,25 @@ func station_ahead(fltLead: float, intDirection: int) -> RailStation:
 	return null
 
 
+## Number of crossings finished so far (bridges measured), in the order found.
+func get_crossing_count() -> int:
+	return _arrCrossings.size()
+
+
+func get_crossing(intIndex: int) -> RailCrossing:
+	if intIndex < 0 or intIndex >= _arrCrossings.size():
+		return null
+	return _arrCrossings[intIndex]
+
+
+## The bridge whose deck carries the line at fltS (m along it), or null.
+func bridge_at(fltS: float) -> RailCrossing:
+	for objCross: RailCrossing in _arrCrossings:
+		if objCross.enmKind == RailCrossing.Kind.BRIDGE and fltS >= objCross.fltSpanFrom and fltS <= objCross.fltSpanTo:
+			return objCross
+	return null
+
+
 func _span(fltS: float) -> Array:
 	var intLast := _fltBed.size() - 1
 	if intLast < 1:
@@ -536,6 +806,19 @@ func bed_query(fltX: float, fltZ: float) -> Vector2:
 ## Like bed_query(), plus where along the line the nearest point is (m) and which side the
 ## point is on (1 right going forwards, -1 left): Vector4(distance, bed, along, side).
 func track_query(fltX: float, fltZ: float) -> Vector4:
+	return _query(fltX, fltZ, 1, 0)
+
+
+## Like track_query(), for the nearest stretch of track other than the one at fltAlong (m
+## along the line): segments more than INT_STRETCH_GAP nodes from there. Distance INF when
+## the line doesn't pass near here a second time.
+func other_stretch_query(fltX: float, fltZ: float, fltAlong: float) -> Vector4:
+	var intNode := int(fltAlong / FLT_STEP)
+	return _query(fltX, fltZ, intNode - INT_STRETCH_GAP, intNode + INT_STRETCH_GAP)
+
+
+## Nearest segment to a point, skipping segments intSkipFrom to intSkipTo.
+func _query(fltX: float, fltZ: float, intSkipFrom: int, intSkipTo: int) -> Vector4:
 	var fltSegs := _bucket(fltX, fltZ)
 	var vc2Q := Vector2(fltX, fltZ)
 	var fltBest := INF
@@ -543,6 +826,9 @@ func track_query(fltX: float, fltZ: float) -> Vector4:
 	var fltAlong := 0.0
 	var fltSide := 1.0
 	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
+		var intSeg := int(fltSegs[intS + 6])
+		if intSeg >= intSkipFrom and intSeg <= intSkipTo:
+			continue
 		var vc2A := Vector2(fltSegs[intS], fltSegs[intS + 1])
 		var vc2AB := Vector2(fltSegs[intS + 2], fltSegs[intS + 3]) - vc2A
 		var fltT := clampf((vc2Q - vc2A).dot(vc2AB) / maxf(vc2AB.length_squared(), 0.0001), 0.0, 1.0)
@@ -599,8 +885,32 @@ func near_flat(fltX: float, fltZ: float, fltExtra: float) -> bool:
 ## the line where it meets the hillside are rounded off (no knife edges for the terrain grid
 ## to draw as jagged teeth). A face too deep to reach the hillside within FLT_REACH is made
 ## steeper so it does.
+## Where the line passes near an earlier stretch of itself, both shape the ground, the upper
+## first; then the upper one's bed is held up by a wall of FLT_WALL_STEEP and the lower
+## one's cutting is kept clear by one, the lower winning where they meet (under a bridge).
 func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
-	var vc4Q := track_query(fltX, fltZ)
+	var vc4A := track_query(fltX, fltZ)
+	if vc4A.x >= FLT_REACH:
+		return fltH
+	var vc4B := other_stretch_query(fltX, fltZ, vc4A.z)
+	if vc4B.x >= FLT_REACH:
+		return _shape_one(vc4A, fltH)
+	var vc4Up := vc4A if vc4A.y >= vc4B.y else vc4B
+	var vc4Low := vc4B if vc4A.y >= vc4B.y else vc4A
+	var fltG := _shape_one(vc4Low, _shape_one(vc4Up, fltH))
+	var fltUpOut := maxf(vc4Up.x - flat_half_width(vc4Up), 0.0)
+	var fltLowOut := maxf(vc4Low.x - flat_half_width(vc4Low), 0.0)
+	# Side by side with little room between the two flats: steeper, up to a sheer wall.
+	var fltSteep := FLT_WALL_STEEP
+	var fltRoom := vc4A.x + vc4B.x - flat_half_width(vc4A) - flat_half_width(vc4B)
+	if fltRoom > 0.0:
+		fltSteep = maxf(FLT_WALL_STEEP, (vc4Up.y - vc4Low.y) / maxf(fltRoom, 0.25))
+	fltG = maxf(fltG, vc4Up.y - fltFormationDrop - fltSteep * fltUpOut)
+	return minf(fltG, vc4Low.y - fltFormationDrop + fltSteep * fltLowOut)
+
+
+## shape_ground() for one stretch of track (a track_query() result).
+func _shape_one(vc4Q: Vector4, fltH: float) -> float:
 	if vc4Q.x >= FLT_REACH:
 		return fltH
 	var fltFlat := flat_half_width(vc4Q)

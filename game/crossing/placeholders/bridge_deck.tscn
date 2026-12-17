@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1yrpm"]
+albedo_color = Color(0.52, 0.5, 0.48, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_geoi6"]
+material = SubResource("StandardMaterial3D_1yrpm")
+size = Vector3(10, 1.2, 10.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7n7de"]
+albedo_color = Color(0.2, 0.24, 0.3, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_7nd0u"]
+material = SubResource("StandardMaterial3D_7n7de")
+size = Vector3(0.3, 1.5, 10.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_28adu"]
+albedo_color = Color(0.38, 0.36, 0.35, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_l57tc"]
+material = SubResource("StandardMaterial3D_28adu")
+size = Vector3(0.5, 1.2, 10.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_efm52"]
+albedo_color = Color(0.8, 0.78, 0.74, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_v8sbr"]
+material = SubResource("StandardMaterial3D_efm52")
+size = Vector3(0.6, 0.12, 10.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3j73f"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_6o570"]
+material = SubResource("StandardMaterial3D_3j73f")
+size = Vector3(0.56, 0.1, 10.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_t1jkb"]
+material = SubResource("StandardMaterial3D_7n7de")
+size = Vector3(0.3, 1.5, 10.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_v3nvt"]
+material = SubResource("StandardMaterial3D_28adu")
+size = Vector3(0.5, 1.2, 10.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_kukpd"]
+material = SubResource("StandardMaterial3D_efm52")
+size = Vector3(0.6, 0.12, 10.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bor1u"]
+material = SubResource("StandardMaterial3D_3j73f")
+size = Vector3(0.56, 0.1, 10.4)
+
+[node name="BridgeDeck" type="Node3D" unique_id=1189998844]
+
+[node name="Slab" type="MeshInstance3D" parent="." unique_id=707000412]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.9, 0)
+mesh = SubResource("BoxMesh_geoi6")
+
+[node name="Girder" type="MeshInstance3D" parent="." unique_id=843934010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.95, -1.05, 0)
+mesh = SubResource("BoxMesh_7nd0u")
+
+[node name="Parapet" type="MeshInstance3D" parent="." unique_id=1946729163]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.85, 0.3, 0)
+mesh = SubResource("BoxMesh_l57tc")
+
+[node name="Coping" type="MeshInstance3D" parent="." unique_id=104859626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.85, 0.96, 0)
+mesh = SubResource("BoxMesh_v8sbr")
+
+[node name="Coping snow" type="MeshInstance3D" parent="." unique_id=1325902964]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.85, 1.07, 0)
+mesh = SubResource("BoxMesh_6o570")
+
+[node name="Girder2" type="MeshInstance3D" parent="." unique_id=259082668]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.95, -1.05, 0)
+mesh = SubResource("BoxMesh_t1jkb")
+
+[node name="Parapet2" type="MeshInstance3D" parent="." unique_id=1998217433]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.85, 0.3, 0)
+mesh = SubResource("BoxMesh_v3nvt")
+
+[node name="Coping2" type="MeshInstance3D" parent="." unique_id=1762224599]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.85, 0.96, 0)
+mesh = SubResource("BoxMesh_kukpd")
+
+[node name="Coping snow2" type="MeshInstance3D" parent="." unique_id=876129604]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.85, 1.07, 0)
+mesh = SubResource("BoxMesh_bor1u")

@@ -60,7 +60,8 @@ func _run() -> void:
 	var objRoute := Railway.make_route(resSettings, intSeed, Vector2.ZERO, FLT_MAX_GRADE, FLT_MIN_RADIUS, fltValley)
 	var intStart := Time.get_ticks_msec()
 	var intNextKm := 5
-	while objRoute.get_length() < fltKm * 1000.0:
+	# A little past the end, so crossings near the end are finished (their bridges measured).
+	while objRoute.get_length() < fltKm * 1000.0 + 500.0:
 		objRoute.plan_step()
 		if objRoute.get_length() >= float(intNextKm) * 1000.0:
 			print("[route_check] planned %d km (%.1f s)" % [intNextKm, (Time.get_ticks_msec() - intStart) / 1000.0])
@@ -68,7 +69,7 @@ func _run() -> void:
 	var fltTime := (Time.get_ticks_msec() - intStart) / 1000.0
 	print("[route_check] %.0f km in %.1f s (%.1f ms per km)" % [fltKm, fltTime, fltTime * 1000.0 / fltKm])
 
-	var fltLength := objRoute.get_length()
+	var fltLength := fltKm * 1000.0
 	var fltMaxGrade := 0.0
 	var fltMaxCurve := 0.0
 	var fltMaxCut := 0.0
@@ -112,6 +113,11 @@ func _run() -> void:
 		var vc3Fwd := objRoute.sample_forward(fltS)
 		var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
 		var fltFlat := objRoute.fltFormationHalfWidth + objRoute.fltShoulderWidth - 0.5
+		if objRoute.bridge_at(fltS) != null or _level_crossing_near(objRoute, fltS) != null:
+			# On a bridge deck the ground falls away under it; over a level crossing the two
+			# beds meet (both checked in _check_crossings()).
+			fltS += 10.0
+			continue
 		for fltOff: float in [0.0, 2.0, -2.0, fltFlat, -fltFlat]:
 			var vc3Q := vc3P + vc3Side * fltOff
 			fltWorstGround = maxf(fltWorstGround, absf(resSettings.height(vc3Q.x, vc3Q.z) - (vc3P.y - objRoute.fltFormationDrop)))
@@ -171,6 +177,7 @@ func _run() -> void:
 	_expect(intTrees == 0, "no trees on the track")
 	_expect(fltFurthest > fltLength * 0.3, "line goes somewhere (does not curl up)")
 	_check_stations(objRoute, resSettings)
+	_check_crossings(objRoute, resSettings, fltLength)
 	_drive(objRoute)
 	print("[route_check] %s" % ["all checks passed" if _intFailed == 0 else "%d checks FAILED" % _intFailed])
 	quit(1 if _intFailed > 0 else 0)
@@ -227,6 +234,87 @@ func _check_stations(objRoute: RailRoute, resSettings: SnowMountainSettings) -> 
 	_expect(fltWorstYard < 0.05, "station yards levelled")
 	_expect(intYardTrees == 0, "no trees in station yards")
 	_expect(intCount < 2 or fltMinGap >= objRoute.fltStationSpacingMin - 1.0, "stations spaced out")
+
+
+## Where the line crosses itself: each crossing level or a bridge with full clearance, the
+## ground under each bridge deck below it, and nowhere the line runs along or close beside
+## an earlier stretch without room for a wall between them.
+func _check_crossings(objRoute: RailRoute, resSettings: SnowMountainSettings, fltLength: float) -> void:
+	var intLevel := 0
+	var intBridges := 0
+	var intTight := 0
+	var fltWorstLevel := 0.0
+	var fltLowestBridge := INF
+	var fltLongest := 0.0
+	var fltDeckWorst := -INF
+	for intI: int in objRoute.get_crossing_count():
+		var objCross := objRoute.get_crossing(intI)
+		var bolLevel := objCross.enmKind == RailCrossing.Kind.LEVEL
+		if bolLevel:
+			intLevel += 1
+			fltWorstLevel = maxf(fltWorstLevel, objCross.get_clearance())
+		else:
+			intBridges += 1
+			fltLowestBridge = minf(fltLowestBridge, objCross.get_clearance())
+			fltLongest = maxf(fltLongest, objCross.fltSpanTo - objCross.fltSpanFrom)
+			# Inside the deck ends (the ground rises to the bed at them).
+			var fltDeckS := objCross.fltSpanFrom + 1.0
+			while fltDeckS <= objCross.fltSpanTo - 1.0:
+				var vc3Deck := objRoute.sample_point(fltDeckS)
+				fltDeckWorst = maxf(fltDeckWorst, resSettings.height(vc3Deck.x, vc3Deck.z) - (vc3Deck.y - objRoute.fltFormationDrop))
+				fltDeckS += 2.0
+		if objCross.bolTight:
+			intTight += 1
+		print("  crossing %d: %s at %.0f m over the line at %.0f m, %.0f deg, %.2f m bed to bed%s" % [intI,
+			"level" if bolLevel else "bridge %.0f to %.0f m (%.0f m)" % [objCross.fltSpanFrom, objCross.fltSpanTo, objCross.fltSpanTo - objCross.fltSpanFrom],
+			objCross.fltNewAt, objCross.fltOldAt, rad_to_deg(objCross.fltAngle), objCross.get_clearance(), " TIGHT" if objCross.bolTight else ""])
+	# Running along or beside old track: within reach of another stretch with no room for a
+	# wall between the beds, away from any crossing.
+	var fltClash := 0.0
+	var fltFlat := objRoute.fltFormationHalfWidth + objRoute.fltShoulderWidth
+	var fltS := 0.0
+	var fltWorstMeet := 0.0
+	while fltS < fltLength:
+		var vc3P := objRoute.sample_point(fltS)
+		if _level_crossing_near(objRoute, fltS) != null:
+			var vc3Fwd := objRoute.sample_forward(fltS)
+			var vc3Side := Vector3(-vc3Fwd.z, 0.0, vc3Fwd.x).normalized()
+			for fltOff: float in [0.0, 2.0, -2.0]:
+				var vc3Q := vc3P + vc3Side * fltOff
+				fltWorstMeet = maxf(fltWorstMeet, absf(resSettings.height(vc3Q.x, vc3Q.z) - (vc3P.y - objRoute.fltFormationDrop)))
+		var vc4B := objRoute.other_stretch_query(vc3P.x, vc3P.z, fltS)
+		if vc4B.x < RailRoute.FLT_REACH:
+			var fltRoom := vc4B.x - fltFlat - objRoute.flat_half_width(vc4B)
+			# Near a crossing the two beds are too close for a wall: that's the bridge or the
+			# diamond (out to where the walls fit at that angle).
+			var bolByCrossing := false
+			for intI: int in objRoute.get_crossing_count():
+				var objCross := objRoute.get_crossing(intI)
+				var fltZone := (fltFlat * 2.0 + objCross.get_clearance() / RailRoute.FLT_WALL_STEEP + 2.0) / maxf(sin(objCross.fltAngle), 0.2) + 10.0
+				if objCross.distance_from(fltS) < fltZone:
+					bolByCrossing = true
+			if not bolByCrossing and fltRoom < absf(vc3P.y - vc4B.y) / RailRoute.FLT_WALL_STEEP:
+				fltClash += 10.0
+				if _bolVerbose:
+					print("  clash at %.0f m: %.1f m from the line at %.0f m, %.1f m bed to bed" % [fltS, vc4B.x, vc4B.z, vc3P.y - vc4B.y])
+		fltS += 10.0
+	print("[route_check] %d level crossings (out of level by up to %.2f m), %d bridges (lowest %.2f m bed to bed, longest %.0f m, ground up to %.2f m from the deck's levelled ground under them); %d tight; %.0f m of line beside earlier line with no room for a wall" % [
+		intLevel, fltWorstLevel, intBridges, fltLowestBridge if intBridges > 0 else 0.0, fltLongest, fltDeckWorst if intBridges > 0 else 0.0, intTight, fltClash])
+	print("[route_check] ground over level crossings off the bed by up to %.2f m" % fltWorstMeet)
+	_expect(intTight == 0 and fltWorstLevel <= RailCrossing.FLT_LEVEL_TOLERANCE, "crossings level or bridged with full clearance")
+	_expect(fltWorstMeet <= RailCrossing.FLT_LEVEL_TOLERANCE, "ground over level crossings nearly level")
+	_expect(intBridges == 0 or fltDeckWorst < 0.05, "ground clear under the bridge decks")
+	_expect(fltClash == 0.0, "line never runs along or close beside earlier line")
+
+
+## The level crossing whose boards cover fltS (m along the line), or null.
+func _level_crossing_near(objRoute: RailRoute, fltS: float) -> RailCrossing:
+	var fltFlat := objRoute.fltFormationHalfWidth + objRoute.fltShoulderWidth
+	for intI: int in objRoute.get_crossing_count():
+		var objCross := objRoute.get_crossing(intI)
+		if objCross.enmKind == RailCrossing.Kind.LEVEL and objCross.distance_from(fltS) < fltFlat / maxf(sin(objCross.fltAngle), 0.2) + 5.0:
+			return objCross
+	return null
 
 
 ## Ground height as NoiseTerrain cells draw it: vertices every fltGrid metres on
