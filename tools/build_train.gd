@@ -1,10 +1,24 @@
 extends SceneTree
 ## Builds the placeholder train scenes, game/loco.tscn (a small tank engine) and
 ## game/carriage.tscn (a coach with a snowy roof), from simple shapes. Each is a TrainCar
-## root with plain MeshInstance3D children, so they can be changed in the editor afterwards,
-## or swapped for real models (keep the root's TrainCar script and settings).
-## Re-running this overwrites both scenes.
+## root holding a ModelSlot "Model" (ids "train/engine" and "train/carriage"), with the
+## placeholder meshes and the markers under the slot. Your own models replace the meshes
+## through the Models dock (ModelOverride); the TrainCar root, its settings and the loco's
+## Smoke stay. Re-running this overwrites both scenes.
 ## godot --headless --path . -s tools/build_train.gd
+##
+## Your own model (scenes/train/engine.glb or train/carriage.glb in your models folder):
+## - Origin: the middle of the car, at rail-top height (wheels sit on y = 0). Front is -Z.
+## - Wheels: nodes whose name starts with "Wheel" (any case), each with its origin on the
+##   axle; they spin about their own X. Radius comes from the node's mesh (half its height).
+##   Or give the model an AnimationPlayer with a "roll" animation (one turn of the driving
+##   wheels, rods and all): it is played forwards and back as the train moves.
+## - Markers (empties or any Node3D, by name), all optional; the placeholder's are used for
+##   any you leave out:
+##   SmokeMarker (engine): top of the chimney, where the smoke comes from.
+##   CouplingFront / CouplingBack: the buffer faces. Their Z distance becomes the car length.
+##   BogieFront / BogieBack: the pivots over the rails. Their Z distance is the bogie spacing.
+##   CabView (engine): a spot for a future cab camera, looking along -Z.
 
 const COL_GREEN := Color(0.13, 0.36, 0.25)
 const COL_RED := Color(0.62, 0.12, 0.1)
@@ -41,7 +55,10 @@ func _save(nodRoot: Node3D, strPath: String) -> int:
 # ---------------------------------------------------------------- loco (front is -Z)
 
 func _build_loco() -> Node3D:
-	var nodRoot := _car("Loco", 12.0, 7.0, 0.75)
+	var nodCar := _car("Loco", 12.0, 7.0, 0.75)
+	var nodRoot := _slot(nodCar, "train/engine", 12.0, 7.0)
+	_marker(nodRoot, "SmokeMarker", Vector3(0, 4.15, -4.6))
+	_marker(nodRoot, "CabView", Vector3(0, 2.9, 1.9))
 	_box(nodRoot, "Frame", Vector3(2.3, 0.35, 11.0), Vector3(0, 1.15, 0), COL_BLACK)
 	_box(nodRoot, "FrontBeam", Vector3(2.7, 0.5, 0.25), Vector3(0, 1.1, -5.6), COL_RED)
 	_box(nodRoot, "RearBeam", Vector3(2.7, 0.5, 0.25), Vector3(0, 1.1, 5.6), COL_RED)
@@ -87,14 +104,18 @@ func _build_loco() -> Node3D:
 	nodSmoke.name = "Smoke"
 	nodSmoke.set_script(load("res://game/engine_smoke.gd"))
 	nodSmoke.position = Vector3(0, 4.15, -4.6)
-	nodRoot.add_child(nodSmoke)
-	return nodRoot
+	nodCar.add_child(nodSmoke)
+	# With your own engine, the smoke moves to its SmokeMarker.
+	var dicAttach: Dictionary[NodePath, String] = {NodePath("../Smoke"): "SmokeMarker"}
+	nodRoot.set("dicAttach", dicAttach)
+	return nodCar
 
 
 # ---------------------------------------------------------------- carriage (front is -Z)
 
 func _build_carriage() -> Node3D:
-	var nodRoot := _car("Carriage", 14.0, 9.5, 0.45)
+	var nodCar := _car("Carriage", 14.0, 9.5, 0.45)
+	var nodRoot := _slot(nodCar, "train/carriage", 14.0, 9.5)
 	_box(nodRoot, "Underframe", Vector3(2.4, 0.3, 13.4), Vector3(0, 1.15, 0), COL_BLACK)
 	for fltZ: float in [-6.85, 6.85]:
 		for fltX: float in [-0.85, 0.85]:
@@ -112,7 +133,7 @@ func _build_carriage() -> Node3D:
 		for fltX: float in [-0.75, 0.75]:
 			for fltDz: float in [-0.9, 0.9]:
 				_wheel(nodRoot, 0.45, Vector3(fltX, 0.45, fltZ + fltDz), COL_BLACK)
-	return nodRoot
+	return nodCar
 
 
 # ---------------------------------------------------------------- helpers
@@ -125,6 +146,28 @@ func _car(strName: String, fltLength: float, fltBogies: float, fltWheel: float) 
 	nodRoot.set("fltBogieSpacing", fltBogies)
 	nodRoot.set("fltWheelRadius", fltWheel)
 	return nodRoot
+
+
+## The ModelSlot under a car that holds its placeholder meshes, with the coupling and bogie
+## markers (your model's own markers of the same names win).
+func _slot(nodCar: Node3D, strId: String, fltLength: float, fltBogies: float) -> Node3D:
+	var nodSlot := Node3D.new()
+	nodSlot.name = "Model"
+	nodSlot.set_script(load("res://addons/model_override/model_slot.gd"))
+	nodSlot.set("strModelId", strId)
+	nodCar.add_child(nodSlot)
+	_marker(nodSlot, "CouplingFront", Vector3(0, 1.1, -fltLength * 0.5))
+	_marker(nodSlot, "CouplingBack", Vector3(0, 1.1, fltLength * 0.5))
+	_marker(nodSlot, "BogieFront", Vector3(0, 0, -fltBogies * 0.5))
+	_marker(nodSlot, "BogieBack", Vector3(0, 0, fltBogies * 0.5))
+	return nodSlot
+
+
+func _marker(nodParent: Node3D, strName: String, vc3At: Vector3) -> void:
+	var nodMarker := Marker3D.new()
+	nodMarker.name = strName
+	nodMarker.position = vc3At
+	nodParent.add_child(nodMarker)
 
 
 func _material(colAlbedo: Color, bolGlow: bool) -> StandardMaterial3D:
