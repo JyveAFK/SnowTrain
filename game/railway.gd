@@ -17,8 +17,21 @@ extends Node3D
 ## Where the line crosses itself (RailCrossing) it draws the bridge or level crossing near
 ## the train (Crossing nodes) in the same way.
 ##
+## Junctions: the sidings and passing loops the route plans (RailBranch) are drawn near the
+## train too, each with a signal (ModelOverride id junction/signal) before its points showing
+## which way they are set. The picks are kept here in dicPoints (the Train's path reads them).
+##
+## Tunnels (RailTunnel) are drawn near the train as Tunnel nodes (lining and two portals);
+## the portals cut the ground away over their mouths (TunnelPortal.push_cutouts() on the
+## terrain's material). While the camera is inside a tunnel the WorldEnvironment's ambient
+## light is turned down (fltTunnelDark), so it's dark in there.
+##
 ## Chunks are built from world positions and placed in scene space, so they follow the
 ## terrain's floating origin.
+
+const STR_SIGNAL := "junction/signal"
+## Metres from the main line's centre line to a junction signal.
+const FLT_SIGNAL_OUT := 3.6
 
 ## Sent once the first stretch of line is planned and the train can be placed.
 signal route_ready
@@ -26,6 +39,8 @@ signal route_ready
 signal station_shown(nodStation: Station)
 
 @export var nodTerrain: NoiseTerrain
+## Optional: dimmed while the camera is inside a tunnel.
+@export var nodEnvironment: WorldEnvironment
 
 @export_group("Route")
 ## Same seed, same line.
@@ -55,6 +70,10 @@ signal station_shown(nodStation: Station)
 @export var fltYardWidth: float = 24.0
 ## Metres along the line within which stations are drawn, ahead of and behind the train.
 @export var fltStationDrawAhead: float = 4000.0
+
+@export_group("Tunnels")
+## Share of the ambient light taken away deep inside a tunnel.
+@export_range(0.0, 1.0) var fltTunnelDark: float = 0.8
 
 @export_group("Ground beside the track")
 ## Extra flat ground beyond the ballast (m each side); keep it at least one terrain vertex
@@ -89,9 +108,18 @@ var intPlanToStation := 0
 ## Metres planned so far while starting up, and how far it is going (for a loading read-out).
 var fltStartPlanned := 0.0
 var fltStartTarget := 0.0
+## The player's picks at the points: Vector2i(branch, end) -> true to take the branch
+## (end 0: where it leaves the main line, 1: where a loop comes back in). Shared with the
+## Train's path.
+var dicPoints := {}
 
 var _dicStations := {} # int station index -> Station
 var _dicCrossings := {} # int crossing index -> Crossing
+var _dicBranches := {} # int branch index -> Node3D (its track and signals)
+var _dicTunnels := {} # int tunnel index -> Tunnel
+var _fltAmbientBase := -1.0 # The environment's own ambient light energy.
+var _fltDark := 0.0 # 0 outside, 1 deep in a tunnel (eased).
+var _dicBranchAt := {} # int branch index -> Vector2 world x, z of its node's origin
 var _intPlanTask := -1 # WorkerThreadPool task planning the first stretch.
 
 var _dicChunks := {} # int chunk index -> MeshInstance3D
@@ -187,7 +215,7 @@ func is_planning_start() -> bool:
 	return _intPlanTask >= 0
 
 
-func _process(_fltDelta: float) -> void:
+func _process(fltDelta: float) -> void:
 	if _intPlanTask >= 0 and WorkerThreadPool.is_task_completed(_intPlanTask):
 		WorkerThreadPool.wait_for_task_completion(_intPlanTask)
 		_intPlanTask = -1
@@ -202,6 +230,10 @@ func _process(_fltDelta: float) -> void:
 	_stream_chunks()
 	_stream_stations()
 	_stream_crossings()
+	_stream_branches()
+	_show_points()
+	_stream_tunnels()
+	_tunnel_light(fltDelta)
 	var vc2Origin := nodTerrain.get_origin()
 	if vc2Origin != _vc2LastOrigin:
 		_vc2LastOrigin = vc2Origin
@@ -211,6 +243,10 @@ func _process(_fltDelta: float) -> void:
 			_place_station(_dicStations[intKey])
 		for intKey: int in _dicCrossings:
 			_place_crossing(_dicCrossings[intKey])
+		for intKey: int in _dicBranches:
+			_place_branch(intKey)
+		for intKey: int in _dicTunnels:
+			_place_tunnel(_dicTunnels[intKey])
 
 
 ## The Station node for a station index, or null when it isn't drawn now.
@@ -268,6 +304,147 @@ func _stream_crossings() -> void:
 func _place_crossing(nodCrossing: Crossing) -> void:
 	var vc2Origin := nodTerrain.get_origin()
 	nodCrossing.global_position = Vector3(nodCrossing.vc2At.x - vc2Origin.x, 0.0, nodCrossing.vc2At.y - vc2Origin.y)
+
+
+## Lays out sidings and loops near the train (track, buffer stop, signals) and drops ones far
+## away (one a frame).
+func _stream_branches() -> void:
+	for intKey: int in _dicBranches.keys():
+		var objOld := objRoute.get_branch(intKey)
+		if objOld.get_main_end() < fltFocus - fltDrawBehind - 500.0 or objOld.fltJoinAt > fltFocus + fltDrawAhead + 500.0:
+			_dicBranches[intKey].queue_free()
+			_dicBranches.erase(intKey)
+			_dicBranchAt.erase(intKey)
+	for intI: int in objRoute.get_branch_count():
+		var objBranch := objRoute.get_branch(intI)
+		if objBranch.fltJoinAt > fltFocus + fltDrawAhead:
+			break
+		if _dicBranches.has(intI) or objBranch.get_main_end() < fltFocus - fltDrawBehind or not objBranch.is_ready():
+			continue
+		_build_branch(objBranch)
+		return
+
+
+func _build_branch(objBranch: RailBranch) -> void:
+	var vc3At := objBranch.sample_point(objBranch.fltLength * 0.5)
+	var vc2At := Vector2(vc3At.x, vc3At.z)
+	var nodBranch := Node3D.new()
+	nodBranch.name = "Branch%d" % objBranch.intIndex
+	var bolSiding := objBranch.enmKind == RailBranch.Kind.SIDING
+	var fltS := 0.0
+	while fltS < objBranch.fltLength - 0.01:
+		var fltTo := minf(fltS + fltChunkLength, objBranch.fltLength)
+		var mshChunk := MeshInstance3D.new()
+		mshChunk.mesh = TrackMesh.build(objBranch, fltS, fltTo, vc2At, matBallast, matSleeper, matRail, false, bolSiding and fltTo >= objBranch.fltLength - 0.01)
+		nodBranch.add_child(mshChunk)
+		fltS = fltTo
+	# Signals: before the points where the branch leaves (facing trains going forwards), and
+	# for a loop past where it comes back in (facing trains going backwards). On the side away
+	# from the branch.
+	_add_signal(nodBranch, vc2At, objBranch.fltJoinAt - 25.0, -objBranch.intSide, 1, Vector2i(objBranch.intIndex, 0))
+	if not bolSiding:
+		_add_signal(nodBranch, vc2At, objBranch.get_rejoin_at() + 25.0, -objBranch.intSide, -1, Vector2i(objBranch.intIndex, 1))
+	add_child(nodBranch)
+	_dicBranches[objBranch.intIndex] = nodBranch
+	_dicBranchAt[objBranch.intIndex] = vc2At
+	_place_branch(objBranch.intIndex)
+
+
+## A signal at main-line distance fltS, on intOnSide of the main line, facing trains coming
+## along it going intFacing (1 forwards).
+func _add_signal(nodBranch: Node3D, vc2At: Vector2, fltS: float, intOnSide: int, intFacing: int, vc2iPoints: Vector2i) -> void:
+	var nodSignal := ModelOverride.instantiate(STR_SIGNAL)
+	if nodSignal == null:
+		return
+	var vc3Fwd := objRoute.sample_forward(fltS)
+	var vc3Flat := Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized()
+	var vc3Right := Vector3(-vc3Flat.z, 0.0, vc3Flat.x)
+	var vc3Pos := objRoute.sample_point(fltS) + vc3Right * (FLT_SIGNAL_OUT * float(intOnSide)) - Vector3(vc2At.x, 0.0, vc2At.y)
+	# -Z faces the train coming towards it.
+	nodSignal.transform = Transform3D(Basis.looking_at(-vc3Flat * float(intFacing), Vector3.UP), vc3Pos) * nodSignal.transform
+	nodSignal.set_meta("points", vc2iPoints)
+	# The branch is on the train's left or right as it comes up to the points.
+	nodSignal.set_meta("branch_side", -intOnSide * intFacing)
+	nodBranch.add_child(nodSignal)
+
+
+## Shows each drawn signal's lamp for the way its points are set.
+func _show_points() -> void:
+	for intKey: int in _dicBranches:
+		for nodChild: Node in (_dicBranches[intKey] as Node3D).get_children():
+			if not nodChild.has_meta("points"):
+				continue
+			var bolBranch := bool(dicPoints.get(nodChild.get_meta("points"), false))
+			var intSide := int(nodChild.get_meta("branch_side"))
+			_show_lamp(nodChild, "Straight", not bolBranch)
+			_show_lamp(nodChild, "BranchLeft", bolBranch and intSide < 0)
+			_show_lamp(nodChild, "BranchRight", bolBranch and intSide > 0)
+
+
+static func _show_lamp(nodSignal: Node, strName: String, bolOn: bool) -> void:
+	var nodLamp := nodSignal.find_child(strName, true, false) as Node3D
+	if nodLamp != null and nodLamp.visible != bolOn:
+		nodLamp.visible = bolOn
+
+
+func _place_branch(intKey: int) -> void:
+	var vc2At: Vector2 = _dicBranchAt[intKey]
+	var vc2Origin := nodTerrain.get_origin()
+	(_dicBranches[intKey] as Node3D).global_position = Vector3(vc2At.x - vc2Origin.x, 0.0, vc2At.y - vc2Origin.y)
+
+
+## Lays out tunnels near the train and drops ones far away (one a frame), and keeps the
+## ground cut away over the nearest portals.
+func _stream_tunnels() -> void:
+	for intKey: int in _dicTunnels.keys():
+		var objOld := objRoute.get_tunnel(intKey)
+		if objOld.fltTo < fltFocus - fltDrawBehind - 500.0 or objOld.fltFrom > fltFocus + fltDrawAhead + 500.0:
+			_dicTunnels[intKey].queue_free()
+			_dicTunnels.erase(intKey)
+	for intI: int in objRoute.get_tunnel_count():
+		var objTunnel := objRoute.get_tunnel(intI)
+		if objTunnel.fltFrom > fltFocus + fltDrawAhead:
+			break
+		if _dicTunnels.has(intI) or objTunnel.fltTo < fltFocus - fltDrawBehind or objTunnel.fltTo + 20.0 > objRoute.get_length():
+			continue
+		var nodTunnel := Tunnel.new()
+		nodTunnel.build(objRoute, objTunnel)
+		add_child(nodTunnel)
+		_dicTunnels[intI] = nodTunnel
+		_place_tunnel(nodTunnel)
+		break
+	var matGround := nodTerrain.terrain_material as ShaderMaterial
+	var camNow := get_viewport().get_camera_3d()
+	if matGround != null:
+		TunnelPortal.push_cutouts([matGround] as Array[ShaderMaterial], camNow.global_position if camNow != null else Vector3.ZERO)
+
+
+func _place_tunnel(nodTunnel: Tunnel) -> void:
+	var vc2Origin := nodTerrain.get_origin()
+	nodTunnel.global_position = Vector3(nodTunnel.vc2At.x - vc2Origin.x, 0.0, nodTunnel.vc2At.y - vc2Origin.y)
+
+
+## How deep inside a tunnel the camera is: 0 outside or near a portal, up to 1 well inside.
+func camera_in_tunnel() -> float:
+	var camNow := get_viewport().get_camera_3d()
+	if camNow == null or objRoute == null:
+		return 0.0
+	var vc3World := nodTerrain.to_world(camNow.global_position)
+	var vc4Q := objRoute.track_query(vc3World.x, vc3World.z)
+	if vc4Q.x > Tunnel.FLT_HALF_WIDTH + 1.0 or vc3World.y > vc4Q.y + Tunnel.FLT_WALL_TOP + Tunnel.FLT_HALF_WIDTH + 1.0:
+		return 0.0
+	return smoothstep(2.0, 40.0, objRoute.tunnel_inside(vc4Q.z))
+
+
+## Dims the ambient light while the camera is in a tunnel.
+func _tunnel_light(fltDelta: float) -> void:
+	if nodEnvironment == null or nodEnvironment.environment == null:
+		return
+	var envWorld := nodEnvironment.environment
+	if _fltAmbientBase < 0.0:
+		_fltAmbientBase = envWorld.ambient_light_energy
+	_fltDark = move_toward(_fltDark, camera_in_tunnel(), fltDelta * 1.5)
+	envWorld.ambient_light_energy = _fltAmbientBase * (1.0 - fltTunnelDark * _fltDark)
 
 
 ## World position -> scene position (they differ after the terrain's origin shifts).

@@ -22,7 +22,7 @@ full), chase camera distance, detail, the read-out and fullscreen. Choices are s
 
 **Driving:** W / Up raises the lever (more power), S / Down lowers it (less power, then the
 brakes once past coast), X sets it to coast, Space holds the brakes on gently, F changes
-direction when stopped, **R** goes back to the last station you called at (after a
+direction when stopped, A / D set the points ahead (see Junctions), **R** goes back to the last station you called at (after a
 "Back to <station>?" card; Esc or Keep driving to stay). The train has weight: it takes a while to get going, slows on climbs,
 runs on downhill and keeps to about 80 km/h on its own. It never derails.
 
@@ -55,10 +55,31 @@ world, so they trail back over the carriages.
 
 ![Working hard (puffs from a standing loco, for the shot)](docs/smoke_working.jpg)
 
-**Camera:** right mouse held to swing round the train (it drifts back behind when you let
-go; V keeps your view), mouse wheel closer / further. C swaps to the fly camera (right mouse
-or Tab to look, WASD to fly, Q / E down / up, Shift fast, wheel for fly speed) and back.
-**[** and **]** move the drawn snow line down / up 25 m.
+**Camera:** **C** cycles the views: chase (behind and above) -> front of the train looking
+ahead -> back of the train looking back -> free flight -> chase. In the chase view, hold the
+right mouse to swing right round the train (it pivots on the middle of the train, keeps the
+same distance all the way round and drifts back behind when you let go; V keeps your view),
+mouse wheel closer / further. In the front and back views the right mouse looks about. Free
+flight: right mouse or Tab to look, WASD to fly, Q / E down / up, Shift fast, wheel for fly
+speed. **[** and **]** move the drawn snow line down / up 25 m.
+
+**Dials:** beside the card at the bottom, a speed dial (0 to 100 km/h, a red mark at the
+train's top speed, the lever's power or braking as a coloured arc) and a slope gauge (the
+ground tilted ten times over under a little train, with "uphill 2.1%" or "downhill" below).
+
+**Junctions:** some stations stand on a dead-end **siding** beside the main line, and some
+stretches between stations have a **passing loop**. The card says when points are coming
+("Points in 300 m, set for straight on · A / D: left / right"); **A** / **Left** sets them
+for the left-hand track, **D** / **Right** for the right (press the same again for straight
+on). They lock 40 m before the train reaches them. Drive into a siding, call at its station,
+then stop at the buffer stop, press F and back out; once the whole train is back on the main
+line the points go back to straight and you drive on. A loop simply rejoins the main line
+further along. A signal by each set of points shows which way they are set.
+
+**Tunnels:** where the line would need a cutting deeper than about 12 m for 100 m or more,
+it goes through a tunnel instead: the mountain is left whole above it, with a stone portal
+at each end. It gets darker inside, and the chase camera follows the train in along the
+middle of the tunnel.
 
 ![Behind the train](docs/train_chase.jpg)
 ![From the side](docs/train_side.jpg)
@@ -232,6 +253,34 @@ the ground, never over the lower track), `bridge/abutment` (each end) and
 
 ![A placeholder bridge carrying the line over itself (deep gorges, seed 3, 12.3 km)](docs/bridge_over_line.jpg)
 
+**Junctions** (`game/rail_branch.gd`, a `RailBranch`): a branch is laid beside the main
+line on the same bed, 5 m to one side, easing out over 80 m (`FLT_TURNOUT`) from the
+points. Its distance is measured along the main line (from where it leaves), so the planner
+never plans branches separately. Siding stations (`fltSidingShare`, about a third of the
+stations after the first) get a siding from 100 m before the platform to 25 m past it, with
+a buffer stop 2 m short of its end, and the platform on the far side. Passing loops
+(`fltLoopShare`, about half the gaps) are 420 m long, where the main line bends no tighter
+than 500 m, 500 m clear of the last station and 250 m clear of the next one's points. The
+ground is levelled wider under them. `RailRoute.cross()` says where the train goes from one
+piece of track to the next, given how the points are set; the train follows a `TrainPath`
+(`game/train_path.gd`), a chain of pieces laid 40 m ahead of the leading end and kept 80 m
+behind, so backing up goes back the way it came. The Railway draws each branch with
+`TrackMesh` (with the buffer stop) and puts a signal by each set of points through
+ModelOverride (id `junction/signal`, children `Straight`, `BranchLeft`, `BranchRight` lit by
+the setting; placeholder by `tools/build_junction.gd`).
+
+**Tunnels** (`game/tunnel/`): as each bed is laid, `RailRoute._follow_tunnel()` looks for a
+run of 100 m or more where the natural ground is at least 12 m (`FLT_TUNNEL_COVER`) above the
+bed on the centre line and nearly that 7 m either side; it becomes a `RailTunnel` if it is
+150 m clear of stations, branches, crossings and old track. The ground is left natural over
+it, with a cutting face rising from each portal. A `Tunnel` node draws the lining (a
+horseshoe, dark stone) and a `TunnelPortal` at each end (ModelOverride id `tunnel/portal`,
+placeholder by `tools/build_tunnel.gd`; origin at rail-top height in the middle of the
+opening, -Z into the hill). The terrain shader cuts the ground out of the opening with
+`shaders/tunnel_cutout.gdshaderinc`, from JyveAFK/TerrainTunnel, fed by
+`TunnelPortal.push_cutouts()`. The ambient light dims (`fltTunnelDark` on the Railway) while
+the camera is in a tunnel.
+
 **The train** (`game/train.gd`, sums in `game/train_drive.gd`) is placed by distance along
 the line: each car sits on its two bogie points, so it turns and tilts with the track, and the
 wheels turn. The loco and carriage are simple shapes made by `tools/build_train.gd`, inside a
@@ -255,12 +304,18 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   level and straight or gently curved, yards levelled with no trees, spacing), that the ground is
   levelled under it and free of trees, that the ground as the terrain cells draw it stays
   clear of the sleepers (prints how steep and how sharply bent the earthwork sides get), that it goes somewhere,
-  that each crossing of itself is level or a bridge with full clearance (ground clear under the
+  that tunnels leave the mountain whole above them with cover over the crown, that each crossing of itself is level or a bridge with full clearance (ground clear under the
   decks, never running close beside earlier line), and drives a train along it
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
   --verbose --every=500` for a profile along the line.
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned
   before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails.
+- `camera_check.gd`: C cycles chase -> front -> rear -> fly -> chase; the chase view swung right
+  round the train keeps its distance, looks at the train and keeps every car in view.
+- `junction_check.gd`: counts sidings and passing loops on the route and checks the train's
+  path through each; then, in the main scene, drives into a siding, calls at its station,
+  backs out, drives on, and through a passing loop (`-- --seed=3 --km=40 --route-only`).
+- `build_junction.gd` / `build_tunnel.gd`: rebuild the signal and tunnel portal placeholders.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.
 - `journey_check.gd`: stations and saving in the main scene, with its own save file: a new

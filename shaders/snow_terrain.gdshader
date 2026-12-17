@@ -17,12 +17,16 @@ shader_type spatial;
 // Beside the railway, COLOR.r (moisture) drops below 0.43 (SnowMountainSettings.moisture()):
 // that band is drawn as trodden, grey snow (dirt and gravel below the snow line).
 //
+// Over tunnel portals the ground is cut away (tunnel_cutout.gdshaderinc, from TerrainTunnel).
+//
 // The snow and grass patterns are read at the true world position (world_origin, wrapped
 // every PATTERN_WRAP metres, which all their scales divide), so they don't jump when the
 // floating origin moves.
 
 #include "res://addons/noise_terrain/shaders/clouds.gdshaderinc"
 #include "res://addons/noise_terrain/shaders/tree_fade.gdshaderinc"
+// Tunnel portals: the ground over each mouth is cut away (TunnelPortal fills the uniforms).
+#include "res://shaders/tunnel_cutout.gdshaderinc"
 
 uniform sampler2D detail_noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -117,6 +121,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (tunnel_cut(world_pos)) {
+		discard;
+	}
 	vec3 n = normalize(world_normal);
 	vec2 xz = world_pos.xz + mod(world_origin, vec2(PATTERN_WRAP));
 	float dist = length(VERTEX);

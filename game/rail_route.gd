@@ -1,5 +1,5 @@
 class_name RailRoute
-extends RefCounted
+extends RailTrack
 ## One endless railway line through the mountains, planned a little at a time ahead of the
 ## train from the ground height alone, so the same seed always gives the same line.
 ##
@@ -37,6 +37,22 @@ extends RefCounted
 ## one keeps its bed supported by a steep wall, except where the lower one passes under it,
 ## which is where the bridge goes.
 ##
+## Junctions (RailBranch): now and then a station is a siding station: its platform is
+## beside a dead-end siding that leaves the main line at a set of points a little before it
+## (the player picks left or right there going forwards, drives in, calls, and backs out).
+## Between stations there is sometimes a passing loop: a second track beside the main line
+## for a few hundred metres, with points at both ends. Both are planned beside the main line
+## on its bed, so the planner places them without changing where the line goes; the ground is
+## levelled wider on their side (flat_half_width()). piece_extent() and cross() say how the
+## tracks join, for the Train's path.
+##
+## Tunnels (RailTunnel): where the natural ground stays FLT_TUNNEL_COVER metres or more over
+## the bed for FLT_TUNNEL_MIN metres, the line goes through a tunnel instead of a deep
+## cutting: shape_ground() leaves the mountain whole over it, with a steep face at each
+## portal (FLT_PORTAL_FACE) rising from the approach cutting. Tunnels keep FLT_TUNNEL_CLEAR
+## metres from stations, sidings, loops and crossings; later stretches of line may pass over
+## them without a bridge (old track in a tunnel doesn't count as track near the surface).
+##
 ## All distances are along the line, in metres from the start (the buffer stop) at 0.
 ## Positions are world positions (NoiseTerrain world, not scene, coordinates).
 ## bed_query(), shape_ground() and keeps_trees_off() are safe on any thread.
@@ -57,6 +73,29 @@ const INT_STATION_TAIL := 2 # Nodes past a platform that must be planned before 
 const INT_LEVEL_LEAD := 10 # Nodes before a platform over which the bed eases to level.
 const FLT_LEVEL_EASE := 0.0036 # Most the grade changes per node there (a little quicker than usual).
 const FLT_FIRST_PLATFORM := 15.0 # m from the buffer stop to the first platform.
+## Siding stations: metres of siding before the platform (after the points have eased it out)
+## and past it to the buffer stop.
+const FLT_SIDING_LEAD := 20.0
+const FLT_SIDING_TAIL := 25.0
+## Passing loops: length (m), and where to look for one (m past the last station's end).
+const FLT_LOOP_LENGTH := 420.0
+const FLT_LOOP_AFTER := 500.0
+## Least room (m) left between a loop's end and the next station's points.
+const FLT_LOOP_ROOM := 250.0
+const INT_BRANCH_STRIDE := 5 # Floats per branch range: join at, end, side, spacing, loop (1 or 0).
+const INT_STATION_STRIDE := 4 # Floats per station range: start, end, side, extra yard width.
+## Tunnels: least natural ground over the bed (m) on the centre line (and 80% of it
+## FLT_TUNNEL_SIDE metres either side), shortest tunnel (m), how steeply the ground rises
+## from the cutting floor at a portal (rise over run), and room kept from stations, branches
+## and crossings (m).
+const FLT_TUNNEL_COVER := 12.0
+const FLT_TUNNEL_SIDE := 7.0
+const FLT_TUNNEL_MIN := 100.0
+const FLT_PORTAL_FACE := 2.5
+const FLT_TUNNEL_CLEAR := 150.0
+## Old track more than this far (m) inside a tunnel is not track near the surface for the
+## planner (a later stretch may cross over it with no bridge).
+const FLT_TUNNEL_BURIED := 20.0
 const FLT_SITE_SEARCH := 1500.0 # m past the wanted spot that a good site is looked for, then a fair one.
 ## Segments further apart than this (nodes along the line) are separate stretches of track
 ## (the line passing near itself); nearer ones are the same stretch. The line can't bend back
@@ -116,6 +155,10 @@ var fltStationSpacingMin := 1500.0
 var fltStationSpacingMax := 3500.0
 var fltPlatformLength := 120.0
 var fltYardWidth := 24.0
+## Share of stations (after the first) that are siding stations, and of the gaps between
+## stations that get a passing loop.
+var fltSidingShare := 0.35
+var fltLoopShare := 0.5
 
 var _vc2Pos := PackedVector2Array()
 var _fltHeading := PackedFloat32Array() # Radians; direction = (cos, sin) in (x, z).
@@ -137,6 +180,17 @@ var _intNextSite := 0 # First node not yet looked at as a platform start.
 var _rngStations := RandomNumberGenerator.new()
 var _arrPending: Array[RailCrossing] = [] # Found, newer bed not yet laid far enough past.
 var _arrCrossings: Array[RailCrossing] = [] # Finished, in the order found.
+var _arrBranches: Array[RailBranch] = []
+## Join at, end, side, spacing, loop for each branch, for the ground queries on other threads
+## (never changed once stored; a new array replaces it).
+var _fltBranchRanges := PackedFloat32Array()
+var _fltNextLoopAt := INF # Main-line distance from which a passing loop is looked for.
+var _fltLoopBefore := 0.0 # And by when it must end.
+var _arrTunnels: Array[RailTunnel] = []
+## From, to for each tunnel, for the ground queries on other threads (never changed once
+## stored; a new array replaces it).
+var _fltTunnelRanges := PackedFloat32Array()
+var _intRunStart := -1 # First node of the deep stretch being followed, or -1.
 
 
 ## Picks a flat spot near vc2Near (world x, z) and a heading along the valley, and lays the
@@ -225,6 +279,7 @@ func plan_step() -> void:
 		_add_node(vc2P, fltA, fltK)
 		_find_crossings(_vc2Pos.size() - 1)
 	_look_for_station()
+	_look_for_loop()
 	_lay_beds()
 
 
@@ -309,8 +364,102 @@ func _lay_beds() -> void:
 		if intI > 0:
 			_register_segment(intI - 1)
 		_mtxLock.unlock()
+		_follow_tunnel(intI)
 	while not _arrPending.is_empty() and _fltBed.size() - 1 >= ceili(_arrPending[0].fltNewAt / FLT_STEP) + INT_SPAN_WAIT:
 		_finish_crossing(_arrPending.pop_front())
+
+
+## Follows deep stretches as the bed is laid: a stretch deep enough all along, long enough
+## and clear of everything else becomes a tunnel.
+func _follow_tunnel(intI: int) -> void:
+	if intI > 0 and _deep_enough(intI):
+		if _intRunStart < 0:
+			_intRunStart = intI
+		return
+	if _intRunStart < 0:
+		return
+	var fltFrom := float(_intRunStart) * FLT_STEP
+	var fltTo := float(intI - 1) * FLT_STEP
+	_intRunStart = -1
+	if fltTo - fltFrom < FLT_TUNNEL_MIN or not _tunnel_clear(fltFrom, fltTo):
+		return
+	var objTunnel := RailTunnel.new()
+	objTunnel.intIndex = _arrTunnels.size()
+	objTunnel.fltFrom = fltFrom
+	objTunnel.fltTo = fltTo
+	_arrTunnels.append(objTunnel)
+	_mtxLock.lock()
+	var fltNew := _fltTunnelRanges.duplicate()
+	fltNew.append_array([fltFrom, fltTo])
+	_fltTunnelRanges = fltNew
+	_mtxLock.unlock()
+	print("[RailRoute] tunnel %.0f m long at %.0f m" % [fltTo - fltFrom, fltFrom])
+
+
+## Natural ground at least FLT_TUNNEL_COVER over the bed at node intI (80% of it either side).
+func _deep_enough(intI: int) -> bool:
+	var fltBed := _fltBed[intI]
+	if _fltGround[intI] - fltBed < FLT_TUNNEL_COVER:
+		return false
+	var vc2Side := Vector2(-sin(_fltHeading[intI]), cos(_fltHeading[intI])) * FLT_TUNNEL_SIDE
+	return _ground(_vc2Pos[intI] + vc2Side) - fltBed >= FLT_TUNNEL_COVER * 0.8 \
+			and _ground(_vc2Pos[intI] - vc2Side) - fltBed >= FLT_TUNNEL_COVER * 0.8
+
+
+## No station, siding, loop or crossing within FLT_TUNNEL_CLEAR of fltFrom to fltTo, and no
+## older track near it.
+func _tunnel_clear(fltFrom: float, fltTo: float) -> bool:
+	var fltLo := fltFrom - FLT_TUNNEL_CLEAR
+	var fltHi := fltTo + FLT_TUNNEL_CLEAR
+	for objStation: RailStation in _arrStations:
+		if objStation.fltEnd + FLT_STATION_TAPER > fltLo and objStation.fltStart - FLT_STATION_TAPER < fltHi:
+			return false
+	for objBranch: RailBranch in _arrBranches:
+		if objBranch.get_main_end() > fltLo and objBranch.fltJoinAt < fltHi:
+			return false
+	for arrList: Array[RailCrossing] in [_arrCrossings, _arrPending]:
+		for objCross: RailCrossing in arrList:
+			for fltAt: float in [objCross.fltNewAt, objCross.fltOldAt]:
+				if fltAt > fltLo and fltAt < fltHi:
+					return false
+	var intFrom := floori(fltFrom / FLT_STEP)
+	for intJ: int in range(intFrom, ceili(fltTo / FLT_STEP) + 1, 3):
+		if _near_old_track(_vc2Pos[intJ], intFrom - INT_STRETCH_GAP):
+			return false
+	return true
+
+
+## Metres inside a tunnel from its nearer portal at main-line distance fltAlong, or a
+## negative number outside every tunnel. Safe on any thread.
+func tunnel_inside(fltAlong: float) -> float:
+	_mtxLock.lock()
+	var fltRanges := _fltTunnelRanges
+	_mtxLock.unlock()
+	var intCount := floori(float(fltRanges.size()) * 0.5)
+	if intCount == 0:
+		return -1.0
+	var intLo := _last_at_or_before(fltRanges, 2, intCount, fltAlong)
+	if intLo < 0:
+		return -1.0
+	return minf(fltAlong - fltRanges[intLo * 2], fltRanges[intLo * 2 + 1] - fltAlong)
+
+
+## True when track at fltAlong with its bed at fltBed is deep in a tunnel, at least
+## FLT_TUNNEL_COVER under a bed at fltOtherBed: then it doesn't count as track near the other
+## (a later stretch may pass over it with no bridge, and neither shapes the other's ground).
+func _buried(fltAlong: float, fltBed: float, fltOtherBed: float) -> bool:
+	return fltOtherBed - fltBed >= FLT_TUNNEL_COVER and tunnel_inside(fltAlong) > FLT_TUNNEL_BURIED
+
+
+## Number of tunnels planned so far, in order along the line.
+func get_tunnel_count() -> int:
+	return _arrTunnels.size()
+
+
+func get_tunnel(intIndex: int) -> RailTunnel:
+	if intIndex < 0 or intIndex >= _arrTunnels.size():
+		return null
+	return _arrTunnels[intIndex]
 
 
 ## 2 when node intI is along a platform (or just past either end), 1 in the INT_LEVEL_LEAD
@@ -399,13 +548,87 @@ func _add_station(fltStart: float, vc2Mid: Vector2, fltA: float) -> void:
 	var fltLeft := absf(_ground(vc2Mid - vc2Right) - fltG) + absf(_ground(vc2Mid - vc2Right * 1.6) - fltG)
 	objStation.intSide = 1 if fltRight <= fltLeft else -1
 	objStation.strName = RailStation.make_name(intSeed, objStation.intIndex)
+	var fltExtra := 0.0
+	var rngKind := RandomNumberGenerator.new()
+	rngKind.seed = hash(Vector3i(intSeed, objStation.intIndex, 911))
+	if objStation.intIndex > 0 and rngKind.randf() < fltSidingShare:
+		# A siding station: the platform is beside a siding on the platform side.
+		var objBranch := _add_branch(RailBranch.Kind.SIDING, objStation.intSide,
+				fltStart - RailBranch.FLT_TURNOUT - FLT_SIDING_LEAD, objStation.fltEnd + FLT_SIDING_TAIL)
+		objBranch.intStation = objStation.intIndex
+		objStation.intBranch = objBranch.intIndex
+		objStation.fltTrackOffset = objBranch.fltJoinAt
+		fltExtra = RailBranch.FLT_SPACING
 	_arrStations.append(objStation)
 	_fltNextStationAt = objStation.fltEnd + _rngStations.randf_range(fltStationSpacingMin, fltStationSpacingMax)
+	# Maybe a passing loop before the next station.
+	_fltNextLoopAt = INF
+	if objStation.intIndex > 0 and rngKind.randf() < fltLoopShare:
+		_fltNextLoopAt = objStation.fltEnd + FLT_LOOP_AFTER
+		_fltLoopBefore = _fltNextStationAt - RailBranch.FLT_TURNOUT - FLT_SIDING_LEAD - FLT_LOOP_ROOM
 	_mtxLock.lock()
 	var fltNew := _fltStationRanges.duplicate()
-	fltNew.append_array([objStation.fltStart, objStation.fltEnd, float(objStation.intSide)])
+	fltNew.append_array([objStation.fltStart, objStation.fltEnd, float(objStation.intSide), fltExtra])
 	_fltStationRanges = fltNew
 	_mtxLock.unlock()
+
+
+## Adds a branch beside the main line from main-line distance fltFrom (the points) to fltTo.
+func _add_branch(enmKind: RailBranch.Kind, intOnSide: int, fltFrom: float, fltTo: float) -> RailBranch:
+	var objBranch := RailBranch.new(self)
+	objBranch.intIndex = _arrBranches.size()
+	objBranch.enmKind = enmKind
+	objBranch.intSide = intOnSide
+	objBranch.fltJoinAt = fltFrom
+	objBranch.fltLength = fltTo - fltFrom
+	_arrBranches.append(objBranch)
+	_mtxLock.lock()
+	var fltNew := _fltBranchRanges.duplicate()
+	fltNew.append_array([fltFrom, fltTo, float(intOnSide), RailBranch.FLT_SPACING, 1.0 if enmKind == RailBranch.Kind.LOOP else 0.0])
+	_fltBranchRanges = fltNew
+	_mtxLock.unlock()
+	print("[RailRoute] %s on the %s from %.0f m to %.0f m" % ["siding" if enmKind == RailBranch.Kind.SIDING else "passing loop",
+		"right" if intOnSide > 0 else "left", fltFrom, fltTo])
+	return objBranch
+
+
+## Looks at newly planned nodes for a passing loop, once the line is past _fltNextLoopAt: a
+## stretch FLT_LOOP_LENGTH long that is straight or gently curved (radius over 500 m), not
+## steep across, and clear of old track, ending before _fltLoopBefore. The loop goes on the
+## side where the ground is nearer the line's height.
+func _look_for_loop() -> void:
+	if _fltNextLoopAt == INF:
+		return
+	var intNodes := ceili(FLT_LOOP_LENGTH / FLT_STEP)
+	var intFirst := ceili(_fltNextLoopAt / FLT_STEP)
+	while intFirst + intNodes + 2 < _vc2Pos.size():
+		if float(intFirst + intNodes) * FLT_STEP > _fltLoopBefore:
+			_fltNextLoopAt = INF # No room before the next station: no loop this time.
+			return
+		if _loop_site_ok(intFirst, intNodes):
+			var intMid := intFirst + floori(float(intNodes) * 0.5)
+			var vc2Right := Vector2(-sin(_fltHeading[intMid]), cos(_fltHeading[intMid])) * 12.0
+			var fltG := _fltGround[intMid]
+			var vc2Mid := _vc2Pos[intMid]
+			var intOnSide := 1 if absf(_ground(vc2Mid + vc2Right) - fltG) <= absf(_ground(vc2Mid - vc2Right) - fltG) else -1
+			_add_branch(RailBranch.Kind.LOOP, intOnSide, float(intFirst) * FLT_STEP, float(intFirst + intNodes) * FLT_STEP)
+			_fltNextLoopAt = INF
+			return
+		intFirst += 2
+		_fltNextLoopAt = float(intFirst) * FLT_STEP
+
+
+func _loop_site_ok(intI: int, intNodes: int) -> bool:
+	for intJ: int in range(intI, intI + intNodes + 1):
+		if absf(_fltCurve[intJ]) > 1.0 / 500.0:
+			return false
+	for intJ: int in range(intI, intI + intNodes + 1, 4):
+		if _near_old_track(_vc2Pos[intJ], intI - 40):
+			return false
+		var vc2Side := Vector2(-sin(_fltHeading[intJ]), cos(_fltHeading[intJ])) * 15.0
+		if absf(_ground(_vc2Pos[intJ] + vc2Side) - _ground(_vc2Pos[intJ] - vc2Side)) / 30.0 > 0.35:
+			return false
+	return true
 
 
 ## Adds segment intI (node intI to intI + 1) to every bucket within FLT_REACH of it.
@@ -458,7 +681,7 @@ func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) 
 	var vc2Dir := Vector2(cos(fltA), sin(fltA))
 	var fltOwnFlat := fltFormationHalfWidth + fltShoulderWidth
 	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
-		if int(fltSegs[intS + 6]) >= intBefore:
+		if int(fltSegs[intS + 6]) >= intBefore or _buried(fltSegs[intS + 6] * FLT_STEP, fltSegs[intS + 4], fltBed):
 			continue
 		bolNear = true
 		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
@@ -490,7 +713,7 @@ func _find_crossings(intN: int) -> void:
 	var fltSegs := _bucket(vc2Mid.x, vc2Mid.y)
 	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
 		var intOld := int(fltSegs[intS + 6])
-		if intOld >= intN - INT_STRETCH_GAP:
+		if intOld >= intN - INT_STRETCH_GAP or _buried(float(intOld) * FLT_STEP, fltSegs[intS + 4], _fltPlanBed):
 			continue
 		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
 		var vc2S := Vector2(fltSegs[intS + 2], fltSegs[intS + 3]) - vc2C
@@ -749,6 +972,106 @@ func station_ahead(fltLead: float, intDirection: int) -> RailStation:
 	return null
 
 
+## Stations on one track (-1 the main line, else a branch) holding the stretch fltBack to
+## fltFront (main-line distances, or beside-the-main-line distances on a branch), or null.
+func station_holding_on(intTrack: int, fltBack: float, fltFront: float) -> RailStation:
+	if intTrack >= 0:
+		var objBranch := get_branch(intTrack)
+		var objOn := get_station(objBranch.intStation) if objBranch != null else null
+		return objOn if objOn != null and objOn.holds(fltBack, fltFront) else null
+	for objStation: RailStation in _arrStations:
+		if objStation.fltStart > fltFront + 10.0:
+			return null
+		if objStation.intBranch < 0 and objStation.holds(fltBack, fltFront):
+			return objStation
+	return null
+
+
+# ---------------------------------------------------------------- junctions (main thread)
+
+## Number of branches (sidings and loops) planned so far, in order along the line.
+func get_branch_count() -> int:
+	return _arrBranches.size()
+
+
+func get_branch(intIndex: int) -> RailBranch:
+	if intIndex < 0 or intIndex >= _arrBranches.size():
+		return null
+	return _arrBranches[intIndex]
+
+
+## The track for a track number: -1 the main line, else that branch.
+func get_track(intTrack: int) -> RailTrack:
+	if intTrack < 0:
+		return self
+	return get_branch(intTrack)
+
+
+## The main-line distance beside distance fltS along a track.
+func main_distance(intTrack: int, fltS: float) -> float:
+	return fltS if intTrack < 0 else get_branch(intTrack).main_at(fltS)
+
+
+## Metres from fltS along track intTrack going intDir (1 or -1) to where something changes:
+## a set of points the player picks at (going forwards on the main line: where a branch
+## leaves; going backwards: where a loop comes back in), the end of a branch, a buffer stop
+## or the end of the line planned so far.
+func piece_extent(intTrack: int, fltS: float, intDir: int) -> float:
+	if intTrack >= 0:
+		var objBranch := get_branch(intTrack)
+		if intDir < 0:
+			return maxf(fltS, 0.0)
+		var fltEnd := objBranch.fltLength - (RailBranch.FLT_BUFFER if objBranch.enmKind == RailBranch.Kind.SIDING else 0.0)
+		return maxf(fltEnd - fltS, 0.0)
+	if intDir > 0:
+		for objBranch: RailBranch in _arrBranches:
+			if objBranch.fltJoinAt > fltS + 0.001:
+				return objBranch.fltJoinAt - fltS
+		return maxf(get_length() - 50.0 - fltS, 0.0)
+	var fltLow := RailBranch.FLT_BUFFER
+	for objBranch: RailBranch in _arrBranches:
+		if objBranch.fltJoinAt >= fltS:
+			break
+		if objBranch.enmKind == RailBranch.Kind.LOOP and objBranch.get_rejoin_at() < fltS - 0.001:
+			fltLow = maxf(fltLow, objBranch.get_rejoin_at())
+	return maxf(fltS - fltLow, 0.0)
+
+
+## True when piece_extent() going this way stops only because the line isn't planned further yet.
+func is_open_end(intTrack: int, fltS: float, intDir: int) -> bool:
+	return intTrack < 0 and intDir > 0 and fltS >= get_length() - 50.0 - 0.01
+
+
+## Where a train going intDir along track intTrack carries on at fltS (the end of a
+## piece_extent()): [track, distance, direction, points] with points the Vector2i(branch, end)
+## it was picked at (end 0: where the branch leaves, 1: where a loop comes back in;
+## Vector2i(-1, -1) where there was nothing to pick), or [] at a buffer stop. dicPoints holds
+## the player's picks (Vector2i(branch, end) -> true to take the branch).
+func cross(intTrack: int, fltS: float, intDir: int, dicPoints: Dictionary) -> Array:
+	var vc2iNone := Vector2i(-1, -1)
+	if intTrack >= 0:
+		var objBranch := get_branch(intTrack)
+		if intDir < 0:
+			return [-1, objBranch.fltJoinAt, -1, vc2iNone]
+		if objBranch.enmKind == RailBranch.Kind.LOOP:
+			return [-1, objBranch.get_rejoin_at(), 1, vc2iNone]
+		return []
+	for objBranch: RailBranch in _arrBranches:
+		if intDir > 0 and absf(objBranch.fltJoinAt - fltS) < 0.01:
+			var vc2iKey := Vector2i(objBranch.intIndex, 0)
+			if bool(dicPoints.get(vc2iKey, false)):
+				return [objBranch.intIndex, 0.0, 1, vc2iKey]
+			return [-1, fltS, 1, vc2iKey]
+		if intDir < 0 and objBranch.enmKind == RailBranch.Kind.LOOP and absf(objBranch.get_rejoin_at() - fltS) < 0.01:
+			var vc2iKey := Vector2i(objBranch.intIndex, 1)
+			if bool(dicPoints.get(vc2iKey, false)):
+				return [objBranch.intIndex, objBranch.fltLength, -1, vc2iKey]
+			return [-1, fltS, -1, vc2iKey]
+	if intDir < 0 and fltS <= RailBranch.FLT_BUFFER + 0.01:
+		return []
+	return [-1, fltS, intDir, vc2iNone]
+
+
 ## Number of crossings finished so far (bridges measured), in the order found.
 func get_crossing_count() -> int:
 	return _arrCrossings.size()
@@ -847,36 +1170,86 @@ func flat_half_width(vc4Q: Vector4) -> float:
 	var fltBase := fltFormationHalfWidth + fltShoulderWidth
 	_mtxLock.lock()
 	var fltRanges := _fltStationRanges
+	var fltBranches := _fltBranchRanges
 	_mtxLock.unlock()
-	var intCount := floori(fltRanges.size() / 3.0)
+	return maxf(_station_flat(fltRanges, vc4Q, fltBase), _branch_flat(fltBranches, vc4Q, fltBase))
+
+
+## The flat half width for a station's yard (or the formation's, away from stations).
+func _station_flat(fltRanges: PackedFloat32Array, vc4Q: Vector4, fltBase: float) -> float:
+	var intCount := floori(float(fltRanges.size()) / float(INT_STATION_STRIDE))
 	if intCount == 0:
 		return fltBase
 	# Last station starting before the far end of this one's taper (binary search).
+	var intLo := _last_at_or_before(fltRanges, INT_STATION_STRIDE, intCount, vc4Q.z + FLT_STATION_TAPER)
+	if intLo < 0:
+		return fltBase
+	var intAt := intLo * INT_STATION_STRIDE
+	var fltStart := fltRanges[intAt]
+	var fltEnd := fltRanges[intAt + 1]
+	if fltRanges[intAt + 2] != vc4Q.w:
+		return fltBase
+	var fltF := smoothstep(fltStart - FLT_STATION_TAPER, fltStart, vc4Q.z) * smoothstep(fltEnd + FLT_STATION_TAPER, fltEnd, vc4Q.z)
+	return lerpf(fltBase, maxf(fltYardWidth + fltRanges[intAt + 3], fltBase), fltF)
+
+
+## The flat half width beside a branch: the formation, pushed out by the branch's spacing
+## on its side (and for a little past a siding's buffer stop).
+func _branch_flat(fltRanges: PackedFloat32Array, vc4Q: Vector4, fltBase: float) -> float:
+	var intCount := floori(float(fltRanges.size()) / float(INT_BRANCH_STRIDE))
+	if intCount == 0:
+		return fltBase
+	var intLo := _last_at_or_before(fltRanges, INT_BRANCH_STRIDE, intCount, vc4Q.z)
+	if intLo < 0:
+		return fltBase
+	var intAt := intLo * INT_BRANCH_STRIDE
+	if fltRanges[intAt + 2] != vc4Q.w:
+		return fltBase
+	var fltFrom := fltRanges[intAt]
+	var fltTo := fltRanges[intAt + 1]
+	var bolLoop := fltRanges[intAt + 4] > 0.5
+	var fltSpacing := fltRanges[intAt + 3]
+	var fltOff := 0.0
+	if vc4Q.z <= fltTo:
+		fltOff = RailBranch.offset_profile(vc4Q.z - fltFrom, fltTo - fltFrom, fltSpacing, bolLoop)
+	elif not bolLoop:
+		fltOff = fltSpacing * smoothstep(fltTo + 15.0, fltTo, vc4Q.z)
+	return fltBase + fltOff
+
+
+## Index of the last range (of intStride floats each, sorted by their first float) whose
+## first float is at or before fltFind; -1 if none.
+static func _last_at_or_before(fltRanges: PackedFloat32Array, intStride: int, intCount: int, fltFind: float) -> int:
+	if fltRanges[0] > fltFind:
+		return -1
 	var intLo := 0
 	var intHi := intCount - 1
-	var fltFind := vc4Q.z + FLT_STATION_TAPER
-	if fltRanges[0] > fltFind:
-		return fltBase
 	while intLo < intHi:
-		var intMid := floori((intLo + intHi + 1) / 2.0)
-		if fltRanges[intMid * 3] <= fltFind:
+		var intMid := floori(float(intLo + intHi + 1) * 0.5)
+		if fltRanges[intMid * intStride] <= fltFind:
 			intLo = intMid
 		else:
 			intHi = intMid - 1
-	var fltStart := fltRanges[intLo * 3]
-	var fltEnd := fltRanges[intLo * 3 + 1]
-	if fltRanges[intLo * 3 + 2] != vc4Q.w:
-		return fltBase
-	var fltF := smoothstep(fltStart - FLT_STATION_TAPER, fltStart, vc4Q.z) * smoothstep(fltEnd + FLT_STATION_TAPER, fltEnd, vc4Q.z)
-	return lerpf(fltBase, maxf(fltYardWidth, fltBase), fltF)
+	return intLo
 
 
 ## True within fltExtra metres of the flat ground beside the line (formation or yard).
 func near_flat(fltX: float, fltZ: float, fltExtra: float) -> bool:
-	var vc4Q := track_query(fltX, fltZ)
-	if vc4Q.x >= FLT_REACH:
+	var vc4Q := _surface_query(fltX, fltZ)
+	if vc4Q.x >= FLT_REACH or tunnel_inside(vc4Q.z) > 0.0:
 		return false
 	return vc4Q.x < flat_half_width(vc4Q) + fltExtra
+
+
+## track_query(), but past track deep in a tunnel to another stretch near the surface here
+## (if there is one).
+func _surface_query(fltX: float, fltZ: float) -> Vector4:
+	var vc4Q := track_query(fltX, fltZ)
+	if vc4Q.x < FLT_REACH and tunnel_inside(vc4Q.z) > FLT_TUNNEL_BURIED:
+		var vc4B := other_stretch_query(fltX, fltZ, vc4Q.z)
+		if vc4B.x < FLT_REACH:
+			return vc4B
+	return vc4Q
 
 
 ## The ground at a world point once the track bed is levelled in: flat across the formation
@@ -893,8 +1266,10 @@ func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
 	if vc4A.x >= FLT_REACH:
 		return fltH
 	var vc4B := other_stretch_query(fltX, fltZ, vc4A.z)
-	if vc4B.x >= FLT_REACH:
+	if vc4B.x >= FLT_REACH or _buried(vc4B.z, vc4B.y, vc4A.y):
 		return _shape_one(vc4A, fltH)
+	if _buried(vc4A.z, vc4A.y, vc4B.y):
+		return _shape_one(vc4B, fltH)
 	var vc4Up := vc4A if vc4A.y >= vc4B.y else vc4B
 	var vc4Low := vc4B if vc4A.y >= vc4B.y else vc4A
 	var fltG := _shape_one(vc4Low, _shape_one(vc4Up, fltH))
@@ -905,14 +1280,28 @@ func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
 	var fltRoom := vc4A.x + vc4B.x - flat_half_width(vc4A) - flat_half_width(vc4B)
 	if fltRoom > 0.0:
 		fltSteep = maxf(FLT_WALL_STEEP, (vc4Up.y - vc4Low.y) / maxf(fltRoom, 0.25))
-	fltG = maxf(fltG, vc4Up.y - fltFormationDrop - fltSteep * fltUpOut)
+	# (Track in a tunnel has no cutting to keep clear, nor a bed on the surface to hold up.)
+	if tunnel_inside(vc4Up.z) <= 0.0:
+		fltG = maxf(fltG, vc4Up.y - fltFormationDrop - fltSteep * fltUpOut)
+	if tunnel_inside(vc4Low.z) > 0.0:
+		return fltG
 	return minf(fltG, vc4Low.y - fltFormationDrop + fltSteep * fltLowOut)
 
 
-## shape_ground() for one stretch of track (a track_query() result).
+## shape_ground() for one stretch of track (a track_query() result). In a tunnel the ground
+## rises back to the natural ground in a steep face from each portal.
 func _shape_one(vc4Q: Vector4, fltH: float) -> float:
 	if vc4Q.x >= FLT_REACH:
 		return fltH
+	var fltCut := _shape_cutting(vc4Q, fltH)
+	var fltIn := tunnel_inside(vc4Q.z)
+	if fltIn <= 0.0:
+		return fltCut
+	return maxf(fltCut, minf(fltH, vc4Q.y - fltFormationDrop + fltIn * FLT_PORTAL_FACE))
+
+
+## The cutting or embankment for one stretch of track.
+func _shape_cutting(vc4Q: Vector4, fltH: float) -> float:
 	var fltFlat := flat_half_width(vc4Q)
 	var fltFormation := vc4Q.y - fltFormationDrop
 	var fltOut := vc4Q.x - fltFlat
@@ -938,9 +1327,9 @@ static func _smooth_min(fltA: float, fltB: float, fltK: float) -> float:
 
 ## 1 on the trodden band beside the line, fading to 0 at fltTrodHalfWidth.
 func trodden(fltX: float, fltZ: float) -> float:
-	var vc4Q := track_query(fltX, fltZ)
-	if vc4Q.x >= FLT_REACH:
-		return 0.0
+	var vc4Q := _surface_query(fltX, fltZ)
+	if vc4Q.x >= FLT_REACH or tunnel_inside(vc4Q.z) > 0.0:
+		return 0.0 # Nothing near, or the hillside over a tunnel and its portal face.
 	var fltFlat := flat_half_width(vc4Q)
 	var fltBase := fltFormationHalfWidth + fltShoulderWidth
 	# A station yard is trodden all over, out to just past its flat ground.
@@ -951,7 +1340,9 @@ func trodden(fltX: float, fltZ: float) -> float:
 
 ## True within fltTreeClearance of the track, or near a station yard (no trees are grown there).
 func keeps_trees_off(fltX: float, fltZ: float) -> bool:
-	var vc4Q := track_query(fltX, fltZ)
+	var vc4Q := _surface_query(fltX, fltZ)
 	if vc4Q.x >= FLT_REACH:
 		return false
+	if tunnel_inside(vc4Q.z) > 12.0:
+		return false # Trees may grow over a tunnel, away from its portals.
 	return vc4Q.x < maxf(fltTreeClearance, flat_half_width(vc4Q) + 6.0)

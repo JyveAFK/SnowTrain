@@ -1,6 +1,6 @@
 class_name TrackMesh
 extends RefCounted
-## Builds one chunk of track (a stretch of a RailRoute) as a mesh with three surfaces:
+## Builds one chunk of track (a stretch of the main line or of a branch, any RailTrack) as a mesh with three surfaces:
 ## ballast, sleepers and two rails, swept along the line every FLT_SAMPLE metres.
 ## Heights are relative to the route's bed (the levelled ground sits RailRoute.fltFormationDrop
 ## below it): the ballast's shoulders dip under the ground at their edges, sleepers sit on
@@ -29,39 +29,41 @@ const ARR_RAIL: Array[Vector2] = [Vector2(-0.07, 0.0), Vector2(-0.07, 0.015), Ve
 		Vector2(0.012, 0.035), Vector2(0.07, 0.015), Vector2(0.07, 0.0)]
 
 
-## Builds the track from fltS0 to fltS1 (m along the line). bolBuffer adds a buffer stop at
-## the start of the line.
-static func build(objRoute: RailRoute, fltS0: float, fltS1: float, vc2At: Vector2, matBallast: Material, matSleeper: Material, matRail: Material, bolBuffer: bool) -> ArrayMesh:
+## Builds the track from fltS0 to fltS1 (m along it). bolBuffer adds a buffer stop at the
+## start of the track (distance 0), bolBufferEnd one at fltS1 (the end of a siding). The
+## track's fltBallastDrop lowers its ballast and its has_sleeper() leaves sleepers out (a
+## branch, where it overlaps the main line at the points).
+static func build(objTrack: RailTrack, fltS0: float, fltS1: float, vc2At: Vector2, matBallast: Material, matSleeper: Material, matRail: Material, bolBuffer: bool, bolBufferEnd: bool = false) -> ArrayMesh:
 	var vc3Shift := Vector3(vc2At.x, 0.0, vc2At.y)
 	# Cross-section frames: [position on the bed, right, forward, distance].
 	var arrFrames: Array = []
 	var intCount := maxi(ceili((fltS1 - fltS0) / FLT_SAMPLE), 1)
 	for intI: int in intCount + 1:
 		var fltSample := lerpf(fltS0, fltS1, float(intI) / float(intCount))
-		arrFrames.append(_frame(objRoute, fltSample, vc3Shift))
+		arrFrames.append(_frame(objTrack, fltSample, vc3Shift))
 	var mshTrack := ArrayMesh.new()
 
 	var stBallast := SurfaceTool.new()
 	stBallast.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_sweep(stBallast, arrFrames, ARR_BALLAST, 0.0, 0.0, false, 1.5)
+	_sweep(stBallast, arrFrames, ARR_BALLAST, 0.0, -objTrack.fltBallastDrop, false, 1.5)
 	stBallast.set_material(matBallast)
 	stBallast.commit(mshTrack)
 
 	var stSleeper := SurfaceTool.new()
 	stSleeper.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var fltS := ceilf(fltS0 / FLT_SLEEPER_SPACING) * FLT_SLEEPER_SPACING
-	while fltS < fltS1:
-		var arrF := _frame(objRoute, fltS, vc3Shift)
-		var vc3Centre: Vector3 = arrF[0] + Vector3.UP * (FLT_SLEEPER_TOP - 0.07)
-		_box(stSleeper, vc3Centre, arrF[1], arrF[2], Vector3(1.3, 0.07, 0.12))
-		fltS += FLT_SLEEPER_SPACING
+	var fltSleeper := ceilf(fltS0 / FLT_SLEEPER_SPACING) * FLT_SLEEPER_SPACING
+	while fltSleeper < fltS1:
+		if objTrack.has_sleeper(fltSleeper):
+			var arrF := _frame(objTrack, fltSleeper, vc3Shift)
+			var vc3Centre: Vector3 = arrF[0] + Vector3.UP * (FLT_SLEEPER_TOP - 0.07)
+			_box(stSleeper, vc3Centre, arrF[1], arrF[2], Vector3(1.3, 0.07, 0.12))
+		fltSleeper += FLT_SLEEPER_SPACING
 	if bolBuffer and fltS0 <= 0.0:
-		var arrF := _frame(objRoute, 0.0, vc3Shift)
-		var vc3Base: Vector3 = arrF[0] + arrF[2] * 0.6
-		_box(stSleeper, vc3Base + Vector3.UP * 1.05, arrF[1], arrF[2], Vector3(1.6, 0.25, 0.3)) # Beam.
-		for fltSide: float in [-1.0, 1.0]:
-			_box(stSleeper, vc3Base + arrF[1] * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75, arrF[1], arrF[2], Vector3(0.12, 0.45, 0.12))
-			_box(stSleeper, vc3Base + arrF[1] * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75 - arrF[2] * 1.2, arrF[1], arrF[2] + Vector3.UP * 0.8, Vector3(0.1, 0.1, 0.9)) # Strut.
+		var arrF := _frame(objTrack, 0.0, vc3Shift)
+		_buffer(stSleeper, arrF[0], arrF[1], arrF[2])
+	if bolBufferEnd:
+		var arrF := _frame(objTrack, fltS1, vc3Shift)
+		_buffer(stSleeper, arrF[0], -(arrF[1] as Vector3), -(arrF[2] as Vector3))
 	stSleeper.set_material(matSleeper)
 	stSleeper.commit(mshTrack)
 
@@ -74,10 +76,19 @@ static func build(objRoute: RailRoute, fltS0: float, fltS1: float, vc2At: Vector
 	return mshTrack
 
 
-static func _frame(objRoute: RailRoute, fltS: float, vc3Shift: Vector3) -> Array:
-	var vc3Fwd := objRoute.sample_forward(fltS)
+## A buffer stop at the end of a track: vc3Fwd points along the track away from the end.
+static func _buffer(stTool: SurfaceTool, vc3At: Vector3, vc3Right: Vector3, vc3Fwd: Vector3) -> void:
+	var vc3Base := vc3At + vc3Fwd * 0.6
+	_box(stTool, vc3Base + Vector3.UP * 1.05, vc3Right, vc3Fwd, Vector3(1.6, 0.25, 0.3)) # Beam.
+	for fltSide: float in [-1.0, 1.0]:
+		_box(stTool, vc3Base + vc3Right * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75, vc3Right, vc3Fwd, Vector3(0.12, 0.45, 0.12))
+		_box(stTool, vc3Base + vc3Right * (FLT_RAIL_OFFSET * fltSide) + Vector3.UP * 0.75 - vc3Fwd * 1.2, vc3Right, vc3Fwd + Vector3.UP * 0.8, Vector3(0.1, 0.1, 0.9)) # Strut.
+
+
+static func _frame(objTrack: RailTrack, fltS: float, vc3Shift: Vector3) -> Array:
+	var vc3Fwd := objTrack.sample_forward(fltS)
 	var vc3Right := vc3Fwd.cross(Vector3.UP).normalized()
-	return [objRoute.sample_point(fltS) - vc3Shift, vc3Right, vc3Fwd, fltS]
+	return [objTrack.sample_point(fltS) - vc3Shift, vc3Right, vc3Fwd, fltS]
 
 
 ## Sweeps a cross-section (left to right over the top, clockwise) along the frames, with flat

@@ -4,6 +4,9 @@ extends Node3D
 ## gentle curve, with ramps at both ends), the station house with its canopy, name boards,
 ## lamps, benches, a stop board at each end, and the passengers and parcels waiting.
 ##
+## A siding station's platform is beside its siding (RailStation.intBranch), on the far side
+## from the main line.
+##
 ## Drop it in: you don't; the Railway node makes one for each station near the train (and
 ## the title scene one for the first station). build() lays it out from a RailStation.
 ## Everything but the platform comes from ModelOverride ids (see model_placeholders.cfg and
@@ -36,7 +39,7 @@ var objStation: RailStation
 ## World x, z of the platform's middle; the node is placed here (in scene space).
 var vc2At := Vector2.ZERO
 
-var _objRoute: RailRoute
+var _objTrack: RailTrack # The main line, or the siding a siding station's platform is beside.
 var _nodWaiting: Node3D
 var _intShownPassengers := -1
 var _intShownParcels := -1
@@ -47,10 +50,10 @@ static var _dicCoats := {}
 
 ## Lays the station out for objNewStation on objRoute.
 func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
-	_objRoute = objRoute
 	objStation = objNewStation
+	_objTrack = objRoute.get_track(objStation.intBranch)
 	name = "Station%d" % objStation.intIndex
-	var vc3Mid := objRoute.sample_point(objStation.get_middle())
+	var vc3Mid := _point(objStation.get_middle())
 	vc2At = Vector2(vc3Mid.x, vc3Mid.z)
 	var mshPlatform := MeshInstance3D.new()
 	mshPlatform.name = "Platform"
@@ -113,16 +116,25 @@ func _place(strId: String, fltS: float, fltOff: float, fltFacing: float, nodPare
 	var nodPiece := ModelOverride.instantiate(strId)
 	if nodPiece == null:
 		return null
-	var vc3Fwd := _objRoute.sample_forward(fltS)
+	var vc3Fwd := _forward(fltS)
 	var vc3Flat := Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized()
 	var vc3Out := _out(vc3Flat)
 	var vc3Look := -vc3Out if fltFacing == 0.0 else -vc3Flat * fltFacing
-	var vc3At := _objRoute.sample_point(fltS) + vc3Out * fltOff + Vector3.UP * FLT_TOP
+	var vc3At := _point(fltS) + vc3Out * fltOff + Vector3.UP * FLT_TOP
 	# Keep any offset, turn or scale your model map gave the piece, in its own frame.
 	var basFace := Basis.looking_at(vc3Look, Vector3.UP)
 	nodPiece.transform = Transform3D(basFace, vc3At - Vector3(vc2At.x, 0.0, vc2At.y)) * nodPiece.transform
 	nodParent.add_child(nodPiece)
 	return nodPiece
+
+
+## The bed's centre line beside main-line distance fltS (on the siding, for a siding station).
+func _point(fltS: float) -> Vector3:
+	return _objTrack.sample_point(fltS - objStation.fltTrackOffset)
+
+
+func _forward(fltS: float) -> Vector3:
+	return _objTrack.sample_forward(fltS - objStation.fltTrackOffset)
 
 
 ## Away from the track on the platform side.
@@ -167,9 +179,9 @@ func _platform_mesh() -> ArrayMesh:
 			fltTop = lerpf(-0.3, FLT_TOP, (fltS - fltS0) / FLT_RAMP)
 		elif fltS > objStation.fltEnd:
 			fltTop = lerpf(FLT_TOP, -0.3, (fltS - objStation.fltEnd) / FLT_RAMP)
-		var vc3Fwd := _objRoute.sample_forward(fltS)
+		var vc3Fwd := _forward(fltS)
 		var vc3Out := _out(Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized())
-		var vc3P := _objRoute.sample_point(fltS) - vc3Shift
+		var vc3P := _point(fltS) - vc3Shift
 		# Cross-section from the foot of the edge, up, across the top, down the back.
 		var arrSection := PackedVector3Array([
 			vc3P + vc3Out * FLT_EDGE + Vector3.UP * FLT_FOOT,

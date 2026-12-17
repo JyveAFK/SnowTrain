@@ -76,7 +76,7 @@ func _ready() -> void:
 		btnQuit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbxButtons.add_child(btnQuit)
 	vbxMenu.add_child(hbxButtons)
-	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · R back to the last station · Right mouse look · C fly camera · Esc back here", 15))
+	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · R back to the last station · Right mouse look · C cameras (chase, front, rear, fly) · Esc back here", 15))
 	_pnlMenu.custom_minimum_size = Vector2(640.0, 0.0)
 	# On the left, leaving the right for the view of the train.
 	_pnlMenu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 48)
