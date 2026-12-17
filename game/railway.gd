@@ -14,6 +14,8 @@ extends Node3D
 ##
 ## Stations: the route picks them as it plans (RailRoute, RailStation); this node draws the
 ## ones near the train (Station nodes, children of this one) and says when one appears.
+## Where the line crosses itself (RailCrossing) it draws the bridge or level crossing near
+## the train (Crossing nodes) in the same way.
 ##
 ## Chunks are built from world positions and placed in scene space, so they follow the
 ## terrain's floating origin.
@@ -89,6 +91,7 @@ var fltStartPlanned := 0.0
 var fltStartTarget := 0.0
 
 var _dicStations := {} # int station index -> Station
+var _dicCrossings := {} # int crossing index -> Crossing
 var _intPlanTask := -1 # WorkerThreadPool task planning the first stretch.
 
 var _dicChunks := {} # int chunk index -> MeshInstance3D
@@ -198,6 +201,7 @@ func _process(_fltDelta: float) -> void:
 		objRoute.plan_step()
 	_stream_chunks()
 	_stream_stations()
+	_stream_crossings()
 	var vc2Origin := nodTerrain.get_origin()
 	if vc2Origin != _vc2LastOrigin:
 		_vc2LastOrigin = vc2Origin
@@ -205,6 +209,8 @@ func _process(_fltDelta: float) -> void:
 			_place(intKey)
 		for intKey: int in _dicStations:
 			_place_station(_dicStations[intKey])
+		for intKey: int in _dicCrossings:
+			_place_crossing(_dicCrossings[intKey])
 
 
 ## The Station node for a station index, or null when it isn't drawn now.
@@ -238,6 +244,30 @@ func _stream_stations() -> void:
 func _place_station(nodStation: Station) -> void:
 	var vc2Origin := nodTerrain.get_origin()
 	nodStation.global_position = Vector3(nodStation.vc2At.x - vc2Origin.x, 0.0, nodStation.vc2At.y - vc2Origin.y)
+
+
+## Lays out bridges and level crossings near the train (on either track through them) and
+## drops ones far away (one a frame).
+func _stream_crossings() -> void:
+	for intKey: int in _dicCrossings.keys():
+		if objRoute.get_crossing(intKey).distance_from(fltFocus) > fltStationDrawAhead + 500.0:
+			_dicCrossings[intKey].queue_free()
+			_dicCrossings.erase(intKey)
+	for intI: int in objRoute.get_crossing_count():
+		var objCross := objRoute.get_crossing(intI)
+		if _dicCrossings.has(intI) or objCross.distance_from(fltFocus) > fltStationDrawAhead:
+			continue
+		var nodCrossing := Crossing.new()
+		nodCrossing.build(objRoute, objCross, nodTerrain.settings.height)
+		add_child(nodCrossing)
+		_dicCrossings[intI] = nodCrossing
+		_place_crossing(nodCrossing)
+		return
+
+
+func _place_crossing(nodCrossing: Crossing) -> void:
+	var vc2Origin := nodTerrain.get_origin()
+	nodCrossing.global_position = Vector3(nodCrossing.vc2At.x - vc2Origin.x, 0.0, nodCrossing.vc2At.y - vc2Origin.y)
 
 
 ## World position -> scene position (they differ after the terrain's origin shifts).

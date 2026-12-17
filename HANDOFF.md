@@ -143,6 +143,55 @@ Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `
   at least 1 s and at most 120 s (wall clock). About 13 s headless on CPU.
   `tools/screenshot.gd` turns it off.
 
+## Done (bridges and level crossings, 17 Dec 2026)
+
+22. Planner: `RailRoute._old_track_cost()` replaces the flat +60 near old track: still +60
+   anywhere near it (so lines that never come close are unchanged), plus
+   `FLT_CLASH_COST` (300 a sample) where the two beds would be too close for a wall
+   (`FLT_WALL_STEEP`) at a shallow angle (under 40 deg) or by an old station yard, or
+   `FLT_CROSS_COST` (20) when crossing at a good angle. Before this, some seeds ran right on
+   top of earlier track for a km (a full 280 m loop: rolling seed 5, jagged seed 5 and 2).
+23. Crossings: `_find_crossings()` (segment intersection as each node is added) makes a
+   `RailCrossing`; `_plan_crossing()` picks level / over / under from the bed laid so far
+   and plans the newer bed's heights node by node into and across it (grade limit,
+   `FLT_CROSS_BEND` 0.012 a node), held for `intHold` nodes either side. Level: onto the
+   older track's plane (`fltPlaneGrade`), only at 40 deg or more. Bridge: at least
+   `RailCrossing.FLT_CLEARANCE` (7 m) bed to bed, as a floor (or ceiling) the natural bed
+   only gets pushed by. If another crossing's plan is still running it chains on from its
+   end; if the bed came in elsewhere than planned it plans again (`fltProfileBase`).
+   `_finish_crossing()` (30 nodes past) records what it became and measures the bridge
+   along the upper track (`_span_end()`, ground under centre, +-2 m and the flat edges).
+24. Ground: `shape_ground()` asks `other_stretch_query()` (nearest segment more than
+   `INT_STRETCH_GAP` 40 nodes along from the nearest); with two stretches: upper shapes,
+   lower shapes over that, then a wall holds the upper flat up and a wall keeps the lower
+   flat clear (lower wins: that's the gap the bridge spans).
+25. Drawing: `Crossing` (`game/crossing/crossing.gd`), streamed by the Railway like stations
+   (`_stream_crossings()`); ModelOverride ids `bridge/deck`, `bridge/pier`, `bridge/abutment`,
+   `crossing/diamond` (placeholders by `tools/build_crossing.gd`).
+
+Checks: `route_check.gd` plans 500 m past `--km` so crossings near the end are finished;
+skips bridge decks and level crossings in the ground check and checks them in
+`_check_crossings()`. Sweep of 4 mountain types x seeds 1-12 at 30 km, compared with main
+before: runs with no failing check 13 -> 21; "ground levelled" / "drawn ground clear of the
+sleepers" fails 28 / 27 -> 1 / 1; station yards 7 -> 0. Alpine seed 5 and gorges seed 3:
+every ground, crossing and station check passes.
+
+## Compromises in bridges and level crossings
+
+- **Bunched crossings:** where the line crosses three old stretches within 200 m (jagged
+  seed 5 at 24 km, seed 2) one may end up TIGHT (1 to 4 m bed to bed): route_check fails it.
+  A planner cost for awkward heights at crossings would steer round these.
+- **Still forced beside old track** on a few seeds (5 runs of 48: 20 to 260 m) where the
+  valley leaves no other way; the wall between gets very steep there.
+- **Very tall bridges:** where the lower line is already in a huge cutting (up to 190 m on
+  jagged seeds) the bridge over it is a long, high viaduct. Tunnels (milestone 5) belong there.
+- **The "goes somewhere" check** changed on two runs (alpine 5 now 7.7 km straight-line
+  from the start in 30 km, under the 9 km it wants; jagged 6 now passes): the planner turns
+  away from old track, so lines that used to cross themselves wander differently after.
+- Level crossings are rare (6, against 66 bridges, in 48 runs of 30 km): most crossings are far apart in height.
+- Boards only at level crossings (no diamond rails); the newer track's rails simply cross
+  the older ones'.
+
 ## Compromises in milestone 2
 
 - **Gaps between stations vary** from about 2 to 7 km: the planner waits for a good site and
@@ -153,8 +202,8 @@ Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `
 - **Long continues take a while:** the line is planned again from the start (about 6 km a
   second here, so 100 km is about 15 s) with the "Laying the line" card. Saving the route
   itself would make it instant if that gets annoying.
-- **Self-crossing** (separate list item) can still pass through a yard planned before the
-  later line arrived; new stations are never put near earlier line.
+- **Self-crossing:** handled since (bridges and level crossings); the planner keeps out of
+  old yards, and new stations are never put near earlier line.
 - **Passengers** are only counts and a destination (milestone 4 brings jobs and the route
   map); they pop on and off rather than walk. No sounds yet (whistle on departure later).
 - **Dead-end sidings** (milestone 3): a station is a platform beside the line between two
@@ -163,12 +212,8 @@ Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `
 
 ## Compromises in the smoke and title screen
 
-- **The line can cross itself** on some seeds now that any seed can be picked (found while
-  checking seeds; the planner was the same in milestone 1). Alpine seed 5: the line at 8.7 km
-  passes within 3 m of the line at 0.5 km, 30 m lower, and the ground there is levelled for one
-  of them, not both (`route_check.gd` fails "ground levelled under the track"). Deep gorges
-  seed 3 does the same. A bridge, or a much higher cost for old track in `RailRoute._look()`
-  (now +60 a sample), would fix it.
+- **The line can cross itself** on some seeds: now bridged or crossed level (see
+  "bridges and level crossings" above).
 - **Some seeds still have very big earthworks** (alpine seed 12: a 200 m deep cutting; gorges
   seed 12: 35% of the line over 25 m). Tunnels and bridges are where these go.
 - **Smoke and the floating origin:** puffs already in the air jump with the world when the

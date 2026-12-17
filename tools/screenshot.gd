@@ -6,7 +6,9 @@ extends SceneTree
 ## "--quick" builds less detail, for a fast look.
 ## "--train" renders the train shots instead: "--shot=name:distance:view" for your own, where
 ## distance is metres along the line and view is chase, side, front, above, rails, station
-## (from across the line, the train at a platform) or platform (standing on the platform).
+## (from across the line, the train at a platform), platform (standing on the platform) or
+## crossing (from beside the nearest bridge or level crossing, looking at where the two
+## tracks meet).
 
 var arrTrainShots: Array = [
 	["train_chase", 2400.0, "chase"],
@@ -101,6 +103,7 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 	var camFly: Camera3D = nodScene.get_node("FlyCamera")
 	while not nodRailway.bolReady:
 		await process_frame
+	nodRailway.fltPlanBudgetMs = 250.0 # Shots far along the line: plan out to them quickly.
 	for arrShot: Array in arrList:
 		var fltAt: float = arrShot[1]
 		while nodRailway.objRoute.get_length() < fltAt + 3000.0:
@@ -142,6 +145,19 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 					else:
 						camFly.global_position = vc3Train + vc3Flat * 14.0 + vc3Out * 4.6 + Vector3.UP * 2.6
 						camFly.look_at(vc3Mid + vc3Out * 1.5 + Vector3.UP * 1.8)
+				"crossing":
+					var objCross: RailCrossing = null
+					for intC: int in nodRailway.objRoute.get_crossing_count():
+						var objC := nodRailway.objRoute.get_crossing(intC)
+						if objCross == null or objC.distance_from(fltAt) < objCross.distance_from(fltAt):
+							objCross = objC
+					if objCross != null:
+						var vc3Meet := nodRailway.to_scene(Vector3(objCross.vc2At.x, minf(objCross.fltNewBed, objCross.fltOldBed), objCross.vc2At.y))
+						var vc3UpFwd := nodRailway.objRoute.sample_forward(objCross.upper_at())
+						var vc3UpSide := Vector3(vc3UpFwd.x, 0.0, vc3UpFwd.z).normalized().cross(Vector3.UP)
+						var fltRise := objCross.get_clearance()
+						camFly.global_position = vc3Meet + vc3UpSide * (40.0 + fltRise) - Vector3(vc3UpFwd.x, 0.0, vc3UpFwd.z).normalized() * 20.0 + Vector3.UP * (fltRise * 0.5 + 6.0)
+						camFly.look_at(vc3Meet + Vector3.UP * fltRise * 0.4)
 				"rails":
 					var vc3Ahead := vc3Train + vc3Flat * 40.0
 					camFly.global_position = vc3Ahead + vc3Side * 3.5 + Vector3.UP * 1.6

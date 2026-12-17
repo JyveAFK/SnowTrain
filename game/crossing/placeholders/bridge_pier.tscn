@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1yrpm"]
+albedo_color = Color(0.52, 0.5, 0.48, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_ikqtp"]
+material = SubResource("StandardMaterial3D_1yrpm")
+size = Vector3(7, 1, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_efm52"]
+albedo_color = Color(0.8, 0.78, 0.74, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_wupon"]
+material = SubResource("StandardMaterial3D_efm52")
+size = Vector3(8.2, 0.1, 2.9)
+
+[node name="BridgePier" type="Node3D" unique_id=462488468]
+
+[node name="Column" type="MeshInstance3D" parent="." unique_id=1818338354]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("BoxMesh_ikqtp")
+
+[node name="Cap" type="MeshInstance3D" parent="." unique_id=1401654327]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+mesh = SubResource("BoxMesh_wupon")

@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_28adu"]
+albedo_color = Color(0.38, 0.36, 0.35, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_g80kx"]
+material = SubResource("StandardMaterial3D_28adu")
+size = Vector3(11, 30, 3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_efm52"]
+albedo_color = Color(0.8, 0.78, 0.74, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_8rprt"]
+material = SubResource("StandardMaterial3D_efm52")
+size = Vector3(11, 0.2, 3.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rcf2e"]
+material = SubResource("StandardMaterial3D_28adu")
+size = Vector3(0.8, 30, 8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1yrpm"]
+albedo_color = Color(0.52, 0.5, 0.48, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_jtml1"]
+material = SubResource("StandardMaterial3D_1yrpm")
+size = Vector3(1, 1.8, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3j73f"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_u7188"]
+material = SubResource("StandardMaterial3D_3j73f")
+size = Vector3(0.96, 0.12, 0.96)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ngd4n"]
+material = SubResource("StandardMaterial3D_28adu")
+size = Vector3(0.8, 30, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8j0a3"]
+material = SubResource("StandardMaterial3D_1yrpm")
+size = Vector3(1, 1.8, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bubq5"]
+material = SubResource("StandardMaterial3D_3j73f")
+size = Vector3(0.96, 0.12, 0.96)
+
+[node name="BridgeAbutment" type="Node3D" unique_id=1809925069]
+
+[node name="Face" type="MeshInstance3D" parent="." unique_id=1524726943]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -15.3, 1.5)
+mesh = SubResource("BoxMesh_g80kx")
+
+[node name="Seat" type="MeshInstance3D" parent="." unique_id=328430757]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 1.6)
+mesh = SubResource("BoxMesh_8rprt")
+
+[node name="Wing" type="MeshInstance3D" parent="." unique_id=968817201]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, -14, 4)
+mesh = SubResource("BoxMesh_rcf2e")
+
+[node name="Pillar" type="MeshInstance3D" parent="." unique_id=1339358185]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 0.6, 0.4)
+mesh = SubResource("BoxMesh_jtml1")
+
+[node name="Pillar snow" type="MeshInstance3D" parent="." unique_id=1826137076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 1.56, 0.4)
+mesh = SubResource("BoxMesh_u7188")
+
+[node name="Wing2" type="MeshInstance3D" parent="." unique_id=1610524569]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, -14, 4)
+mesh = SubResource("BoxMesh_ngd4n")
+
+[node name="Pillar2" type="MeshInstance3D" parent="." unique_id=1904423426]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.6, 0.4)
+mesh = SubResource("BoxMesh_8j0a3")
+
+[node name="Pillar snow2" type="MeshInstance3D" parent="." unique_id=1192508464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.56, 0.4)
+mesh = SubResource("BoxMesh_bubq5")

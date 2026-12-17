@@ -208,6 +208,28 @@ models replace them: ids `station/building`, `station/name_board`, `station/stop
 (origin at platform-top height, -Z towards the track). The Railway draws stations within
 4 km of the train.
 
+**Where the line crosses itself** (`game/rail_crossing.gd`, `game/crossing/`): on its
+endless wander the line sometimes comes back across an earlier stretch. The planner now
+counts running along or close beside old track, or through an old station yard, as very
+costly (300 a look-ahead sample, about as bad as 70 m of earthwork), and crossing it at
+more than 40 degrees as only a little (20), so it crosses rather than runs alongside. Each
+crossing found is planned as the bed is laid (`RailRoute._plan_crossing()`): a **level
+crossing** (the newer bed brought onto the older track's plane, so both lie flat together;
+only at 40 degrees or more) when that is within 3.5 m of where the line would go anyway,
+otherwise a **bridge** with at least 7 m bed to bed (the newer track over or under,
+whichever is nearer). The way in is planned node by node within the 3.5% grade limit.
+Where two stretches share ground, `shape_ground()` levels for both: the lower one's cutting
+is kept clear, the upper one's bed is held up by a steep wall (2 rise per metre, steeper
+when the tracks are side by side with little room), and where the lower one passes under,
+the ground falls away and that's the bridge: its deck runs along the upper track from where
+the ground leaves the bed to where it comes back (plus 2 m on each end).
+
+The **Crossing** node draws them near the train through ModelOverride: ids `bridge/deck`
+(10 m lengths laid along the span, tilted with the grade), `bridge/pier` (stretched down to
+the ground, never over the lower track), `bridge/abutment` (each end) and
+`crossing/diamond` (boards over a level crossing, along each track). Placeholders by
+`tools/build_crossing.gd`, whose header gives the origin and facing for your own models.
+
 **The train** (`game/train.gd`, sums in `game/train_drive.gd`) is placed by distance along
 the line: each car sits on its two bogie points, so it turns and tilts with the track, and the
 wheels turn. The loco and carriage are simple shapes made by `tools/build_train.gd`, to swap
@@ -221,7 +243,9 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `route_check.gd`: plans 30 km of line and checks grade and curve limits, stations (platforms
   level and straight or gently curved, yards levelled with no trees, spacing), that the ground is
   levelled under it and free of trees, that the ground as the terrain cells draw it stays
-  clear of the sleepers (prints how steep and how sharply bent the earthwork sides get), that it goes somewhere, and drives a train along it
+  clear of the sleepers (prints how steep and how sharply bent the earthwork sides get), that it goes somewhere,
+  that each crossing of itself is level or a bridge with full clearance (ground clear under the
+  decks, never running close beside earlier line), and drives a train along it
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
   --verbose --every=500` for a profile along the line.
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned
@@ -235,6 +259,7 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `station_stats.gd`: plans the line for 12 seeds and prints how much is in big earthworks,
   the gaps between stations and the cutting at each platform (`-- --km=20 --seeds=1-12 --mountains=1`).
 - `build_station.gd`: rebuilds the station placeholders in `game/station/placeholders/`.
+- `build_crossing.gd`: rebuilds the bridge and level crossing placeholders in `game/crossing/placeholders/`.
 - `title_check.gd`: builds the title view for each type of mountains (train on the rails,
   trees), eases to a new time of day, and checks the main scene hands the seed and type of
   mountains to the world and the route planner. Leaves the saved settings alone.
@@ -250,7 +275,7 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `screenshot.gd` (needs a display, not headless): test shots to `user://shots`;
   `-- --view=name:x:y:z:pitch:yaw` for your own (negative y = metres above the ground),
   `--quick` for less detail, `--train` for the train shots above, `--shot=name:metres:view`
-  for your own (view: chase, side, front, above, rails, station, platform).
+  for your own (view: chase, side, front, above, rails, station, platform, crossing).
 - The checks that load the main scene never write your saved journey.
 
 ## Credits

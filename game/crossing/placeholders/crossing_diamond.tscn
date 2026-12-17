@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smp86"]
+albedo_color = Color(0.4, 0.3, 0.2, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_vh1qi"]
+material = SubResource("StandardMaterial3D_smp86")
+size = Vector3(1.3, 0.12, 6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_icfox"]
+material = SubResource("StandardMaterial3D_smp86")
+size = Vector3(0.8, 0.12, 6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_w8kcr"]
+material = SubResource("StandardMaterial3D_smp86")
+size = Vector3(0.8, 0.12, 6)
+
+[node name="CrossingDiamond" type="Node3D" unique_id=420203609]
+
+[node name="Boards middle" type="MeshInstance3D" parent="." unique_id=2073804594]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_vh1qi")
+
+[node name="Boards side" type="MeshInstance3D" parent="." unique_id=5928905]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3, 0.5, 0)
+mesh = SubResource("BoxMesh_icfox")
+
+[node name="Boards side2" type="MeshInstance3D" parent="." unique_id=1166252997]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 0.5, 0)
+mesh = SubResource("BoxMesh_w8kcr")
