@@ -113,6 +113,8 @@ static var intCameraDistance: int = 1
 static var intDetail: int = 1
 static var bolShowReadout: bool = true
 static var bolFullscreen: bool = false
+## Plays the arrival scene at each station call (passengers off and on, the guard's whistle).
+static var bolArrivalScene: bool = true
 ## Set by the title screen's Continue (and R in the ride): the main scene carries on from
 ## the saved journey (SaveGame) instead of starting a new one. Not saved; cleared when used.
 static var bolContinue: bool = false
@@ -150,6 +152,7 @@ static func save_settings() -> void:
 	cfgFile.set_value("options", "detail", intDetail)
 	cfgFile.set_value("options", "show_readout", bolShowReadout)
 	cfgFile.set_value("options", "fullscreen", bolFullscreen)
+	cfgFile.set_value("options", "arrival_scene", bolArrivalScene)
 	var intErr := cfgFile.save(STR_PATH)
 	if intErr != OK:
 		push_warning("GameSettings: could not save %s (%s)" % [STR_PATH, error_string(intErr)])
@@ -168,6 +171,7 @@ static func load_settings() -> void:
 	intDetail = clampi(int(cfgFile.get_value("options", "detail", intDetail)), 0, ARR_DETAIL_NAMES.size() - 1)
 	bolShowReadout = bool(cfgFile.get_value("options", "show_readout", bolShowReadout))
 	bolFullscreen = bool(cfgFile.get_value("options", "fullscreen", bolFullscreen))
+	bolArrivalScene = bool(cfgFile.get_value("options", "arrival_scene", bolArrivalScene))
 
 
 ## Sets world settings up for the chosen seed and type of mountains, before they are

@@ -50,6 +50,9 @@ signal direction_changed(intDirection: int)
 ## Gap between cars (m).
 @export var fltCouplingGap: float = 0.4
 
+## The lever while held (some brake).
+const FLT_HOLD_LEVER := -0.5
+
 ## Sent when the player sets a set of points (Vector2i(branch, end)).
 signal points_set(vc2iPoints: Vector2i, bolBranch: bool)
 
@@ -58,6 +61,15 @@ var objDrive := TrainDrive.new()
 ## The way through the tracks (null until the line is ready).
 var objPath: TrainPath
 var arrCars: Array[TrainCar] = []
+## Held still (the arrival scene): the keys and levers don't drive it and the brakes are
+## on (FLT_HOLD_LEVER), so it can't creep on a grade; let go, the lever is back at coast.
+var bolHeld := false:
+	set(bolNew):
+		if bolHeld and not bolNew:
+			objDrive.fltLever = 0.0
+		bolHeld = bolNew
+		if bolNew:
+			objDrive.fltLever = FLT_HOLD_LEVER
 
 var _bolPlaced := false
 var _intLastBranch := -1 # The branch the train was last on (its points go back to straight once it's left).
@@ -184,11 +196,12 @@ func get_next_stop(fltReach: float = 15000.0, objSkip: RailStation = null) -> Di
 		var dicBest: Dictionary = arrBest[0]
 		# Passed points for a siding station without taking them: it's still the next stop
 		# if nothing nearer comes first.
-		if vc2iKey.x >= 0 and vc2iKey.y == 0 and intTrack < 0:
+		# (Going backwards, a station loop's points are where it comes back in.)
+		if vc2iKey.x >= 0 and intTrack < 0:
 			var objSide := objRoute.get_branch(vc2iKey.x)
 			var objThere := objRoute.get_station(objSide.intStation)
 			if objThere != null and objThere != objSkip:
-				var fltVia := fltWalked + objThere.stop_at(1) - objSide.fltJoinAt
+				var fltVia := fltWalked + (objThere.stop_at(1) - objSide.fltJoinAt if vc2iKey.y == 0 else objSide.get_rejoin_at() - objThere.stop_at(-1))
 				if dicBest.is_empty() or fltVia < float(dicBest.distance):
 					dicBest = {"station": objThere, "distance": fltVia, "branch": objSide}
 		for objStation: RailStation in _stations_on(intTrack):
@@ -288,6 +301,8 @@ func _physics_process(fltDelta: float) -> void:
 		objDrive.fltLever = clampf(objDrive.fltLever + fltMove * fltLeverRate * fltDelta, -1.0, 1.0)
 		if Input.is_key_pressed(KEY_SPACE):
 			objDrive.fltLever = move_toward(objDrive.fltLever, -0.6, 2.0 * fltDelta)
+	if bolHeld:
+		objDrive.fltLever = FLT_HOLD_LEVER
 	_lay_path()
 	var fltBefore := objDrive.fltDistance
 	objDrive.step(fltDelta, objPath.grade_at(objDrive.fltDistance - get_train_length() * 0.5))
@@ -379,7 +394,9 @@ func _place_cars(fltMoved: float) -> void:
 		visible = true
 
 
-## Keys drive the train unless the fly camera is the one in use.
+## Keys drive the train unless the fly camera is the one in use, or it's held.
 func _driving() -> bool:
+	if bolHeld:
+		return false
 	var camNow := get_viewport().get_camera_3d()
 	return not (camNow is FlyCamera)

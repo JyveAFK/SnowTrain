@@ -59,6 +59,36 @@ its passengers stay aboard until you come back for it (running right past a stat
 noted as missed, kept in the save for the score card later; overrunning and backing up isn't).
 New people gather at a station while you are away. Passengers mostly go one or two stops on, now and then one back.
 
+**Passenger jobs:** everyone waiting has a name, a coat and a reason to travel ("visiting
+Gran", "back to work"), and a stop they want: mostly one or two stations on, now and then one
+back. Parcels have a kind and a person they are for. The card at the bottom lists who and
+what is aboard and where for; delivered passengers and parcels and the distance driven are
+kept in the save (for the score card in the last milestone).
+
+**Arriving at a station:** when the train has stopped and the call starts, the camera cuts
+to the platform. Passengers for here step off, one at a time; one who's being met hugs the
+friend waiting for them, others wave and walk off. The waiting people walk to the carriage
+doors and get on. The porter carries each parcel for here to whoever it's for (they wave),
+then loads the waiting parcels. The guard blows the whistle ("Peeep!"), the camera goes back
+to your view and the train is yours again. The levers do nothing while it plays. Space, Enter,
+C or a click skips it. Options > "Station arrival scenes" turns it off (the old quick call
+comes back). The people are ModelOverride ids `station/passenger`, `people/porter` and
+`people/guard` (placeholders by `tools/build_people.gd`); they walk, hug and wave by
+bobbing and leaning, or play `walk`, `idle`, `hug` and `wave` from an AnimationPlayer in
+your model.
+
+![Getting off](docs/arrival_1.jpg)
+![Getting on](docs/arrival_2.jpg)
+![The whistle](docs/arrival_3.jpg)
+
+**Route map:** **M** shows a strip across the top of the screen: the line ahead to the right,
+stations (with how many are waiting and how many aboard are for each), branches and tunnels,
+and the train. A ring marks each set of points (green: set for the branch; grey: locked);
+click a ring to change it, or click a station's name to set every set of points on the way
+for it. The jobs aboard are listed under it.
+
+![The route map](docs/route_map.jpg)
+
 ![A station from across the line](docs/station_across.jpg)
 ![On the platform](docs/station_platform.jpg)
 ![Calling at a station](docs/station_chase.jpg)
@@ -91,11 +121,13 @@ move the camera: it stays where it is and keeps looking at the train inside.
 train's top speed, the lever's power or braking as a coloured arc) and a slope gauge (the
 ground tilted ten times over under a little train, with "uphill 2.1%" or "downhill" below).
 
-**Junctions:** some stations stand on a dead-end **siding** beside the main line, and some
+**Junctions:** some stations stand on a **siding** beside the main line: most of these
+(about 70%) are **station loops** that rejoin the main line past the far end, so you drive
+in, call and drive on; the rest are dead ends. And some
 stretches between stations have a **passing loop**. The card says when points are coming
 ("Points in 300 m, set for straight on · A / D: left / right"); **A** / **Left** sets them
 for the left-hand track, **D** / **Right** for the right (press the same again for straight
-on). They lock 40 m before the train reaches them. Drive into a siding, call at its station,
+on). They lock 40 m before the train reaches them. Drive into a dead-end siding, call at its station,
 then stop at the buffer stop, press F and back out; once the whole train is back on the main
 line the points go back to straight and you drive on. A loop simply rejoins the main line
 further along. A signal by each set of points shows which way they are set.
@@ -168,6 +200,9 @@ Every node is its own node in the scene, to adjust in the editor:
 | `Journey` | Calling at stations and the saved journey (`game/journey.gd`): who is aboard, who is waiting where, seats and parcel room. |
 | `HUD/Info` | Read-out, controls and the snow line keys (`game/hud.gd`). |
 | `HUD/Lower` | The lower HUD, hidden with Tab: `JourneyPanel` (the card at the bottom: next stop and its platform, stopping help, who's getting on and off, what's aboard, `game/ui/journey_panel.gd`), `Dials`, `Throttle` and `Reverser` (`game/cab/`). |
+| `HUD/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
+| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run. Untick `bolEnabled` (or the option) for quick calls. |
+| `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in down the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
 | `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
 
@@ -282,8 +317,11 @@ the ground, never over the lower track), `bridge/abutment` (each end) and
 line on the same bed, 5 m to one side, easing out over 80 m (`FLT_TURNOUT`) from the
 points. Its distance is measured along the main line (from where it leaves), so the planner
 never plans branches separately. Siding stations (`fltSidingShare`, about a third of the
-stations after the first) get a siding from 100 m before the platform to 25 m past it, with
-a buffer stop 2 m short of its end, and the platform on the far side. Passing loops
+stations after the first) get a siding with the platform on the far side. `fltStationLoopShare`
+(0.7) of them are station loops (`RailBranch.is_station_loop()`): a LOOP from before the
+platform to past it that rejoins the main line, so the train drives through. The rest are
+dead ends from 100 m before the platform to 25 m past it, with a buffer stop 2 m short of
+its end. Passing loops
 (`fltLoopShare`, about half the gaps) are 420 m long, where the main line bends no tighter
 than 500 m, 500 m clear of the last station and 250 m clear of the next one's points. The
 ground is levelled wider under them. `RailRoute.cross()` says where the train goes from one
@@ -340,6 +378,14 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `junction_check.gd`: counts sidings and passing loops on the route and checks the train's
   path through each; then, in the main scene, drives into a siding, calls at its station,
   backs out, drives on, and through a passing loop (`-- --seed=3 --km=40 --route-only`).
+- `frame_time_check.gd`: how long the line planning and building take per frame: the route
+  part times the planner's look-ahead and commit and each track chunk; the scene part drives
+  at 8x speed and fails if `Railway._process` goes over the budget (`-- --seed=3 --km=60
+  --budget-ms=8 --seconds=90 --speed-up=8 --route-only`).
+- `arrival_check.gd`: the arrival scene in the main scene, with its own save file: plays at
+  the first call (platform camera, HUD hidden, levers held, people walk, all aboard, saved,
+  camera back), and a second one is skipped. Needs a display for `-- --shots=DIR --quick`.
+- `build_people.gd`: rebuilds the porter and guard placeholders in `game/arrival/placeholders/`.
 - `build_junction.gd` / `build_tunnel.gd`: rebuild the signal and tunnel portal placeholders.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.

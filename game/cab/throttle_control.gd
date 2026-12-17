@@ -52,7 +52,7 @@ func _process(fltDelta: float) -> void:
 	if not visible:
 		return
 	var objDrive := nodTrain.objDrive
-	if _bolFollowing:
+	if _bolFollowing and not nodTrain.bolHeld:
 		objDrive.fltLever = move_toward(objDrive.fltLever, _fltTarget, fltFollowRate * fltDelta)
 		if is_equal_approx(objDrive.fltLever, _fltTarget) and not _bolDragging:
 			_bolFollowing = false
@@ -62,7 +62,7 @@ func _process(fltDelta: float) -> void:
 
 
 func _gui_input(evtInput: InputEvent) -> void:
-	if nodTrain == null or get_viewport().get_camera_3d() is FlyCamera:
+	if nodTrain == null or nodTrain.bolHeld or get_viewport().get_camera_3d() is FlyCamera:
 		return
 	if evtInput is InputEventMouseButton:
 		var evtButton := evtInput as InputEventMouseButton

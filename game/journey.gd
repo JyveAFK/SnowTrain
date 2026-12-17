@@ -9,7 +9,14 @@ extends Node
 ##
 ## Who waits where is made up from the seed, the station and how many times you have called
 ## there, so the same journey gives the same passengers. New ones gather at a station while
-## you are away from it.
+## you are away from it. Each passenger is a little job: a name, a coat, why they're going
+## and where to (mostly one or two stations on, now and then one back), and whether someone
+## will be there to meet them; each parcel has a kind and someone it's for (Folk). The route
+## map lists them, the arrival scene (ArrivalScene) shows them getting off and on.
+##
+## While an ArrivalScene is playing (nodArrival), it takes the steps itself as people reach
+## the doors (take_step()) and ends the call; without one, a step is taken every
+## FLT_STEP_TIME seconds.
 ##
 ## Drop it in: a Node in the main scene with this script; point it at the Train and the
 ## Railway. The main scene (game/main.gd) hands it a saved journey to carry on from
@@ -20,6 +27,10 @@ extends Node
 signal changed
 ## Sent when the train has run right past a station without calling there.
 signal station_missed(objStation: RailStation)
+## Sent when a call starts (after the steps are worked out), for the arrival scene.
+signal call_started(objStation: RailStation)
+## Sent as each step is taken: what ("off", "unload", "on", "load") and the passenger or parcel.
+signal step_taken(strWhat: String, dicItem: Dictionary)
 
 enum Phase { TRAVELLING, CALLING, READY }
 
@@ -36,15 +47,23 @@ const ARR_PARCEL_KINDS: Array[String] = ["parcel", "sack of mail", "milk churn",
 
 @export var nodTrain: Train
 @export var nodRailway: Railway
+## Optional: plays the arrival scene when the train calls (it takes the steps then).
+@export var nodArrival: ArrivalScene
+## Share of passengers going back a station rather than on.
+@export_range(0.0, 0.5) var fltBackShare: float = 0.12
+
 
 ## A saved journey to carry on from (SaveGame.read()); empty: a new journey.
 var dicStart := {}
 
-## Aboard: passengers {"from": station index, "to": station index}, parcels {"to", "kind"}.
+## Aboard: passengers {"from", "to" (station indexes), "name", "coat" (0..6), "why", "met"
+## (someone waits for them)}, parcels {"from", "to", "kind", "for" (who it's for)}.
 var arrPassengers: Array[Dictionary] = []
 var arrParcels: Array[Dictionary] = []
 var intDeliveredPassengers := 0
 var intDeliveredParcels := 0
+## Metres driven on this journey (either way), for the score card.
+var fltDistanceDriven := 0.0
 ## Times the train ran past a station without calling (for the score card).
 var intMissedStations := 0
 ## The station missed last (null if none yet), for the panel.
@@ -77,6 +96,7 @@ func _physics_process(fltDelta: float) -> void:
 	var objHolding := nodTrain.station_holding()
 	var bolStill := nodTrain.get_speed() < FLT_STILL
 	_watch_passing()
+	fltDistanceDriven += nodTrain.get_speed() * fltDelta
 	match enmPhase:
 		Phase.TRAVELLING:
 			if bolStill and objHolding != null:
@@ -84,7 +104,7 @@ func _physics_process(fltDelta: float) -> void:
 		Phase.CALLING:
 			if objHolding != objHere:
 				_end_call() # Moved off the platform before everyone was done.
-			elif bolStill:
+			elif bolStill and not is_scene_playing():
 				_fltTimer -= fltDelta
 				if _fltTimer <= 0.0:
 					_fltTimer = FLT_STEP_TIME
@@ -115,6 +135,12 @@ func _start() -> void:
 		arrParcels = _dictionaries(dicStart.get("parcels", []))
 		intDeliveredPassengers = int(dicStart.get("delivered_passengers", 0))
 		intDeliveredParcels = int(dicStart.get("delivered_parcels", 0))
+		fltDistanceDriven = float(dicStart.get("distance", 0.0))
+		# Saves from before passengers had names: give them theirs.
+		for intI: int in arrPassengers.size():
+			Folk.fill_passenger(arrPassengers[intI], _intSeed, intI)
+		for intI: int in arrParcels.size():
+			Folk.fill_parcel(arrParcels[intI], _intSeed, intI)
 		var dicSavedVisits: Dictionary = dicStart.get("visits", {})
 		for varKey: Variant in dicSavedVisits:
 			dicVisits[int(varKey)] = int(dicSavedVisits[varKey])
@@ -161,6 +187,38 @@ func _begin_call(objStation: RailStation) -> void:
 	print("[Journey] calling at %s: %d off, %d on, %d parcels off, %d on" % [objStation.strName,
 		_count(_arrSteps, "off"), _count(_arrSteps, "on"), _count(_arrSteps, "unload"), _count(_arrSteps, "load")])
 	changed.emit()
+	call_started.emit(objStation)
+
+
+## True while the arrival scene is playing this call (it takes the steps then).
+func is_scene_playing() -> bool:
+	return nodArrival != null and nodArrival.is_playing()
+
+
+## The steps still to take at this stop: {"what": "off" / "unload" / "on" / "load", "item"}.
+func get_steps() -> Array[Dictionary]:
+	return _arrSteps.duplicate()
+
+
+## Takes one step now: the given one (from get_steps()) or the next. For the arrival scene.
+func take_step(dicStep: Dictionary = {}) -> void:
+	if enmPhase != Phase.CALLING:
+		return
+	if not dicStep.is_empty():
+		var intAt := _arrSteps.find(dicStep)
+		if intAt < 0:
+			return
+		_arrSteps.remove_at(intAt)
+		_arrSteps.push_front(dicStep)
+	_take_step()
+
+
+## Takes every step left and ends the call (the arrival scene, when it's done or skipped).
+func finish_call() -> void:
+	while enmPhase == Phase.CALLING and not _arrSteps.is_empty():
+		_take_step()
+	if enmPhase == Phase.CALLING:
+		_end_call()
 
 
 func _take_step() -> void:
@@ -184,6 +242,7 @@ func _take_step() -> void:
 			(dicWaiting.parcels as Array).erase(dicItem)
 			arrParcels.append(dicItem)
 	_show_waiting(objHere.intIndex)
+	step_taken.emit(str(dicStep.what), dicItem)
 	changed.emit()
 
 
@@ -209,6 +268,7 @@ func _save() -> void:
 		"parcels": arrParcels.duplicate(true),
 		"delivered_passengers": intDeliveredPassengers,
 		"delivered_parcels": intDeliveredParcels,
+		"distance": fltDistanceDriven,
 		"visits": dicVisits.duplicate(),
 		"missed": intMissedStations,
 	})
@@ -250,20 +310,23 @@ func waiting_at(intIndex: int) -> Dictionary:
 		rngWho.seed = hash(Vector3i(_intSeed, intIndex, int(dicVisits.get(intIndex, 0))))
 		var arrWho: Array[Dictionary] = []
 		for intI: int in rngWho.randi_range(2, 7):
-			var fltPick := rngWho.randf()
-			var intTo := intIndex + 1
-			if fltPick < 0.12 and intIndex > 0:
-				intTo = intIndex - 1 # Now and then someone going back a stop.
-			elif fltPick > 0.85:
-				intTo = intIndex + 3
-			elif fltPick > 0.55:
-				intTo = intIndex + 2
-			arrWho.append({"from": intIndex, "to": intTo})
+			arrWho.append({"from": intIndex, "to": pick_destination(rngWho, intIndex, fltBackShare), "name": Folk.first_name(rngWho),
+				"coat": rngWho.randi() % Folk.INT_COATS, "why": Folk.reason(rngWho), "met": rngWho.randf() < 0.6})
 		var arrWhat: Array[Dictionary] = []
 		for intI: int in rngWho.randi_range(0, 2):
-			arrWhat.append({"to": intIndex + rngWho.randi_range(1, 3), "kind": ARR_PARCEL_KINDS[rngWho.randi() % ARR_PARCEL_KINDS.size()]})
+			arrWhat.append({"from": intIndex, "to": pick_destination(rngWho, intIndex, 0.0),
+				"kind": ARR_PARCEL_KINDS[rngWho.randi() % ARR_PARCEL_KINDS.size()], "for": Folk.addressee(rngWho)})
 		_dicWaiting[intIndex] = {"passengers": arrWho, "parcels": arrWhat}
 	return _dicWaiting[intIndex]
+
+
+## Where someone (or something) from station intFrom is going: one station on (60%) or two
+## (40%), or now and then (fltBack of the time) one back, if there is one.
+static func pick_destination(rngWho: RandomNumberGenerator, intFrom: int, fltBack: float) -> int:
+	var fltPick := rngWho.randf()
+	if fltPick < fltBack and intFrom > 0:
+		return intFrom - 1
+	return intFrom + (1 if rngWho.randf() < 0.6 else 2)
 
 
 func _on_station_shown(nodStation: Station) -> void:
@@ -276,7 +339,7 @@ func _show_waiting(intIndex: int) -> void:
 	if nodStation == null:
 		return
 	var dicWaiting := waiting_at(intIndex)
-	nodStation.show_waiting((dicWaiting.passengers as Array).size(), (dicWaiting.parcels as Array).size())
+	nodStation.show_waiting(_dictionaries(dicWaiting.passengers), _dictionaries(dicWaiting.parcels))
 
 
 # ------------------------------------------------------------------ for the panel
