@@ -46,9 +46,9 @@ func holds(fltBack: float, fltFront: float, fltSlack: float = 3.0) -> bool:
 
 
 ## A cozy made-up name for a station; the same seed and index always give the same name.
-static func make_name(intSeed: int, intIndex: int) -> String:
+static func make_name(intSeed: int, intStationIndex: int) -> String:
 	var rngName := RandomNumberGenerator.new()
-	rngName.seed = hash(Vector2i(intSeed, intIndex * 7 + 3))
+	rngName.seed = hash(Vector2i(intSeed, intStationIndex * 7 + 3))
 	var strFirst := ARR_NAME_STARTS[rngName.randi() % ARR_NAME_STARTS.size()]
 	var strSecond := ARR_NAME_ENDS[rngName.randi() % ARR_NAME_ENDS.size()]
 	var strKind := ARR_NAME_KINDS[rngName.randi() % ARR_NAME_KINDS.size()]
