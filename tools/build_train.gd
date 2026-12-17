@@ -82,6 +82,12 @@ func _build_loco() -> Node3D:
 		_wheel(nodRoot, 0.42, Vector3(fltX, 0.42, -4.3), COL_RED)
 		_wheel(nodRoot, 0.42, Vector3(fltX, 0.42, 3.9), COL_RED)
 		_box(nodRoot, "Coupling rod", Vector3(0.06, 0.1, 3.3), Vector3(fltX * 1.42, 0.75, -0.75), Color(0.55, 0.55, 0.58))
+	# Smoke and steam from the top of the chimney (game/engine_smoke.gd makes its materials).
+	var nodSmoke := GPUParticles3D.new()
+	nodSmoke.name = "Smoke"
+	nodSmoke.set_script(load("res://game/engine_smoke.gd"))
+	nodSmoke.position = Vector3(0, 4.15, -4.6)
+	nodRoot.add_child(nodSmoke)
 	return nodRoot
 
 

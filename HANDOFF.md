@@ -1,4 +1,4 @@
-# SnowTrain: handoff notes (16 Dec 2026, milestone 1: a train on a line)
+# SnowTrain: handoff notes (17 Dec 2026, milestone 1 + engine smoke and title screen)
 
 For whoever continues this (person or AI). Read with `README.md`.
 
@@ -17,7 +17,9 @@ patchy grass with clumps of trees.
   `vc3Pos`, constants `FLT_G`). Copied addon code keeps its own snake_case.
 - `##` class header saying what it is and "Drop it in" steps; `@export_group` sections.
 - WorldEnvironment and Camera are their own nodes in the main scene, adjustable in the
-  editor; scripts point at them and never create or change the Environment.
+  editor; scripts point at them and never create the Environment. The time of day is the
+  one exception: it sets the sun's angle, colour and energy and the Environment's fog colour,
+  ambient energy, exposure and sky colours (untick `bolUseTimeOfDay` on Main to keep yours).
 - Long-running work shows progress (stage, %, console lines).
 - README + HANDOFF per repo; headless tools in `tools/`.
 
@@ -49,6 +51,47 @@ patchy grass with clumps of trees.
 Checks: `tools/check_scripts.gd`, `tools/route_check.gd` (30 km: grade, radius, levelling,
 trees, drive), `tools/scene_check.gd` (main scene headless for a minute).
 
+## Done (engine smoke, title and options screens)
+
+8. Engine smoke: `EngineSmoke` (`game/engine_smoke.gd`), a GPUParticles3D on the loco's
+   chimney (`Loco/Smoke`, also made by `tools/build_train.gd`). World-space puffs, so they
+   trail behind. Reads `Train.objDrive.fltPowerNow` and `fltSpeed`: idle wisp, chuffs in time
+   with the driving wheels when working, a steady plume once the chuffs pass 7 a second.
+   Materials are made in code (soft round puff, lit; `billboard_keep_scale` must stay on or
+   the puffs never grow).
+9. Choices: `GameSettings` (`game/settings/game_settings.gd`, static, saved to
+   `user://settings.cfg`): seed, type of mountains (4 presets over `mountains.tres`, each with
+   a planner valley preference), time of day (4 sun and sky sets), and options (smoke,
+   chase camera distance, detail as NoiseTerrain.view_cells, read-out, fullscreen).
+   `game/main.gd` on the main scene's root applies them in `_enter_tree`, before the terrain
+   and Railway start. One seed drives both the terrain and the route planner.
+10. Title screen: `game/title.tscn` is now the main scene. It shows the real start of the
+   line for the choices (planned on a worker thread, ground in rings with the snow shader,
+   the ride's tree clumps), with the train standing at it. Menu cards in `game/ui/` follow
+   SolarPunk Glider's (`JyveAFK/SolarPunkGlider`, `game/ui/`), restyled wintry blue.
+
+Checks: `tools/title_check.gd`; `route_check.gd` takes `--mountains=N --world-seed=N`.
+Route check over 15 km, seed 3 for both: all four types pass; cuttings and embankments:
+fells 10 m / 18 m, alpine 52 m / 57 m, giants 57 m / 50 m, gorges 45 m / 17 m.
+
+## Compromises in the smoke and title screen
+
+- **The line can cross itself** on some seeds now that any seed can be picked (found while
+  checking seeds; the planner was the same in milestone 1). Alpine seed 5: the line at 8.7 km
+  passes within 3 m of the line at 0.5 km, 30 m lower, and the ground there is levelled for one
+  of them, not both (`route_check.gd` fails "ground levelled under the track"). Deep gorges
+  seed 3 does the same. A bridge, or a much higher cost for old track in `RailRoute._look()`
+  (now +60 a sample), would fix it.
+- **Some seeds still have very big earthworks** (alpine seed 12: a 200 m deep cutting; gorges
+  seed 12: 35% of the line over 25 m). Tunnels and bridges are where these go.
+- **Smoke and the floating origin:** puffs already in the air jump with the world when the
+  terrain shifts its origin (every 8 km); they fade out within 8 s.
+- **The chuff beat** follows the frame rate; it looks right at 30 fps and up.
+- **The time of day** sets the Sun and Environment when the ride starts; there is no day
+  passing during a ride, and no night (the sky shader in this copy of the addon has no stars).
+- **The saved settings apply to the headless tools** that load `main.tscn` (`scene_check.gd`,
+  `screenshot.gd`): a seed or type picked in the game carries over to them.
+
 ## Compromises in milestone 1
 
 - **Big cuttings and embankments.** The valley floors rise and fall faster than a 3.5% line
@@ -64,7 +107,7 @@ trees, drive), `tools/scene_check.gd` (main scene headless for a minute).
   works (R when stopped) but the line behind the start is a dead end.
 - **No cant (banking) on curves**, and the train does not lean. Speed is not limited on
   curves; the curves are gentle enough at 80 km/h.
-- **Placeholder train models** made of boxes and cylinders; no steam, sound or lights yet.
+- **Placeholder train models** made of boxes and cylinders; no sound yet (smoke added since; the lamp glows).
 - **Ground detail under the track:** the finest terrain cells have a vertex every 2.7 m, so
   the edge of the bed is a little ragged where the ground is cut; the ballast covers most of it.
   Ground cells built before the line reached them (more than 9 km away, coarse) are not

@@ -1,15 +1,33 @@
 # SnowTrain
 
 A cozy train game in endless snowy mountains (Godot 4.8, GDScript and shaders).
-Milestone 1: drive a little train along an endless line that winds through the valleys.
+Drive a little steam train along an endless line that winds through the valleys.
 
-Open the project and run it (`game/main.tscn`). The line is planned while the world loads,
-then you are behind the train.
+Run the project: it opens on the title screen (`game/title.tscn`). Pick a **seed** (same
+seed, same mountains and same line; Random picks one), the **type of mountains** and the
+**time of day**, then **All aboard** loads the ride (`game/main.tscn`). The view behind the
+menu is the real place for your choices: the line's buffer stop, the ground, trees and
+mountains round it change as you change them. **Options** holds engine smoke (off, light,
+full), chase camera distance, detail, the read-out and fullscreen. Choices are saved in
+`user://settings.cfg`. **Esc** during the ride goes back to the title screen.
+
+![Title screen](docs/title.jpg)
+![Golden hour in the rolling fells](docs/title_golden_fells.jpg)
+![Morning among the jagged giants](docs/title_morning_giants.jpg)
+![Blue dusk in the deep gorges](docs/title_dusk_gorges.jpg)
+![Options](docs/options.jpg)
 
 **Driving:** W / Up raises the lever (more power), S / Down lowers it (less power, then the
 brakes once past coast), X sets it to coast, Space holds the brakes on gently, R changes
 direction when stopped. The train has weight: it takes a while to get going, slows on climbs,
 runs on downhill and keeps to about 80 km/h on its own. It never derails.
+
+**Smoke:** the loco puffs a lazy white wisp when standing or coasting, and grey puffs in
+time with the wheels (four chuffs a turn) when working, more and faster the harder you
+push the lever, blending into a steady plume at speed. The puffs are left behind in the
+world, so they trail back over the carriages.
+
+![Working hard (puffs from a standing loco, for the shot)](docs/smoke_working.jpg)
 
 **Camera:** right mouse held to swing round the train (it drifts back behind when you let
 go; V keeps your view), mouse wheel closer / further. C swaps to the fly camera (right mouse
@@ -28,18 +46,52 @@ From the first build (the world on its own):
 ![Below the snow line: patchy grass, tree clumps, a frozen pond](docs/below_up.jpg)
 ![From above](docs/overview.jpg)
 
+## The choices (`game/settings/game_settings.gd`)
+
+`GameSettings` holds the choices (static values, no autoload) and the tables behind them:
+
+- **Seed**: the world settings' `seed` and the route planner's seed (the same number).
+- **Mountains** (`ARR_MOUNTAINS`): each type is a set of `SnowMountainSettings` values laid
+  over `game/mountains.tres` (mountain height, ridged or rounded, peak size, valley floor and
+  side widths, how much the valleys wind, floor rise and fall, tree line and cover), plus how
+  hard the route planner keeps to the valley floors (`planner_valley_cost`, the Railway's
+  `fltValleyCost`). Alpine is the milestone 1 world. Add a type by adding a name and an entry.
+- **Time of day** (`ARR_TIMES`): sun angle, colour and energy, fog colour, ambient energy,
+  exposure and the sky shader's colours. Only these are set; everything else on the Sun and
+  the Environment stays as set in the editor.
+
+The main scene's root (`game/main.gd`) hands them over as the scene enters the tree, before
+the terrain or the railway start: a copy of the world settings set up for the seed and type
+(`mountains.tres` itself is never changed), the seed and valley preference to the Railway,
+the time of day to the Sun and WorldEnvironment, and the options to the terrain, chase camera
+and read-out. Untick `bolUseChoices` (or `bolUseTimeOfDay`) on the root to run the scene
+exactly as set in the editor.
+
+## The title scene (`game/title.tscn`)
+
+Its own `WorldEnvironment`, `Sun`, `NoiseTerrainSky` and `TitleCamera` nodes (adjust them in
+the editor), and `Cars` with the loco and two carriages. The root's script
+(`game/title/title_scene.gd`) plans the first stretch of the real line for the choices on a
+worker thread, draws the ground in rings round the train (fine close by, coarse out to 24 km)
+with the game's snow shader, scatters the trees the ride would grow within 1.1 km, lays the
+track and stands the train near the buffer stop, then circles the camera slowly round it.
+It rebuilds (about 0.35 s, off the main thread) a moment after the seed or type of mountains
+changes, and eases the sun and sky to a new time of day. The menu cards are in `game/ui/`
+(`title_menu.gd`, `options_menu.gd`, shared look in `ui.gd`), after SolarPunk Glider's.
+
 ## The main scene (`game/main.tscn`)
 
 Every node is its own node in the scene, to adjust in the editor:
 
 | Node | What it is |
 | --- | --- |
-| `WorldEnvironment` | Sky, fog, tonemap, glow. Its Environment is saved in the scene. The sky colours are on Environment > Sky > Sky Material. |
-| `Sun` | The DirectionalLight3D. Turn it to change the time of day. |
+| `Main` (root) | `game/main.gd`: hands the title screen's choices to the nodes below; Esc goes back to the title. |
+| `WorldEnvironment` | Sky, fog, tonemap, glow. Its Environment is saved in the scene. The sky colours are on Environment > Sky > Sky Material. The chosen time of day sets the fog colour, ambient energy, exposure and sky colours when the ride starts (`GameSettings.ARR_TIMES`). |
+| `Sun` | The DirectionalLight3D. The chosen time of day sets its angle, colour and energy when the ride starts; the rest (shadows) stays as set here. |
 | `NoiseTerrain` | The streamed ground and trees (the NoiseTerrain addon). `settings` is `game/mountains.tres`, `terrain_material` uses `shaders/snow_terrain.gdshader`, `tree_mesh` is the snowy conifer, water is off. |
 | `NoiseTerrainSky` | Cloud height (4200 m, above the peaks), coverage and cloud shadows. Points at the WorldEnvironment; never creates or changes the Environment. |
 | `Railway` | The line (`game/railway.gd`): plans it, has the ground levelled under it, lays the track. Route settings (seed, steepest grade, tightest curve, how far ahead to plan) and the ballast, sleeper and rail materials are on it. |
-| `Train` | The train (`game/train.gd`): driving settings (top speed, weight, pull, power, brakes, where it starts). Its children are the cars, loco first: `Loco` (`game/loco.tscn`) and `Carriage1` to `3` (`game/carriage.tscn`). Add or remove carriages here. |
+| `Train` | The train (`game/train.gd`): driving settings (top speed, weight, pull, power, brakes, where it starts). Its children are the cars, loco first: `Loco` (`game/loco.tscn`) and `Carriage1` to `3` (`game/carriage.tscn`). Add or remove carriages here. The loco's `Smoke` node (`game/engine_smoke.gd`) has the puff size, life, colours, breeze and how it answers the lever. |
 | `ChaseCamera` | The Camera3D you start with (`game/chase_camera.gd`): distance, height, how tightly it follows. |
 | `FlyCamera` | The free camera (`game/fly_camera.gd`), for looking round; C swaps to it. |
 | `HUD/Info` | Read-out, controls and the snow line keys (`game/hud.gd`). |
@@ -113,7 +165,15 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.
-- `build_train.gd`: rebuilds `game/loco.tscn` and `game/carriage.tscn` (overwrites edits).
+- `title_check.gd`: builds the title view for each type of mountains (train on the rails,
+  trees), eases to a new time of day, and checks the main scene hands the seed and type of
+  mountains to the world and the route planner. Leaves the saved settings alone.
+- `route_check.gd` also takes `--mountains=N` (a type of mountains, with its valley
+  preference) and `--world-seed=N` (the terrain seed; the title screen uses one number for both).
+- `title_shots.gd` (needs a display): title screen shots for several choices to
+  `user://shots`, `-- --options` for the options card too.
+- `build_train.gd`: rebuilds `game/loco.tscn` and `game/carriage.tscn` (overwrites edits;
+  keeps the loco's Smoke node).
 - `height_check.gd`: how the valley floors sit against the snow line, steepness, tree and
   ice cover, and spots to start the camera (`-- --size=20000 --step=100`).
 - `build_tree.gd`: rebuilds `game/snowy_tree.tres` from `game/snowy_tree.gd`.
@@ -124,4 +184,5 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 
 ## Credits
 
-`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged.
+`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged. The title and
+options cards follow JyveAFK/SolarPunkGlider's.
