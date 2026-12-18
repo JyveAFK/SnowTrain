@@ -56,8 +56,9 @@ signal station_shown(nodStation: Station)
 ## Metres of line kept planned ahead of the train. Keep it beyond the distance where the
 ## ground is drawn in fine detail (about 7 km), so the ground there is built already levelled.
 @export var fltPlanAhead: float = 9000.0
-## Milliseconds per frame spent planning more line.
-@export var fltPlanBudgetMs: float = 2.0
+## Milliseconds a frame that may also be spent planning on the main thread (0: none, the
+## look-ahead runs on a worker thread). The screenshot tool raises it to plan far ahead fast.
+@export var fltPlanBudgetMs: float = 0.0
 
 @export_group("Stations")
 ## Metres from one platform to where the next one may start; the planner then picks the
@@ -93,8 +94,8 @@ signal station_shown(nodStation: Station)
 @export var fltTrodHalfWidth: float = 9.0
 
 @export_group("Track")
-## Metres of track per chunk.
-@export var fltChunkLength: float = 200.0
+## Metres of track per chunk (one chunk is built a frame: about 3 ms for 100 m).
+@export var fltChunkLength: float = 100.0
 ## Metres of track drawn ahead of and behind the train.
 @export var fltDrawAhead: float = 3000.0
 @export var fltDrawBehind: float = 1500.0
@@ -118,6 +119,8 @@ var fltStartTarget := 0.0
 ## (end 0: where it leaves the main line, 1: where a loop comes back in). Shared with the
 ## Train's path.
 var dicPoints := {}
+## Milliseconds the last _process() took (the frame-time check reads it).
+var fltProcessMs := 0.0
 
 var _dicStations := {} # int station index -> Station
 var _dicCrossings := {} # int crossing index -> Crossing
@@ -127,7 +130,11 @@ var _fltAmbientBase := -1.0 # The environment's own ambient light energy.
 var _fltAmbientSet := -1.0 # What this node last set it to (anything else changed the base: the time of day).
 var _fltDark := 0.0 # 0 outside, 1 deep in a tunnel (eased).
 var _dicBranchAt := {} # int branch index -> Vector2 world x, z of its node's origin
+var _dicBranchBuilt := {} # int branch index -> metres of its track built so far (one chunk a frame)
 var _intPlanTask := -1 # WorkerThreadPool task planning the first stretch.
+var _bolBuilt := false # Something heavy (a chunk, station, crossing, branch or tunnel) was built this frame.
+var _intSearchTask := -1 # WorkerThreadPool task running the next look-ahead during the ride.
+var _fltSearchK := 0.0 # Its answer (RailRoute.choose_curve()).
 
 var _dicChunks := {} # int chunk index -> MeshInstance3D
 var _dicChunkAt := {} # int chunk index -> Vector2 world x, z of the chunk's own origin
@@ -165,6 +172,9 @@ func _exit_tree() -> void:
 	if _intPlanTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(_intPlanTask)
 		_intPlanTask = -1
+	if _intSearchTask >= 0:
+		WorkerThreadPool.wait_for_task_completion(_intSearchTask)
+		_intSearchTask = -1
 
 
 func _on_stage(intStep: int, _intTotal: int, _strTitle: String) -> void:
@@ -218,6 +228,7 @@ func _plan_first_stretch() -> void:
 		if fltStartPlanned >= float(intNextKm) * 1000.0:
 			print("[Railway] planning the line: %d km" % intNextKm)
 			intNextKm += 5
+	objRoute.measure_spans()
 	print("[Railway] first %.1f km of line planned in %.1f s (%d stations)" % [objRoute.get_length() / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0, objRoute.get_station_count()])
 
 
@@ -236,8 +247,8 @@ func _process(fltDelta: float) -> void:
 	if not bolReady:
 		return
 	var intStart := Time.get_ticks_usec()
-	while objRoute.get_length() < fltFocus + fltPlanAhead and float(Time.get_ticks_usec() - intStart) < fltPlanBudgetMs * 1000.0:
-		objRoute.plan_step()
+	_bolBuilt = false
+	_plan_ahead()
 	_stream_chunks()
 	_stream_stations()
 	_stream_crossings()
@@ -245,6 +256,7 @@ func _process(fltDelta: float) -> void:
 	_show_points()
 	_stream_tunnels()
 	_tunnel_light(fltDelta)
+	fltProcessMs = float(Time.get_ticks_usec() - intStart) / 1000.0
 	var vc2Origin := nodTerrain.get_origin()
 	if vc2Origin != _vc2LastOrigin:
 		_vc2LastOrigin = vc2Origin
@@ -260,12 +272,45 @@ func _process(fltDelta: float) -> void:
 			_place_tunnel(_dicTunnels[intKey])
 
 
+## Keeps the line planned fltPlanAhead past the train. The look-ahead (the slow part, 2 to
+## 90 ms a step) runs on a worker thread; only laying the chosen nodes (a few ms) happens
+## here, at most once a frame. The route is never changed while a look-ahead is running, and
+## the look-ahead only reads it, so the main thread may read the line at the same time.
+func _plan_ahead() -> void:
+	if _intSearchTask >= 0:
+		if not WorkerThreadPool.is_task_completed(_intSearchTask):
+			return
+		WorkerThreadPool.wait_for_task_completion(_intSearchTask)
+		_intSearchTask = -1
+		objRoute.commit_step(_fltSearchK)
+	var intStart := Time.get_ticks_usec()
+	while objRoute.get_length() < fltFocus + fltPlanAhead and float(Time.get_ticks_usec() - intStart) < fltPlanBudgetMs * 1000.0:
+		objRoute.plan_step()
+	if objRoute.get_length() < fltFocus + fltPlanAhead:
+		_intSearchTask = WorkerThreadPool.add_task(_search, false, "SnowTrain line look-ahead")
+
+
+## Plans one more step right now, on the main thread (tools use it to plan far ahead):
+## waits for a look-ahead that's running and lays it first.
+func plan_step_now() -> void:
+	if _intSearchTask >= 0:
+		WorkerThreadPool.wait_for_task_completion(_intSearchTask)
+		_intSearchTask = -1
+		objRoute.commit_step(_fltSearchK)
+	objRoute.plan_step()
+
+
+func _search() -> void:
+	_fltSearchK = objRoute.choose_curve()
+
+
 ## The Station node for a station index, or null when it isn't drawn now.
 func get_station_node(intIndex: int) -> Station:
 	return _dicStations.get(intIndex, null)
 
 
-## Lays out stations near the train and drops ones far behind or ahead (one a frame).
+## Lays out stations near the train and drops ones far behind or ahead (one a frame, and
+## only when nothing else heavy was built this frame).
 func _stream_stations() -> void:
 	for intKey: int in _dicStations.keys():
 		var objStation := objRoute.get_station(intKey)
@@ -279,6 +324,9 @@ func _stream_stations() -> void:
 		if _dicStations.has(intI) or absf(objStation.get_middle() - fltFocus) > fltStationDrawAhead \
 				or objStation.fltEnd + Station.FLT_RAMP > objRoute.get_length():
 			continue
+		if _bolBuilt:
+			return
+		_bolBuilt = true
 		var nodStation := Station.new()
 		nodStation.build(objRoute, objStation)
 		add_child(nodStation)
@@ -304,6 +352,11 @@ func _stream_crossings() -> void:
 		var objCross := objRoute.get_crossing(intI)
 		if _dicCrossings.has(intI) or objCross.distance_from(fltFocus) > fltStationDrawAhead:
 			continue
+		if not objCross.bolMeasured:
+			continue
+		if _bolBuilt:
+			return
+		_bolBuilt = true
 		var nodCrossing := Crossing.new()
 		nodCrossing.build(objRoute, objCross, nodTerrain.settings.height)
 		add_child(nodCrossing)
@@ -326,12 +379,21 @@ func _stream_branches() -> void:
 			_dicBranches[intKey].queue_free()
 			_dicBranches.erase(intKey)
 			_dicBranchAt.erase(intKey)
+			_dicBranchBuilt.erase(intKey)
+	if _bolBuilt:
+		return
+	# Finish the track of a branch already started, one chunk a frame.
+	for intKey: int in _dicBranchBuilt:
+		_bolBuilt = true
+		_build_branch_chunk(intKey)
+		return
 	for intI: int in objRoute.get_branch_count():
 		var objBranch := objRoute.get_branch(intI)
 		if objBranch.fltJoinAt > fltFocus + fltDrawAhead:
 			break
 		if _dicBranches.has(intI) or objBranch.get_main_end() < fltFocus - fltDrawBehind or not objBranch.is_ready():
 			continue
+		_bolBuilt = true
 		_build_branch(objBranch)
 		return
 
@@ -342,13 +404,6 @@ func _build_branch(objBranch: RailBranch) -> void:
 	var nodBranch := Node3D.new()
 	nodBranch.name = "Branch%d" % objBranch.intIndex
 	var bolSiding := objBranch.enmKind == RailBranch.Kind.SIDING
-	var fltS := 0.0
-	while fltS < objBranch.fltLength - 0.01:
-		var fltTo := minf(fltS + fltChunkLength, objBranch.fltLength)
-		var mshChunk := MeshInstance3D.new()
-		mshChunk.mesh = TrackMesh.build(objBranch, fltS, fltTo, vc2At, matBallast, matSleeper, matRail, false, bolSiding and fltTo >= objBranch.fltLength - 0.01)
-		nodBranch.add_child(mshChunk)
-		fltS = fltTo
 	# Signals: before the points where the branch leaves (facing trains going forwards), and
 	# for a loop past where it comes back in (facing trains going backwards). On the side away
 	# from the branch.
@@ -358,7 +413,24 @@ func _build_branch(objBranch: RailBranch) -> void:
 	add_child(nodBranch)
 	_dicBranches[objBranch.intIndex] = nodBranch
 	_dicBranchAt[objBranch.intIndex] = vc2At
+	_dicBranchBuilt[objBranch.intIndex] = 0.0
 	_place_branch(objBranch.intIndex)
+
+
+## Adds the next chunk of a branch's track (its signals are already up).
+func _build_branch_chunk(intKey: int) -> void:
+	var objBranch := objRoute.get_branch(intKey)
+	var fltS: float = _dicBranchBuilt[intKey]
+	var fltTo := minf(fltS + fltChunkLength, objBranch.fltLength)
+	var bolLast := fltTo >= objBranch.fltLength - 0.01
+	var mshChunk := MeshInstance3D.new()
+	mshChunk.mesh = TrackMesh.build(objBranch, fltS, fltTo, _dicBranchAt[intKey], matBallast, matSleeper, matRail, false,
+			bolLast and objBranch.enmKind == RailBranch.Kind.SIDING)
+	(_dicBranches[intKey] as Node3D).add_child(mshChunk)
+	if bolLast:
+		_dicBranchBuilt.erase(intKey)
+	else:
+		_dicBranchBuilt[intKey] = fltTo
 
 
 ## A signal at main-line distance fltS, on intOnSide of the main line, facing trains coming
@@ -418,6 +490,9 @@ func _stream_tunnels() -> void:
 			break
 		if _dicTunnels.has(intI) or objTunnel.fltTo < fltFocus - fltDrawBehind or objTunnel.fltTo + 20.0 > objRoute.get_length():
 			continue
+		if _bolBuilt:
+			break
+		_bolBuilt = true
 		var nodTunnel := Tunnel.new()
 		nodTunnel.build(objRoute, objTunnel)
 		add_child(nodTunnel)
@@ -484,6 +559,7 @@ func _stream_chunks() -> void:
 			fltBest = fltD
 			intBest = intKey
 	if intBest >= 0:
+		_bolBuilt = true
 		_build_chunk(intBest)
 
 

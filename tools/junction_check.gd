@@ -1,14 +1,15 @@
 extends SceneTree
 ## Checks junctions headless.
-## On the route alone (fast): plans --km of line and counts sidings and passing loops; every
-## siding station has its siding on its platform side and every branch is on flat, levelled
+## On the route alone (fast): plans --km of line and counts dead-end sidings, station loops
+## and passing loops; every siding or station loop has its station on its platform side and every branch is on flat, levelled
 ## ground; a TrainPath through each kind (taking the branch, and going straight on) is
 ## continuous, ends at the siding's buffer stop, comes back out of a loop onto the main
 ## line, and backs out of a siding onto the main line.
 ## In the main scene: drives into the first siding with its points set for it (A / D), calls
 ## at the siding station (the points lever slides in, names the tracks, flicks them both
 ## ways and slides away past them), backs out onto the main line (the points go back to straight),
-## and drives on along the main line; then drives through the first passing loop.
+## and drives on along the main line; then drives through the first passing loop; then into
+## the first station loop, calls there and drives on out at its far end.
 ## godot --headless --path . -s tools/junction_check.gd [-- --seed=3 --km=40 --route-only]
 
 var _intFailed := 0
@@ -50,14 +51,18 @@ func _check_route(intSeed: int, fltKm: float) -> void:
 		objRoute.plan_step()
 	var intSidings := 0
 	var intLoops := 0
+	var intStationLoops := 0
 	var intBadGround := 0
 	var intSamples := 0
 	for intB: int in objRoute.get_branch_count():
 		var objBranch := objRoute.get_branch(intB)
 		if not objBranch.is_ready():
 			continue
-		if objBranch.enmKind == RailBranch.Kind.SIDING:
-			intSidings += 1
+		if objBranch.enmKind == RailBranch.Kind.SIDING or objBranch.is_station_loop():
+			if objBranch.enmKind == RailBranch.Kind.SIDING:
+				intSidings += 1
+			else:
+				intStationLoops += 1
 			var objStation := objRoute.get_station(objBranch.intStation)
 			_expect(objStation != null and objStation.intBranch == intB and objStation.intSide == objBranch.intSide,
 				"siding %d holds its station (%s) on the platform side" % [intB, objStation.strName if objStation != null else "-"])
@@ -75,8 +80,9 @@ func _check_route(intSeed: int, fltKm: float) -> void:
 				if absf(fltGround - (vc3P.y - objRoute.fltFormationDrop)) > 0.35:
 					intBadGround += 1
 			fltS += 10.0
-	print("[junction_check] %.0f km of line: %d stations, %d sidings, %d passing loops" % [fltKm, objRoute.get_station_count(), intSidings, intLoops])
-	_expect(intSidings >= 1, "at least one siding station")
+	print("[junction_check] %.0f km of line: %d stations, %d dead-end sidings, %d station loops, %d passing loops" % [fltKm, objRoute.get_station_count(), intSidings, intStationLoops, intLoops])
+	_expect(intSidings >= 1, "at least one dead-end siding station")
+	_expect(intStationLoops >= 1, "at least one station loop")
 	_expect(intLoops >= 1, "at least one passing loop")
 	_expect(intBadGround == 0, "ground levelled under every branch (%d of %d samples off)" % [intBadGround, intSamples])
 	for intB: int in objRoute.get_branch_count():
@@ -143,21 +149,24 @@ func _check_scene(intSeed: int) -> void:
 		await physics_frame
 		intWait += 1
 	var objRoute := nodRailway.objRoute
-	# Plan on until there's a siding and a loop.
+	# Plan on until there's a siding, a passing loop and a station loop.
 	var objSiding: RailBranch = null
 	var objLoop: RailBranch = null
-	while objRoute.get_length() < 80000.0 and (objSiding == null or objLoop == null):
-		objRoute.plan_step()
+	var objStationLoop: RailBranch = null
+	while objRoute.get_length() < 80000.0 and (objSiding == null or objLoop == null or objStationLoop == null):
+		nodRailway.plan_step_now()
 		for intB: int in objRoute.get_branch_count():
 			var objB := objRoute.get_branch(intB)
 			if not objB.is_ready():
 				continue
 			if objB.enmKind == RailBranch.Kind.SIDING and objSiding == null:
 				objSiding = objB
-			elif objB.enmKind == RailBranch.Kind.LOOP and objLoop == null:
+			elif objB.is_station_loop() and objStationLoop == null:
+				objStationLoop = objB
+			elif objB.enmKind == RailBranch.Kind.LOOP and not objB.is_station_loop() and objLoop == null:
 				objLoop = objB
-	_expect(objSiding != null and objLoop != null, "found a siding and a loop to drive")
-	if objSiding == null or objLoop == null:
+	_expect(objSiding != null and objLoop != null and objStationLoop != null, "found a siding, a passing loop and a station loop to drive")
+	if objSiding == null or objLoop == null or objStationLoop == null:
 		return
 	var objStation := objRoute.get_station(objSiding.intStation)
 	print("[junction_check] siding %d to %s at %.2f km, loop %d at %.2f km" % [objSiding.intIndex, objStation.strName, objSiding.fltJoinAt / 1000.0, objLoop.intIndex, objLoop.fltJoinAt / 1000.0])
@@ -231,6 +240,34 @@ func _check_scene(intSeed: int) -> void:
 		return not arrNow.is_empty() and int(arrNow[0]) == -1 and float(arrNow[1]) > objLoop.get_rejoin_at() + 20.0, 8000)
 	_expect(bolThrough and arrSeen == [-1, objLoop.intIndex, -1], "drove through the loop and back onto the main line (%s)" % str(arrSeen))
 	_expect(_cars_coupled(nodTrain), "cars stay coupled through the loop")
+
+	# ---- Into a station loop, call there and drive on out at the far end.
+	var objLoopStation := objRoute.get_station(objStationLoop.intStation)
+	nodTrain.place_at(-1, objStationLoop.fltJoinAt - 260.0)
+	await _frames(30)
+	dicAhead = nodTrain.get_points_ahead()
+	_expect(nodPoints.side_name(int(dicAhead.branch_side)) == "Loop through %s" % objLoopStation.strName, "points lever names the station loop (%s)" % nodPoints.side_name(int(dicAhead.branch_side)))
+	nodTrain.pick_side(int(dicAhead.branch_side))
+	nodTrain.objDrive.fltLever = 1.0 # (It can be uphill all the way in.)
+	var bolBeside := await _run_until(func() -> bool: return nodTrain.get_lead_track() == objStationLoop.intIndex and nodTrain.get_main_distance() > objLoopStation.fltStart, 12000)
+	_expect(bolBeside, "drove into the station loop beside %s (on track %d at %.0f m, platform %.0f to %.0f m, %.1f m/s)" % [
+		objLoopStation.strName, nodTrain.get_lead_track(), nodTrain.get_main_distance(), objLoopStation.fltStart, objLoopStation.fltEnd, nodTrain.get_speed()])
+	nodTrain.objDrive.fltLever = 0.0
+	nodTrain.objDrive.fltSpeed = 0.0
+	nodTrain.objDrive.fltDistance = nodTrain.get_distance() - (nodTrain.get_main_distance() - objLoopStation.stop_at(1))
+	await _frames(5)
+	var bolLoopCalled := await _run_until(func() -> bool: return nodJourney.enmPhase == Journey.Phase.READY and nodJourney.objHere == objLoopStation, 3000)
+	_expect(bolLoopCalled, "called at the station loop's station %s" % objLoopStation.strName)
+	nodTrain.objDrive.fltLever = 1.0
+	arrSeen = [nodTrain.get_lead_track()]
+	var bolOn := await _run_until(func() -> bool:
+		var intNow := nodTrain.get_lead_track()
+		if intNow != arrSeen[-1]:
+			arrSeen.append(intNow)
+		var arrNow := nodTrain.get_track_span()
+		return not arrNow.is_empty() and int(arrNow[0]) == -1 and float(arrNow[1]) > objStationLoop.get_rejoin_at() + 20.0, 8000)
+	_expect(bolOn and arrSeen == [objStationLoop.intIndex, -1], "drove on out of the station loop onto the main line (%s)" % str(arrSeen))
+	_expect(_cars_coupled(nodTrain), "cars stay coupled out of the station loop")
 	nodMain.queue_free()
 	await process_frame
 

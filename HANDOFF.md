@@ -1,4 +1,4 @@
-# SnowTrain: handoff notes (17 Dec 2026, milestone 3: junctions, tunnels, cameras)
+# SnowTrain: handoff notes (17 Dec 2026, milestone 4: passenger jobs, arrival scene, route map)
 
 For whoever continues this (person or AI). Read with `README.md`.
 
@@ -212,6 +212,34 @@ Checks: `junction_check` drives the points lever (slides in, names, flicks both 
 slides away); `journey_check` also checks platform lengths on the card, a missed station,
 no miss for an overrun, and the time of day at each preset's hour.
 
+## Done (milestone 4: passenger jobs, arrivals, route map, lag fix, station loops, 17 Dec 2026)
+
+- **Lag spikes** (~127 ms every so often): `RailRoute.plan_step()` is now
+  `commit_step(choose_curve())`. `choose_curve()` (the 900 m look-ahead, `measure_spans()` for
+  bridges) only reads, and runs on a WorkerThreadPool task; `commit_step()` (cheap) runs on
+  the main thread, never at the same time (packed arrays are shared by reference). Track
+  chunks are 100 m and built with packed arrays (~4 ms); the Railway builds at most one heavy
+  thing a frame (chunk, branch chunk, station, crossing, tunnel); stations and tunnel linings
+  build in slices. `tools/frame_time_check.gd`: worst `Railway._process` 6.4 ms (was 26+),
+  none over 8 ms over 25 km at 8x. `plan_step_now()` is for tools.
+- **Station loops:** 70% of siding stations rejoin the main line (`fltStationLoopShare`).
+- **Jobs:** `game/jobs/folk.gd` (names, coats, reasons; fills old saves); `Journey` keeps
+  passengers as dictionaries (`from`, `to`, `name`, `coat`, `why`, `met`) and parcels (`from`,
+  `to`, `kind`, `for`); `fltBackShare` 0.12; distance driven saved.
+- **Arrival scene:** `ArrivalScene` + `Walker` (an action queue: walk, wait, face, hug, wave,
+  hand over, vanish). Journey emits `call_started` and hands each step over with
+  `take_step()`, so the scene and the plain timer call do the same bookkeeping. The train is
+  held (`Train.bolHeld`, brake lever) while it plays.
+- **Route map:** `RouteMapCard`, clickable points rings and station names (`route_to`).
+
+## Compromises in milestone 4
+
+- The arrival camera is one framing (on the platform, 20 m along, over heads); long trains
+  at short platforms can put people out of shot.
+- People walk through each other and into the carriage door; no real boarding animation.
+- Route map is a straight strip (not a real map); it shows what's planned (about 9 km).
+- Search still costs ~10 ms (worst ~50 ms) on the worker; fine on desktop, untested on web.
+
 ## Compromises in milestone 3
 
 - Branch distances are measured along the main line, so a siding is a fixed 5 m beside it
@@ -343,6 +371,6 @@ every ground, crossing and station check passes.
 
 2. Stations: done (above).
 3. Junctions and dead-end sidings, more cameras: done (above), with tunnels.
-4. Passenger jobs and the route map.
-5. Tunnels: done in milestone 3.
-6. Cozy polish (steam, sounds, lights, real models).
+4. Passenger jobs, arrival scene, route map, lag fix, station loops: done (above).
+5. Cozy polish (sounds, lights, real models, cleaner HUD, scoreboard). Tunnels were done in
+   milestone 3; the old milestone 5 was folded into 4.

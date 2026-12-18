@@ -12,6 +12,9 @@ extends Node3D
 ## Everything but the platform comes from ModelOverride ids (see model_placeholders.cfg and
 ## tools/build_station.gd), so your own models in user_models/ are used where you have them.
 ##
+## The pieces are put up a few at a time (PIECE_BUDGET_MS a frame), so a station appearing
+## ahead never stalls a frame; the platform itself is there at once.
+##
 ## Like the track chunks, its children are placed relative to `vc2At` (world x, z of the
 ## platform's middle) and the node itself is put there in scene space, so it follows the
 ## terrain's floating origin.
@@ -35,6 +38,9 @@ const STR_BENCH := "station/bench"
 const STR_PASSENGER := "station/passenger"
 const STR_PARCEL := "station/parcel"
 
+## Milliseconds a frame spent putting up pieces (models), after the first.
+const FLT_PIECE_BUDGET_MS := 2.0
+
 const ARR_COATS: Array[Color] = [Color(0.72, 0.16, 0.14), Color(0.16, 0.3, 0.55), Color(0.2, 0.45, 0.3),
 		Color(0.85, 0.62, 0.2), Color(0.45, 0.25, 0.5), Color(0.3, 0.3, 0.33), Color(0.9, 0.85, 0.75)]
 
@@ -44,8 +50,24 @@ var vc2At := Vector2.ZERO
 
 var _objTrack: RailTrack # The main line, or the siding a siding station's platform is beside.
 var _nodWaiting: Node3D
-var _intShownPassengers := -1
-var _intShownParcels := -1
+var _arrShownWho: Array[Dictionary] = []
+var _arrShownWhat: Array[Dictionary] = []
+var _bolShownAny := false
+## While true (the arrival scene is playing here) show_waiting() only remembers what to show,
+## and shows it once this is turned off again.
+var bolWaitingHeld := false:
+	set(bolNew):
+		bolWaitingHeld = bolNew
+		if not bolNew and _bolWaitPending:
+			_bolWaitPending = false
+			_bolShownAny = false
+			show_waiting(_arrPendingWho, _arrPendingWhat)
+var _bolWaitPending := false
+var _arrPendingWho: Array[Dictionary] = []
+var _arrPendingWhat: Array[Dictionary] = []
+var _dicWaitingNodes := {} # Waiting passenger or parcel (Dictionary) -> its Node3D, once put up.
+var _arrTodo: Array[Callable] = [] # Pieces still to put up.
+var _arrWaitTodo: Array[Callable] = [] # Waiting passengers and parcels still to put up.
 
 static var _matPlatform: StandardMaterial3D
 static var _dicCoats := {}
@@ -64,52 +86,129 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 	add_child(mshPlatform)
 
 	var fltMid := objStation.get_middle()
-	_place(STR_BUILDING, fltMid, FLT_BACK, 0.0)
+	_arrTodo.append(_place.bind(STR_BUILDING, fltMid, FLT_BACK, 0.0))
 	for fltAlong: float in [-30.0, 30.0]:
-		var nodBoard := _place(STR_NAME_BOARD, fltMid + fltAlong, FLT_BACK - 1.1, 0.0)
-		if nodBoard != null:
-			_set_name_text(nodBoard)
+		_arrTodo.append(func() -> void:
+			var nodBoard := _place(STR_NAME_BOARD, fltMid + fltAlong, FLT_BACK - 1.1, 0.0)
+			if nodBoard != null:
+				_set_name_text(nodBoard))
 	var fltS := objStation.fltStart + 9.0
 	while fltS <= objStation.fltEnd - 9.0:
 		if absf(fltS - fltMid) > 8.0:
-			_place(STR_LAMP, fltS, FLT_BACK - 0.6, 0.0)
+			_arrTodo.append(_place.bind(STR_LAMP, fltS, FLT_BACK - 0.6, 0.0))
 		fltS += 17.0
 	for fltAlong: float in [-42.0, -14.0, 14.0, 42.0]:
-		_place(STR_BENCH, fltMid + fltAlong, FLT_BACK - 1.0, 0.0)
+		_arrTodo.append(_place.bind(STR_BENCH, fltMid + fltAlong, FLT_BACK - 1.0, 0.0))
 	# Stop boards: the front of a train going forwards stops at the far end's, going
 	# backwards at the near end's. Each faces the train coming towards it.
-	_place(STR_STOP_BOARD, objStation.stop_at(1), FLT_EDGE + 0.35, 1.0)
-	_place(STR_STOP_BOARD, objStation.stop_at(-1), FLT_EDGE + 0.35, -1.0)
+	_arrTodo.append(_place.bind(STR_STOP_BOARD, objStation.stop_at(1), FLT_EDGE + 0.35, 1.0))
+	_arrTodo.append(_place.bind(STR_STOP_BOARD, objStation.stop_at(-1), FLT_EDGE + 0.35, -1.0))
 	_nodWaiting = Node3D.new()
 	_nodWaiting.name = "Waiting"
 	add_child(_nodWaiting)
+	set_process(true)
 
 
-## Shows this many passengers and parcels waiting on the platform.
-func show_waiting(intPassengers: int, intParcels: int) -> void:
-	if _nodWaiting == null or (intPassengers == _intShownPassengers and intParcels == _intShownParcels):
+func _process(_fltDelta: float) -> void:
+	build_pieces(FLT_PIECE_BUDGET_MS)
+
+
+## Puts up pieces still to come for up to fltBudgetMs (at least one). False once all are up.
+func build_pieces(fltBudgetMs: float) -> bool:
+	var intStart := Time.get_ticks_usec()
+	while not (_arrTodo.is_empty() and _arrWaitTodo.is_empty()):
+		var cbNext: Callable = _arrTodo.pop_front() if not _arrTodo.is_empty() else _arrWaitTodo.pop_front()
+		cbNext.call()
+		if float(Time.get_ticks_usec() - intStart) >= fltBudgetMs * 1000.0:
+			return true
+	set_process(false)
+	return false
+
+
+## True while pieces are still being put up.
+func is_building() -> bool:
+	return not (_arrTodo.is_empty() and _arrWaitTodo.is_empty())
+
+
+## Shows these passengers ({"coat": 0..6, ...}) and parcels waiting on the platform, each
+## at its own spot (the same spot every time for the same list).
+func show_waiting(arrWho: Array[Dictionary], arrWhat: Array[Dictionary]) -> void:
+	if bolWaitingHeld:
+		_bolWaitPending = true
+		_arrPendingWho = arrWho.duplicate()
+		_arrPendingWhat = arrWhat.duplicate()
 		return
-	_intShownPassengers = intPassengers
-	_intShownParcels = intParcels
+	if _nodWaiting == null or (_bolShownAny and arrWho == _arrShownWho and arrWhat == _arrShownWhat):
+		return
+	_bolShownAny = true
+	_arrShownWho = arrWho.duplicate()
+	_arrShownWhat = arrWhat.duplicate()
 	for nodOld: Node in _nodWaiting.get_children():
 		nodOld.queue_free()
+	_dicWaitingNodes.clear()
+	_arrWaitTodo.clear()
+	set_process(true)
+	var intPassengers := arrWho.size()
+	var intParcels := arrWhat.size()
 	var rngSpots := RandomNumberGenerator.new()
 	rngSpots.seed = hash(Vector2i(objStation.intIndex, 977))
 	var fltMid := objStation.get_middle()
 	for intI: int in intPassengers:
 		# Little groups along the platform, a step back from the edge.
 		var fltAlong := fltMid + rngSpots.randf_range(-36.0, 36.0)
-		var nodPerson := _place(STR_PASSENGER, fltAlong, rngSpots.randf_range(FLT_EDGE + 1.2, FLT_BACK - 1.8), 0.0, _nodWaiting)
-		if nodPerson == null:
-			continue
-		nodPerson.rotate_y(rngSpots.randf_range(-0.7, 0.7))
-		var nodCoat := nodPerson.find_child("Coat", true, false) as MeshInstance3D
-		if nodCoat != null:
-			nodCoat.material_override = _coat(ARR_COATS[rngSpots.randi() % ARR_COATS.size()])
+		var fltOut := rngSpots.randf_range(FLT_EDGE + 1.2, FLT_BACK - 1.8)
+		var fltTurn := rngSpots.randf_range(-0.7, 0.7)
+		var intCoatPick := rngSpots.randi() % ARR_COATS.size()
+		var dicWho: Dictionary = arrWho[intI]
+		var colCoat := ARR_COATS[int(dicWho.get("coat", intCoatPick)) % ARR_COATS.size()]
+		_arrWaitTodo.append(func() -> void:
+			var nodPerson := _place(STR_PASSENGER, fltAlong, fltOut, 0.0, _nodWaiting)
+			if nodPerson == null:
+				return
+			nodPerson.rotate_y(fltTurn)
+			dress(nodPerson, colCoat)
+			_dicWaitingNodes[dicWho] = nodPerson)
 	for intI: int in intParcels:
-		var nodParcel := _place(STR_PARCEL, fltMid + 9.0 + float(intI % 3) * 0.8, FLT_BACK - 2.0 - floorf(intI / 3.0) * 0.7, 0.0, _nodWaiting)
-		if nodParcel != null:
-			nodParcel.rotate_y(rngSpots.randf_range(-0.2, 0.2))
+		var fltTurn := rngSpots.randf_range(-0.2, 0.2)
+		var fltAlong := fltMid + 9.0 + float(intI % 3) * 0.8
+		var fltOut := FLT_BACK - 2.0 - floorf(intI / 3.0) * 0.7
+		var dicWhat: Dictionary = arrWhat[intI]
+		_arrWaitTodo.append(func() -> void:
+			var nodParcel := _place(STR_PARCEL, fltAlong, fltOut, 0.0, _nodWaiting)
+			if nodParcel != null:
+				nodParcel.rotate_y(fltTurn)
+				_dicWaitingNodes[dicWhat] = nodParcel)
+
+
+## The figure (or parcel) put up for a waiting passenger (or parcel) dictionary, or null
+## (not up yet, or not waiting here). The arrival scene takes it over (reparents it).
+func take_waiting_node(dicItem: Dictionary) -> Node3D:
+	var nodItem: Node3D = _dicWaitingNodes.get(dicItem, null)
+	_dicWaitingNodes.erase(dicItem)
+	if nodItem != null and not is_instance_valid(nodItem):
+		return null
+	return nodItem
+
+
+## Tints a person model's "Coat" mesh (any MeshInstance3D named Coat in it).
+static func dress(nodPerson: Node3D, colCoat: Color) -> void:
+	var nodCoat := nodPerson.find_child("Coat", true, false) as MeshInstance3D
+	if nodCoat != null:
+		nodCoat.material_override = _coat(colCoat)
+
+
+## A point on the platform (local to this node): beside main-line distance fltS, fltOff
+## metres out from the track's centre line on the platform side, on the platform's top.
+func platform_point(fltS: float, fltOff: float) -> Vector3:
+	var vc3Fwd := _forward(fltS)
+	var vc3Out := _out(Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized())
+	return _point(fltS) + vc3Out * fltOff + Vector3.UP * FLT_TOP - Vector3(vc2At.x, 0.0, vc2At.y)
+
+
+## Unit direction (local, flat) from the track out across the platform at fltS.
+func platform_out(fltS: float) -> Vector3:
+	var vc3Fwd := _forward(fltS)
+	return _out(Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized())
 
 
 ## A piece from ModelOverride at fltS along the line, fltOff out from the centre line on the

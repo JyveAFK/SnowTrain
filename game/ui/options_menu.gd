@@ -1,7 +1,7 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: engine smoke, chase camera distance, detail, the on-screen read-out and
-## fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
+## The options card: engine smoke, chase camera distance, detail, the on-screen read-out,
+## arrival scenes and fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
 ## in the ride (Esc) smoke, camera, read-out and fullscreen change at once, detail from the
 ## next ride. Follows SolarPunk Glider's options card.
 ##
@@ -41,6 +41,13 @@ func _ready() -> void:
 		GameSettings.bolShowReadout = bolOn
 		_changed())
 	vbxOuter.add_child(chkReadout)
+	var chkArrival := CheckBox.new()
+	chkArrival.text = "Arrival scenes at stations (passengers off and on, the whistle)"
+	chkArrival.button_pressed = GameSettings.bolArrivalScene
+	chkArrival.toggled.connect(func(bolOn: bool) -> void:
+		GameSettings.bolArrivalScene = bolOn
+		_changed())
+	vbxOuter.add_child(chkArrival)
 	if not OS.has_feature("web"):
 		var chkFullscreen := CheckBox.new()
 		chkFullscreen.text = "Fullscreen"

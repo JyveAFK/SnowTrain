@@ -51,7 +51,7 @@ func _process(fltDelta: float) -> void:
 
 
 func _gui_input(evtInput: InputEvent) -> void:
-	if nodTrain == null or get_viewport().get_camera_3d() is FlyCamera:
+	if nodTrain == null or nodTrain.bolHeld or get_viewport().get_camera_3d() is FlyCamera:
 		return
 	if evtInput is InputEventMouseButton and (evtInput as InputEventMouseButton).pressed \
 			and (evtInput as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:

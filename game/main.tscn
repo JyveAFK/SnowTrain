@@ -22,6 +22,8 @@
 [ext_resource type="Script" path="res://game/cab/reverser_control.gd" id="20_reverser"]
 [ext_resource type="Script" path="res://game/cab/cab_popup_rack.gd" id="21_rack"]
 [ext_resource type="Script" path="res://game/cab/points_control.gd" id="22_points"]
+[ext_resource type="Script" path="res://game/arrival/arrival_scene.gd" id="23_arrival"]
+[ext_resource type="Script" path="res://game/ui/route_map_card.gd" id="24_routemap"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -138,10 +140,20 @@ nodRailway = NodePath("../Railway")
 
 [node name="Carriage3" parent="Train" instance=ExtResource("12_carriage")]
 
-[node name="Journey" type="Node" parent="." node_paths=PackedStringArray("nodTrain", "nodRailway")]
+[node name="Journey" type="Node" parent="." node_paths=PackedStringArray("nodTrain", "nodRailway", "nodArrival")]
 script = ExtResource("15_journey")
 nodTrain = NodePath("../Train")
 nodRailway = NodePath("../Railway")
+nodArrival = NodePath("../Arrival")
+
+[node name="Arrival" type="Node" parent="." node_paths=PackedStringArray("nodJourney", "nodTrain", "nodRailway", "camPlatform", "nodHud", "nodLoading")]
+script = ExtResource("23_arrival")
+nodJourney = NodePath("../Journey")
+nodTrain = NodePath("../Train")
+nodRailway = NodePath("../Railway")
+camPlatform = NodePath("../PlatformCamera")
+nodHud = NodePath("../HUD")
+nodLoading = NodePath("../Loading")
 
 [node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("nodTrain", "nodTerrain", "camOther")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1250, 0)
@@ -161,6 +173,12 @@ near = 0.5
 far = 80000.0
 script = ExtResource("7_camera")
 nodTerrain = NodePath("../NoiseTerrain")
+
+[node name="PlatformCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1250, 0)
+fov = 50.0
+near = 0.1
+far = 80000.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -236,6 +254,14 @@ anchors_preset = 0
 script = ExtResource("22_points")
 nodTrain = NodePath("../../../Train")
 vc2BaseSize = Vector2(380, 240)
+
+[node name="RouteMap" type="Control" parent="HUD" node_paths=PackedStringArray("nodTrain", "nodJourney", "ctlAbove")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("24_routemap")
+nodTrain = NodePath("../../Train")
+nodJourney = NodePath("../../Journey")
+ctlAbove = NodePath("../Info")
 
 [node name="Loading" type="CanvasLayer" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodTrain")]
 layer = 30

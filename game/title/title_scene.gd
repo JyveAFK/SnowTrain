@@ -288,7 +288,10 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_nodStation.build(_objRoute, _objRoute.get_station(0))
 	add_child(_nodStation)
 	_nodStation.position = Vector3(_nodStation.vc2At.x - _vc2Centre.x, 0.0, _nodStation.vc2At.y - _vc2Centre.y)
-	_nodStation.show_waiting(4, 2)
+	var arrWho: Array[Dictionary] = [{"coat": 0}, {"coat": 1}, {"coat": 3}, {"coat": 4}]
+	var arrWhat: Array[Dictionary] = [{}, {"kind": "parcel"}]
+	_nodStation.show_waiting(arrWho, arrWhat)
+	_nodStation.build_pieces(INF) # All at once here (it's behind the menu).
 	var arrTrees: Array[Transform3D] = dicBuilt.trees
 	if mshTree != null:
 		var mmNew := MultiMesh.new()

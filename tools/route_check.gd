@@ -66,6 +66,7 @@ func _run() -> void:
 		if objRoute.get_length() >= float(intNextKm) * 1000.0:
 			print("[route_check] planned %d km (%.1f s)" % [intNextKm, (Time.get_ticks_msec() - intStart) / 1000.0])
 			intNextKm += 5
+	objRoute.measure_spans()
 	var fltTime := (Time.get_ticks_msec() - intStart) / 1000.0
 	print("[route_check] %.0f km in %.1f s (%.1f ms per km)" % [fltKm, fltTime, fltTime * 1000.0 / fltKm])
 

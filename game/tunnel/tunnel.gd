@@ -6,6 +6,8 @@ extends Node3D
 ## over the mouth). The mountain over it is the terrain's own ground (the route leaves it
 ## whole, see RailRoute).
 ##
+## The lining goes up FLT_PIECE metres a frame (a long tunnel in one go stalled a frame).
+##
 ## Drop it in: you don't; the Railway makes one for each tunnel near the train. Like the
 ## track chunks, its children are placed relative to `vc2At` (world x, z of its middle) and
 ## the node itself is put there in scene space, so it follows the floating origin.
@@ -17,6 +19,7 @@ const FLT_HALF_WIDTH := 3.0
 const FLT_WALL_TOP := 3.2
 const FLT_FLOOR := -0.25
 const FLT_SAMPLE := 2.5 # m between cross-sections.
+const FLT_PIECE := 100.0 # m of lining built a frame.
 const INT_ARCH_STEPS := 12
 ## How far the lining reaches past each portal into the cutting (under the portal model).
 const FLT_LINING_PAST := 0.6
@@ -30,6 +33,9 @@ var vc2At := Vector2.ZERO
 
 static var _matLining: StandardMaterial3D
 
+var _objRoute: RailRoute
+var _fltBuiltTo := INF # Lining built up to here (m along the line); INF once done.
+
 
 ## Lays the tunnel out for objNewTunnel on objRoute.
 func build(objRoute: RailRoute, objNewTunnel: RailTunnel) -> void:
@@ -37,12 +43,10 @@ func build(objRoute: RailRoute, objNewTunnel: RailTunnel) -> void:
 	name = "Tunnel%d" % objTunnel.intIndex
 	var vc3Mid := objRoute.sample_point((objTunnel.fltFrom + objTunnel.fltTo) * 0.5)
 	vc2At = Vector2(vc3Mid.x, vc3Mid.z)
-	var mshLining := MeshInstance3D.new()
-	mshLining.name = "Lining"
-	mshLining.mesh = _lining_mesh(objRoute)
-	# Shadows from both faces, so the sun never lights the inside through the hill.
-	mshLining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	add_child(mshLining)
+	_objRoute = objRoute
+	_fltBuiltTo = objTunnel.fltFrom - FLT_LINING_PAST
+	build_lining_piece()
+	set_process(true)
 	for intEnd: int in 2:
 		var fltS := objTunnel.fltFrom if intEnd == 0 else objTunnel.fltTo
 		var vc3Fwd := objRoute.sample_forward(fltS)
@@ -56,8 +60,31 @@ func build(objRoute: RailRoute, objNewTunnel: RailTunnel) -> void:
 		nodPortal.add_model()
 
 
-## The bore's lining: walls, arch and floor swept along the line, facing in.
-func _lining_mesh(objRoute: RailRoute) -> ArrayMesh:
+func _process(_fltDelta: float) -> void:
+	if not build_lining_piece():
+		set_process(false)
+
+
+## Adds the next FLT_PIECE metres of lining. False once it's all built.
+func build_lining_piece() -> bool:
+	var fltEnd := objTunnel.fltTo + FLT_LINING_PAST
+	if _fltBuiltTo >= fltEnd:
+		return false
+	var fltTo := minf(_fltBuiltTo + FLT_PIECE, fltEnd)
+	if fltEnd - fltTo < FLT_PIECE * 0.3:
+		fltTo = fltEnd # No sliver at the end.
+	var mshLining := MeshInstance3D.new()
+	mshLining.name = "Lining"
+	mshLining.mesh = _lining_mesh(_objRoute, _fltBuiltTo, fltTo)
+	# Shadows from both faces, so the sun never lights the inside through the hill.
+	mshLining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	add_child(mshLining)
+	_fltBuiltTo = fltTo
+	return fltTo < fltEnd
+
+
+## The bore's lining from fltS0 to fltS1: walls, arch and floor swept along the line, facing in.
+func _lining_mesh(objRoute: RailRoute, fltS0: float, fltS1: float) -> ArrayMesh:
 	var arrShape: Array[Vector2] = [Vector2(FLT_HALF_WIDTH, FLT_FLOOR), Vector2(FLT_HALF_WIDTH, FLT_WALL_TOP)]
 	for intI: int in range(1, INT_ARCH_STEPS):
 		var fltA := PI * float(intI) / float(INT_ARCH_STEPS)
@@ -65,11 +92,10 @@ func _lining_mesh(objRoute: RailRoute) -> ArrayMesh:
 	arrShape.append(Vector2(-FLT_HALF_WIDTH, FLT_WALL_TOP))
 	arrShape.append(Vector2(-FLT_HALF_WIDTH, FLT_FLOOR))
 	# Closed round through the floor.
-	var stTool := SurfaceTool.new()
-	stTool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vc3Verts := PackedVector3Array()
+	var vc3Normals := PackedVector3Array()
+	var colColours := PackedColorArray()
 	var vc3Shift := Vector3(vc2At.x, 0.0, vc2At.y)
-	var fltS0 := objTunnel.fltFrom - FLT_LINING_PAST
-	var fltS1 := objTunnel.fltTo + FLT_LINING_PAST
 	var intCount := maxi(ceili((fltS1 - fltS0) / FLT_SAMPLE), 1)
 	var arrRings: Array[PackedVector3Array] = []
 	var arrRights: Array[Vector3] = []
@@ -93,19 +119,27 @@ func _lining_mesh(objRoute: RailRoute) -> ArrayMesh:
 			var vc2In := Vector2(-vc2Edge.y, vc2Edge.x).normalized()
 			var vc3Normal := (arrRights[intI] * vc2In.x + Vector3.UP * vc2In.y).normalized()
 			var colFace := COL_FLOOR if intE == intEdges - 1 else (COL_WALL if absf(vc2Edge.x) < 0.01 else COL_ARCH)
-			_quad(stTool, arrRings[intI][intE], arrRings[intI][intNext], arrRings[intI + 1][intNext], arrRings[intI + 1][intE], vc3Normal, colFace)
-	stTool.set_material(_material())
-	return stTool.commit()
-
-
-## Two triangles, wound so they face vc3Normal (Godot: clockwise seen from the front).
-static func _quad(stTool: SurfaceTool, vc3A: Vector3, vc3B: Vector3, vc3C: Vector3, vc3D: Vector3, vc3Normal: Vector3, colFace: Color) -> void:
-	var bolFlip := (vc3B - vc3A).cross(vc3C - vc3A).dot(vc3Normal) > 0.0
-	var arrOrder := PackedVector3Array([vc3A, vc3C, vc3B, vc3A, vc3D, vc3C]) if bolFlip else PackedVector3Array([vc3A, vc3B, vc3C, vc3A, vc3C, vc3D])
-	for vc3V: Vector3 in arrOrder:
-		stTool.set_color(colFace)
-		stTool.set_normal(vc3Normal)
-		stTool.add_vertex(vc3V)
+			var vc3A := arrRings[intI][intE]
+			var vc3B := arrRings[intI][intNext]
+			var vc3C := arrRings[intI + 1][intNext]
+			var vc3D := arrRings[intI + 1][intE]
+			# Two triangles, wound so they face vc3Normal (Godot: clockwise seen from the front).
+			if (vc3B - vc3A).cross(vc3C - vc3A).dot(vc3Normal) > 0.0:
+				vc3Verts.append_array([vc3A, vc3C, vc3B, vc3A, vc3D, vc3C])
+			else:
+				vc3Verts.append_array([vc3A, vc3B, vc3C, vc3A, vc3C, vc3D])
+			for intK: int in 6:
+				vc3Normals.append(vc3Normal)
+				colColours.append(colFace)
+	var arrMesh := []
+	arrMesh.resize(Mesh.ARRAY_MAX)
+	arrMesh[Mesh.ARRAY_VERTEX] = vc3Verts
+	arrMesh[Mesh.ARRAY_NORMAL] = vc3Normals
+	arrMesh[Mesh.ARRAY_COLOR] = colColours
+	var mshNew := ArrayMesh.new()
+	mshNew.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrMesh)
+	mshNew.surface_set_material(0, _material())
+	return mshNew
 
 
 static func _material() -> StandardMaterial3D:

@@ -61,5 +61,5 @@ func _process(_fltDelta: float) -> void:
 	else:
 		arrLines.append("W / S or the throttle: power up / down (past coast = brake)   Space: brake   X: coast   F or the reverser: change direction when stopped   A / D or the points lever: points   R: back to the last station")
 		var strView := (camNow as ChaseCamera).get_view_name() if camNow is ChaseCamera else "train"
-		arrLines.append("%s view   C: next view (chase, front, rear, fly)   Right mouse: look round   Wheel: closer / further   V: keep the view   Tab: hide the lower HUD   Esc: pause" % strView.capitalize())
+		arrLines.append("%s view   C: next view (chase, front, rear, fly)   Right mouse: look round   Wheel: closer / further   V: keep the view   M: route map   Tab: hide the lower HUD   Esc: pause" % strView.capitalize())
 	text = "\n".join(arrLines)
