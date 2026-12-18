@@ -1,12 +1,13 @@
 class_name GameSettings
 extends RefCounted
 ## The player's choices, kept between runs in user://settings.cfg: the world (seed, type of
-## mountains, time of day, picked on the title screen) and the options card (smoke, chase
-## camera distance, detail, read-out, fullscreen). Follows SolarPunk Glider's GameSettings:
+## mountains, time of day, picked on the title screen) and the options card (volumes, the
+## music's instrument, smoke, chase camera distance, detail, read-out, fullscreen). Follows SolarPunk Glider's GameSettings:
 ## static values, no autoload needed.
 ##
 ## Drop it in: nothing to add. Call GameSettings.setup() once (the title screen and the
-## main scene both do; later calls do nothing). The main scene (game/main.gd) hands the world
+## main scene both do; later calls do nothing). setup() also makes the Music audio bus
+## (with the low-pass that tunnels and the pause menu muffle it with, and a soft reverb). The main scene (game/main.gd) hands the world
 ## choices to the terrain and the railway with configure_world() and configure_railway(),
 ## and the sun and sky with apply_time(). Change the presets in the tables below.
 
@@ -30,6 +31,7 @@ const ARR_MOUNTAINS: Array[Dictionary] = [
 		"fltMountainHeight": 750.0, "fltRidgeAmount": 0.2, "fltPeakScale": 6500.0,
 		"fltValleyFloorWidth": 0.07, "fltValleySideWidth": 0.6, "fltFloorVariation": 260.0,
 		"tree_line": 1550.0, "fltTreeCover": 0.38, "planner_valley_cost": 3.0,
+		"fltThawShare": 0.1, # Low valleys: fewer thaws, or the line is in the grass half the time.
 	},
 	{ # Alpine: as game/mountains.tres and milestone 1.
 		"fltMountainHeight": 1400.0, "fltRidgeAmount": 0.75, "fltPeakScale": 4500.0,
@@ -99,6 +101,10 @@ const ARR_CAMERA_NAMES: Array[String] = ["Close", "Normal", "Far"]
 const ARR_CAMERA_DISTANCE: Array[float] = [18.0, 28.0, 50.0] # m behind the last car.
 const ARR_DETAIL_NAMES: Array[String] = ["Low: shorter view, faster", "Normal", "High: further view"]
 const ARR_DETAIL_VIEW_CELLS: Array[int] = [3, 5, 7] # NoiseTerrain.view_cells.
+## The music's lead instruments (RideMusic), in its order.
+const ARR_INSTRUMENT_NAMES: Array[String] = ["Felt piano", "Electric piano", "Soft marimba", "Breathy flute", "Music box"]
+## Audio buses made in code (besides Master), each sending to Master.
+const ARR_BUSES: Array[String] = ["Music"]
 
 # ------------------------------------------------------------------ values
 
@@ -113,6 +119,10 @@ static var intCameraDistance: int = 1
 static var intDetail: int = 1
 static var bolShowReadout: bool = true
 static var bolFullscreen: bool = false
+## Volume of each bus, 0 to 1 (0 mutes it).
+static var dicVolume: Dictionary = {"Master": 0.9, "Music": 0.6}
+## The music's lead instrument (ARR_INSTRUMENT_NAMES), or -1: each seed picks its own.
+static var intMusicInstrument: int = -1
 ## Plays the arrival scene at each station call (passengers off and on, the guard's whistle).
 static var bolArrivalScene: bool = true
 ## Set by the title screen's Continue (and R in the ride): the main scene carries on from
@@ -128,11 +138,18 @@ static func setup() -> void:
 		return
 	_bolSetUp = true
 	load_settings()
+	_make_buses()
 	apply()
 
 
-## Applies what takes effect at once (fullscreen).
+## Applies what takes effect at once (volumes, fullscreen).
 static func apply() -> void:
+	for strBus: String in dicVolume:
+		var intBus := AudioServer.get_bus_index(strBus)
+		if intBus >= 0:
+			var fltVolume := float(dicVolume[strBus])
+			AudioServer.set_bus_volume_db(intBus, linear_to_db(maxf(fltVolume, 0.0001)))
+			AudioServer.set_bus_mute(intBus, fltVolume <= 0.001)
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless":
 		return
 	var intMode := DisplayServer.window_get_mode()
@@ -153,6 +170,9 @@ static func save_settings() -> void:
 	cfgFile.set_value("options", "show_readout", bolShowReadout)
 	cfgFile.set_value("options", "fullscreen", bolFullscreen)
 	cfgFile.set_value("options", "arrival_scene", bolArrivalScene)
+	for strBus: String in dicVolume:
+		cfgFile.set_value("volume", strBus, dicVolume[strBus])
+	cfgFile.set_value("audio", "instrument", intMusicInstrument)
 	var intErr := cfgFile.save(STR_PATH)
 	if intErr != OK:
 		push_warning("GameSettings: could not save %s (%s)" % [STR_PATH, error_string(intErr)])
@@ -172,6 +192,33 @@ static func load_settings() -> void:
 	bolShowReadout = bool(cfgFile.get_value("options", "show_readout", bolShowReadout))
 	bolFullscreen = bool(cfgFile.get_value("options", "fullscreen", bolFullscreen))
 	bolArrivalScene = bool(cfgFile.get_value("options", "arrival_scene", bolArrivalScene))
+	for strBus: String in dicVolume:
+		dicVolume[strBus] = clampf(float(cfgFile.get_value("volume", strBus, dicVolume[strBus])), 0.0, 1.0)
+	intMusicInstrument = clampi(int(cfgFile.get_value("audio", "instrument", intMusicInstrument)), -1, ARR_INSTRUMENT_NAMES.size() - 1)
+
+
+## Makes the buses in ARR_BUSES once (no bus layout file needed). Music gets a low-pass
+## (effect 0, wide open; RideMusic closes it for tunnels and the pause menu) and a big, soft
+## reverb.
+static func _make_buses() -> void:
+	for strBus: String in ARR_BUSES:
+		if AudioServer.get_bus_index(strBus) >= 0:
+			continue
+		AudioServer.add_bus()
+		var intBus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(intBus, strBus)
+		AudioServer.set_bus_send(intBus, "Master")
+		if strBus == "Music":
+			var fxLowpass := AudioEffectLowPassFilter.new()
+			fxLowpass.cutoff_hz = 20000.0
+			AudioServer.add_bus_effect(intBus, fxLowpass)
+			var fxReverb := AudioEffectReverb.new()
+			fxReverb.room_size = 0.9
+			fxReverb.damping = 0.35
+			fxReverb.wet = 0.5
+			fxReverb.dry = 0.75
+			fxReverb.spread = 1.0
+			AudioServer.add_bus_effect(intBus, fxReverb)
 
 
 ## Sets world settings up for the chosen seed and type of mountains, before they are

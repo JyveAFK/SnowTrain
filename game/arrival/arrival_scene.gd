@@ -12,6 +12,10 @@ extends Node
 ## plays (Train.bolHeld). Off in the options (GameSettings.bolArrivalScene): the Journey takes
 ## the steps on its own timer as before.
 ##
+## Doors: each carriage's Door1, Door2, ... markers (TrainCar.get_doors(); the last
+## carriage's VanDoor marker for the guard's van), each taken to the platform edge level with
+## it. A carriage without door markers uses its middle (and the van the last carriage's last door).
+##
 ## People and props are ModelOverride ids, so your own models are used where you have them:
 ## station/passenger (passengers, greeters and the people parcels are for; their "Coat" mesh
 ## is tinted), station/parcel, people/porter and people/guard. A model's AnimationPlayer with
@@ -214,25 +218,46 @@ func _finish() -> void:
 
 # ------------------------------------------------------------------ the cast
 
-## Doors: the middle of each carriage (not the loco), on the platform edge; the van is the
-## last carriage's.
+## Doors: each carriage's (not the loco's) door markers, or its middle without any, on the
+## platform edge; the van door is the last carriage's VanDoor marker, or its last door.
 func _find_doors() -> void:
 	_arrDoors.clear()
 	var fltFront := nodTrain.objDrive.fltDistance
 	var fltMidSum := 0.0
+	var vc3VanDoor := Vector3.INF
 	for intI: int in nodTrain.arrCars.size():
 		var objCar := nodTrain.arrCars[intI]
 		var fltMid := fltFront - objCar.fltLength * 0.5
 		var fltMain := nodTrain.objPath.main_distance(fltMid)
 		fltMidSum += fltMain
 		if intI > 0:
-			_arrDoors.append(_nodStation.platform_point(fltMain, Station.FLT_EDGE + 0.35))
+			var arrMarkers := objCar.get_doors()
+			for nodDoor: Node3D in arrMarkers:
+				_arrDoors.append(_door_on_platform(nodDoor, fltMain))
+			if arrMarkers.is_empty():
+				_arrDoors.append(_nodStation.platform_point(fltMain, Station.FLT_EDGE + 0.35))
+			if intI == nodTrain.arrCars.size() - 1:
+				var nodVan := objCar.get_marker("VanDoor")
+				if nodVan != null:
+					vc3VanDoor = _door_on_platform(nodVan, fltMain)
 		fltFront -= objCar.fltLength + nodTrain.fltCouplingGap
 	if _arrDoors.is_empty():
 		_arrDoors.append(_nodStation.platform_point(_objStation.get_middle(), Station.FLT_EDGE + 0.35))
-	_vc3Van = _arrDoors[-1]
+	_vc3Van = _arrDoors[-1] if vc3VanDoor == Vector3.INF else vc3VanDoor
 	_fltTrainMid = fltMidSum / float(maxi(nodTrain.arrCars.size(), 1))
 	_vc3Exit = _nodStation.platform_point(_objStation.get_middle(), Station.FLT_BACK - 0.4)
+
+
+## Where a door marker meets the platform edge (station-local): the main-line distance level
+## with it (from the car's middle at fltCarMain, along the platform), at the edge.
+func _door_on_platform(nodDoor: Node3D, fltCarMain: float) -> Vector3:
+	var vc3Local := _nodStation.to_local(nodDoor.global_position)
+	var vc3Ref := _nodStation.platform_point(fltCarMain, Station.FLT_EDGE)
+	var vc3A := _nodStation.platform_point(fltCarMain - 5.0, Station.FLT_EDGE)
+	var vc3B := _nodStation.platform_point(fltCarMain + 5.0, Station.FLT_EDGE)
+	var vc3Along := Vector3(vc3B.x - vc3A.x, 0.0, vc3B.z - vc3A.z).normalized()
+	var fltS := fltCarMain + (vc3Local - vc3Ref).dot(vc3Along)
+	return _nodStation.platform_point(fltS, Station.FLT_EDGE + 0.35)
 
 
 ## The camera stands on the platform over people's heads, between the loco and the middle

@@ -1,10 +1,13 @@
 class_name ViewHud
 extends Label
-## On-screen read-out: frame rate, build progress, the track's height against the snow line,
-## the camera, and the controls. (Speed, lever and grade are on the dials and the throttle.)
-## [ and ] move the drawn snow line down / up by `fltSnowLineStep` while you look (only the
-## ground colour moves; trees keep to the settings' tree_line). The value is printed so you
-## can copy it into game/mountains.tres (snow_line).
+## On-screen read-out, kept small: frame rate and the camera in use (with the fly camera's
+## position and keys). The rest has moved: speed, lever and grade to the dials and the
+## throttle, the height and the snow line beside the slope dial, the distance along the line
+## to the pause screen, and the keys onto the controls and the corner buttons. The line
+## being laid and the mountains being built are printed to the output (debug), not shown.
+## [ and ] still move the drawn snow line down / up by `fltSnowLineStep` while you look
+## (only the ground colour moves; trees keep to the settings' tree_line). The value is
+## printed so you can copy it into game/mountains.tres (snow_line).
 ##
 ## Drop it in: a Label under a CanvasLayer in the main scene, with `nodTerrain` pointed at
 ## the NoiseTerrain and `nodTrain` at the Train (optional). It reads whichever camera is in use.
@@ -16,6 +19,7 @@ extends Label
 var _intDone := 0
 var _intTotal := 0
 var _fltSnowLine := 0.0
+var _strStateWas := ""
 
 
 func _ready() -> void:
@@ -43,23 +47,28 @@ func _process(_fltDelta: float) -> void:
 	var camNow := get_viewport().get_camera_3d()
 	if camNow == null:
 		return
-	var strState := "ready"
-	var nodRailway := nodTrain.nodRailway if nodTrain != null else null
-	if nodRailway != null and nodRailway.is_planning_start():
-		strState = "laying the line %.0f / %.0f km" % [nodRailway.fltStartPlanned / 1000.0, maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
-	elif nodTerrain.is_loading():
-		strState = "building the mountains %d / %d (%d%%)" % [_intDone, _intTotal, floori(_intDone * 100.0 / maxi(_intTotal, 1))]
-	var arrLines: Array[String] = ["%d fps   %s" % [Engine.get_frames_per_second(), strState]]
-	if nodTrain != null and nodTrain.visible:
-		var fltRail := nodTrain.get_scene_point(0.0).y
-		var fltAbove := fltRail - _fltSnowLine
-		arrLines.append("%.2f km along the line   track %.0f m up, %.0f m %s the snow line ([ / ] to move it to %.0f m)" % [nodTrain.get_main_distance() / 1000.0, fltRail, absf(fltAbove), "above" if fltAbove >= 0.0 else "below", _fltSnowLine])
+	_print_state()
+	var arrLines: Array[String] = []
 	if camNow is FlyCamera:
 		var vc3World := nodTerrain.to_world(camNow.global_position)
-		arrLines.append("flying at %.0f, %.0f, %.0f m up, %.0f m/s" % [vc3World.x, vc3World.z, vc3World.y, (camNow as FlyCamera).fltSpeed])
-		arrLines.append("Right mouse or Tab: look   WASD QE: fly   Shift: fast   Wheel: fly speed   C: back to the chase view")
+		arrLines.append("%d fps   flying at %.0f, %.0f, %.0f m up, %.0f m/s" % [Engine.get_frames_per_second(), vc3World.x, vc3World.z, vc3World.y, (camNow as FlyCamera).fltSpeed])
+		arrLines.append("WASD QE: fly   Shift: fast   C: back to the chase view")
 	else:
-		arrLines.append("W / S or the throttle: power up / down (past coast = brake)   Space: brake   X: coast   F or the reverser: change direction when stopped   A / D or the points lever: points   R: back to the last station")
 		var strView := (camNow as ChaseCamera).get_view_name() if camNow is ChaseCamera else "train"
-		arrLines.append("%s view   C: next view (chase, front, rear, fly)   Right mouse: look round   Wheel: closer / further   V: keep the view   M: route map   Tab: hide the lower HUD   Esc: pause" % strView.capitalize())
+		arrLines.append("%d fps   %s view   V: keep the view" % [Engine.get_frames_per_second(), strView.capitalize()])
 	text = "\n".join(arrLines)
+
+
+## The line being laid and the mountains being built, to the output only (each stage once,
+## and every quarter of the mountains).
+func _print_state() -> void:
+	var strState := ""
+	var nodRailway := nodTrain.nodRailway if nodTrain != null else null
+	if nodRailway != null and nodRailway.is_planning_start():
+		strState = "laying the line"
+	elif nodTerrain.is_loading():
+		strState = "building the mountains %d%%" % (floori(_intDone * 4.0 / maxi(_intTotal, 1)) * 25)
+	if strState != _strStateWas:
+		_strStateWas = strState
+		if strState != "":
+			print("[SnowTrain] %s (%d / %d)" % [strState, _intDone, _intTotal] if strState.begins_with("building") else "[SnowTrain] %s" % strState)

@@ -232,6 +232,44 @@ no miss for an overrun, and the time of day at each preset's hour.
   held (`Train.bolHeld`, brake lever) while it plays.
 - **Route map:** `RouteMapCard`, clickable points rings and station names (`route_to`).
 
+## Done (milestone 5: polish, scoreboard, music, 18 Dec 2026)
+
+- **HUD:** `HudButtons` (`game/ui/hud_buttons.gd`): round buttons, key under each: pause (Esc,
+  top left), HUD (Tab), camera (C, `ChaseCamera.cycle_view()`), route map (M), top right.
+  Buttons never take focus (Space stays with the train). Read-out (`HUD/Top/Info`) is fps and
+  the view only; laying the line / building the mountains are printed (each stage, every 25%).
+  `HUD/Top` (read-out + route map) and `HUD/Lower` are cycled by `SnowTrainMain.cycle_hud()`
+  through `ARR_HUD_MODES` (both, lower only, top only, none). Key hints drawn on the throttle
+  (S / X / W) and reverser (F). R key gone: "Back to <station>" is a pause-menu button
+  (`TitleMenu.back_pressed`) that opens the same confirm card.
+- **Scoreboard:** `ScoreCard.make()` on the pause screen's right (hidden while Options shows):
+  km along the line, track height vs snow line, passengers carried, parcels delivered,
+  distance driven, stations called at (sum of `dicVisits`), missed, aboard now.
+- **Altitude:** over the slope dial, `Train.get_height_above_snow_line()` (thaws included).
+- **Doors:** `TrainCar.get_doors()` reads `Door1`, `Door2`, ... markers (yours, then the
+  placeholder's; the placeholder has none) and `VanDoor` on the last carriage.
+  `ArrivalScene._door_on_platform()` takes each to the platform edge level with it; no markers
+  -> middle of the carriage as before. `tools/arrival_check.gd` tests both.
+- **Thaws:** `SnowMountainSettings.thaw()` / `snow_line_at()` (two-octave value noise on a
+  32-bit integer hash) and `apply_thaw()`; `snow_terrain.gdshader` `thaw_amount()` mirrors it
+  (same hash in uint). Defaults: 380 m, 3 km patches, share 0.15 (fells 0.1). Measured over
+  30 km: 0 to 25% of the line below the snow line, in 0 to 5 stretches, by seed and type.
+  The planner is unchanged, so lines and saves are the same as before.
+- **Music:** `RideMusic` (`game/music/ride_music.gd`), the glider's `music.gd` in prefixed
+  camelCase. `carry()` moves it to the root before a scene change, `take_carried()` swaps it
+  into the next scene's `Music` node (title <-> ride, reloads). `fltHush` 0..1 replaces the
+  bool (tunnel depth from `Railway.camera_in_tunnel()`, 0.6 while paused, 0.3 on the title);
+  `ring_bell()` coming out of a tunnel (45 s gap, the glider's openness bell is gone);
+  `resolve()` on `Journey.call_started`, `carry_on()` once the Journey is travelling again.
+  Buses made in `GameSettings._make_buses()`; volumes and instrument saved. Checked by
+  `tools/music_check.gd` (not listened to here: no audio in the container).
+
+## Compromises in milestone 5
+
+- The music has only been checked headless; levels and tunnel muffling need a listen.
+- Thaws are per area, not along the line, so some seeds go 30 km without one.
+- Door markers only use where they are along the carriage, not which side.
+
 ## Compromises in milestone 4
 
 - The arrival camera is one framing (on the platform, 20 m along, over heads); long trains
@@ -372,5 +410,5 @@ every ground, crossing and station check passes.
 2. Stations: done (above).
 3. Junctions and dead-end sidings, more cameras: done (above), with tunnels.
 4. Passenger jobs, arrival scene, route map, lag fix, station loops: done (above).
-5. Cozy polish (sounds, lights, real models, cleaner HUD, scoreboard). Tunnels were done in
-   milestone 3; the old milestone 5 was folded into 4.
+5. Cozy polish: cleaner HUD, scoreboard, music, door markers, thaws: done (above).
+   Refuelling was dropped. Still open: train sounds, lights, real models.

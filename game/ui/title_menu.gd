@@ -9,11 +9,12 @@ extends Control
 ## In the ride (Esc, `bolInRide`): the same card as a pause menu. Keep driving (or Esc) carries
 ## on where you are; a change of time of day or options is used at once. Only a change of
 ## seed or mountains needs the world built again: Keep driving then turns into "New journey
-## in these mountains" (press twice, it replaces the saved journey).
+## in these mountains" (press twice, it replaces the saved journey). Back to the last station
+## (`strBackTo`) sends `back_pressed`.
 ##
 ## Drop it in: the title scene makes one under a CanvasLayer and listens for `drive_pressed`;
 ## the main scene makes one (bolInRide) and listens for `resume_pressed`, `drive_pressed`,
-## `title_pressed` and `time_changed`.
+## `title_pressed`, `back_pressed` and `time_changed`.
 
 signal drive_pressed
 ## Continue the saved journey (GameSettings.bolContinue is set before this is sent).
@@ -22,6 +23,10 @@ signal continue_pressed
 signal resume_pressed
 ## In the ride: back to the title screen.
 signal title_pressed
+## In the ride: back to the last station the train called at.
+signal back_pressed
+## The options card was opened (true) or closed (false).
+signal options_shown(bolShown: bool)
 ## The time of day or the real-time tick box changed.
 signal time_changed
 ## Something on the options card changed (already saved).
@@ -32,6 +37,8 @@ var bolInRide := false
 ## The ride's seed and type of mountains (bolInRide), to tell whether they were changed.
 var intRideSeed := 0
 var intRideMountains := 0
+## In the ride: the name of the last station called at (the Back to button).
+var strBackTo := "the last station"
 
 var _pnlMenu: PanelContainer
 var _objOptions: OptionsMenu
@@ -62,6 +69,9 @@ func _ready() -> void:
 	if bolInRide:
 		_btnContinue = Ui.button("Keep driving", _on_keep_driving, 60.0)
 		vbxMenu.add_child(_btnContinue)
+		var btnBack := Ui.button("Back to %s" % strBackTo, func() -> void: back_pressed.emit(), 46.0)
+		btnBack.tooltip_text = "The train goes back to the last station it called at, with what it had aboard there."
+		vbxMenu.add_child(btnBack)
 	elif not _dicSave.is_empty():
 		_btnContinue = Ui.button("Continue from %s" % RailStation.make_name(int(_dicSave.seed), int(_dicSave.station)), func() -> void:
 			GameSettings.save_settings()
@@ -128,7 +138,7 @@ func _ready() -> void:
 		btnQuit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbxButtons.add_child(btnQuit)
 	vbxMenu.add_child(hbxButtons)
-	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · A / D points · R back to the last station · Right mouse look\nC cameras (chase, front, rear, fly) · Tab hide the lower HUD · Esc pause and choices", 15))
+	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · A / D points · M route map\nC cameras (chase, front, rear, fly) · Tab show / hide the HUD · Esc pause and choices", 15))
 	_pnlMenu.custom_minimum_size = Vector2(640.0, 0.0)
 	# On the left, leaving the right for the view of the train.
 	_pnlMenu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 48)
@@ -141,6 +151,7 @@ func _ready() -> void:
 	_objOptions.closed.connect(func() -> void:
 		_objOptions.visible = false
 		_pnlMenu.visible = true
+		options_shown.emit(false)
 		_focus_first())
 	_focus_first.call_deferred()
 
@@ -208,6 +219,7 @@ func refresh() -> void:
 func _show_options() -> void:
 	_pnlMenu.visible = false
 	_objOptions.visible = true
+	options_shown.emit(true)
 
 
 func _unhandled_input(evtInput: InputEvent) -> void:

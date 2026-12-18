@@ -6,18 +6,26 @@ extends Node3D
 ## Railway, the time of day to the Sun, WorldEnvironment and sky, and the options (detail,
 ## chase camera distance, read-out).
 ##
-## Esc pauses with the title menu's card (TitleMenu, bolInRide): the time of day and the
-## options change at once and Keep driving carries on where you are; only a new seed or type
-## of mountains starts the ride again (a new journey there). The title screen is a button on it.
-## Tab hides the lower HUD (journey card, dials and cab levers; the keys still work).
+## Esc (or the pause button, top left) pauses with the title menu's card (TitleMenu,
+## bolInRide), with the scoreboard (ScoreCard) beside it: the time of day and the options
+## change at once and Keep driving carries on where you are; only a new seed or type of
+## mountains starts the ride again (a new journey there). The title screen and Back to the
+## last station are buttons on it.
+## Tab (or the HUD button, top right) cycles the HUD: both parts, the lower part only (journey
+## card, dials and cab levers), the top part only (read-out and route map), none, then both
+## again. The keys still work whatever shows. The buttons themselves (HudButtons) always show.
+##
+## Music (RideMusic, the Music node): the seed's tune, carried on from the title screen.
+## The train's speed drives how often phrases come, tunnels and the pause menu muffle it, the
+## bell rings coming out of a tunnel, and it settles home at every station stop.
 ## Time of day: GameSettings' preset or the device's clock; with real time ticked it moves on
 ## during the ride, an hour in an hour.
 ##
 ## Journeys: when the title screen's Continue was picked (GameSettings.bolContinue), the
 ## saved journey (SaveGame) decides the seed and type of mountains, the station the train
 ## starts at (the line is planned out to it first) and what's aboard (Journey). Otherwise a
-## new journey starts at the first station. R asks, then goes back to the last station the
-## train called at, as saved there.
+## new journey starts at the first station. Back to the last station (a pause-menu button)
+## asks, then goes back to the last station the train called at, as saved there.
 ##
 ## Drop it in: this script on the main scene's root; point the exports at the scene's own
 ## nodes. Untick `bolUseChoices` to run the scene exactly as set in the editor (the tools in
@@ -34,8 +42,14 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 @export var nodJourney: Journey
 ## The read-out (HUD label); the Read-out option shows or hides it.
 @export var nodReadout: CanvasItem
-## The lower HUD (journey card, dials, cab levers): Tab shows or hides it.
+## The lower HUD (journey card, dials, cab levers) and the top HUD (read-out, route map):
+## Tab cycles them.
 @export var nodLowerHud: CanvasItem
+@export var nodTopHud: CanvasItem
+## The corner buttons (pause, HUD, cameras, route map).
+@export var nodButtons: HudButtons
+## The music. A tune carried on from the title screen takes its place.
+@export var nodMusic: RideMusic
 ## Use the title screen's choices. Off: everything as set in the editor.
 @export var bolUseChoices: bool = true
 ## Also set the sun and sky for the chosen time of day. Off: the Sun and WorldEnvironment
@@ -45,6 +59,12 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 
 ## Seconds between time-of-day updates while time passes.
 const FLT_TIME_STEP := 1.0
+## The HUD's states, in Tab's order: [lower shown, top shown].
+const ARR_HUD_MODES: Array[Array] = [[true, true], [true, false], [false, true], [false, false]]
+## How muffled the music is behind the pause menu (0 to 1).
+const FLT_PAUSE_HUSH := 0.6
+## Metres above the snow line for the music's most open view.
+const FLT_OPEN_HEIGHT := 350.0
 
 var _nodConfirm: CanvasLayer
 var _nodMenu: CanvasLayer
@@ -52,6 +72,8 @@ var _intRideSeed := 0
 var _intRideMountains := 0
 var _fltHour := 12.0 # Hour of the day shown now (with real time or the clock).
 var _fltTimeWait := 0.0
+var _intHudMode := 0
+var _fltTunnelWas := 0.0 # The camera's depth in a tunnel last frame (for the bell coming out).
 
 
 func _enter_tree() -> void:
@@ -78,6 +100,7 @@ func _enter_tree() -> void:
 		var resWorld := (nodTerrain.settings as SnowMountainSettings).duplicate(true) as SnowMountainSettings
 		GameSettings.configure_world(resWorld)
 		nodTerrain.settings = resWorld
+		resWorld.apply_thaw(nodTerrain.terrain_material as ShaderMaterial)
 		nodTerrain.view_cells = GameSettings.ARR_DETAIL_VIEW_CELLS[GameSettings.intDetail]
 	if nodRailway != null:
 		GameSettings.configure_railway(nodRailway)
@@ -88,6 +111,42 @@ func _enter_tree() -> void:
 	print("[SnowTrain] seed %d, %s, %s%s" % [GameSettings.intWorldSeed,
 		GameSettings.ARR_MOUNTAIN_NAMES[GameSettings.intMountainType].get_slice(":", 0),
 		GameSettings.ARR_TIME_NAMES[GameSettings.intTimeOfDay].get_slice(":", 0), ", real time" if GameSettings.bolRealTime else ""])
+
+
+func _ready() -> void:
+	nodMusic = RideMusic.take_carried(nodMusic)
+	if nodMusic != null:
+		nodMusic.play_seed(GameSettings.intWorldSeed)
+		nodMusic.carry_on()
+		if nodJourney != null:
+			nodJourney.call_started.connect(func(_objStation: RailStation) -> void: nodMusic.resolve())
+	if nodButtons != null:
+		nodButtons.pause_pressed.connect(func() -> void:
+			if _nodConfirm == null and _nodMenu == null:
+				_open_menu())
+		nodButtons.hud_pressed.connect(cycle_hud)
+		nodButtons.camera_pressed.connect(func() -> void:
+			if nodChaseCamera != null:
+				nodChaseCamera.cycle_view())
+		nodButtons.map_pressed.connect(func() -> void:
+			var nodMap := nodTopHud.find_child("RouteMap", false, false) as RouteMapCard if nodTopHud != null else null
+			if nodMap != null:
+				nodMap.bolShown = not nodMap.bolShown)
+	_show_hud()
+
+
+## Tab: both parts of the HUD, the lower part only, the top part only, none, both again.
+func cycle_hud() -> void:
+	_intHudMode = (_intHudMode + 1) % ARR_HUD_MODES.size()
+	_show_hud()
+
+
+func _show_hud() -> void:
+	var arrMode: Array = ARR_HUD_MODES[_intHudMode]
+	if nodLowerHud != null:
+		nodLowerHud.visible = bool(arrMode[0])
+	if nodTopHud != null:
+		nodTopHud.visible = bool(arrMode[1])
 
 
 ## The options that can change during the ride: chase camera distance and the read-out.
@@ -114,8 +173,33 @@ func _show_hour() -> void:
 	GameSettings.apply_time(GameSettings.time_at_hour(_fltHour), nodSun, nodEnvironment.environment if nodEnvironment != null else null)
 
 
-## Real time: the hour moves on (the clock's own time when following the clock).
 func _process(fltDelta: float) -> void:
+	_feed_music()
+	_pass_time(fltDelta)
+
+
+## The music follows the ride: speed, how high and open the view is, tunnels (muffled, and
+## the bell coming out), and carrying on once the train has left a station.
+func _feed_music() -> void:
+	if nodMusic == null or nodTrain == null or nodRailway == null:
+		return
+	var fltTunnel := nodRailway.camera_in_tunnel() if nodRailway.bolReady else 0.0
+	nodMusic.fltHush = fltTunnel
+	if _fltTunnelWas > 0.5 and fltTunnel < 0.05:
+		nodMusic.ring_bell()
+	if fltTunnel > 0.5 or fltTunnel < 0.05:
+		_fltTunnelWas = fltTunnel
+	if not nodTrain.visible or nodTrain.objPath == null:
+		return
+	nodMusic.fltSpeed = clampf(nodTrain.get_speed() / maxf(nodTrain.fltSpeedLimit, 1.0), 0.0, 1.0)
+	var fltAbove := nodTrain.get_height_above_snow_line()
+	nodMusic.fltOpenness = clampf(fltAbove / FLT_OPEN_HEIGHT, 0.0, 1.0) * (1.0 - fltTunnel)
+	if nodMusic.is_resolved() and nodJourney != null and nodJourney.enmPhase == Journey.Phase.TRAVELLING:
+		nodMusic.carry_on()
+
+
+## Real time: the hour moves on (the clock's own time when following the clock).
+func _pass_time(fltDelta: float) -> void:
 	if not bolUseChoices or not bolUseTimeOfDay or not GameSettings.bolRealTime:
 		return
 	_fltHour = fposmod(_fltHour + fltDelta / 3600.0, 24.0)
@@ -139,14 +223,25 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 		_open_menu()
 	elif intKey == KEY_TAB and not (get_viewport().get_camera_3d() is FlyCamera):
 		get_viewport().set_input_as_handled()
-		if nodLowerHud != null:
-			nodLowerHud.visible = not nodLowerHud.visible
-	elif intKey == KEY_R and not (get_viewport().get_camera_3d() is FlyCamera):
-		get_viewport().set_input_as_handled()
-		_ask_restart()
+		cycle_hud()
 
 
-## Esc: the pause menu (the title menu's card), the game waiting meanwhile.
+## Pauses or carries on, the music hushed behind the menu meanwhile.
+func _set_paused(bolPaused: bool) -> void:
+	get_tree().paused = bolPaused
+	if nodMusic != null:
+		nodMusic.fltHush = FLT_PAUSE_HUSH if bolPaused else 0.0
+
+
+## Before reloading or leaving the scene: the tune carries on.
+func _leave() -> void:
+	_set_paused(false)
+	if nodMusic != null:
+		nodMusic.fltHush = 0.0
+		nodMusic.carry()
+
+
+## Esc: the pause menu (the title menu's card) with the scoreboard, the game waiting meanwhile.
 func _open_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var nodLayer := CanvasLayer.new()
@@ -162,31 +257,43 @@ func _open_menu() -> void:
 	nodMenu.bolInRide = true
 	nodMenu.intRideSeed = _intRideSeed
 	nodMenu.intRideMountains = _intRideMountains
+	nodMenu.strBackTo = _last_station_name()
 	nodLayer.add_child(nodMenu)
+	var pnlScore := ScoreCard.make(nodJourney, nodTrain)
+	nodMenu.add_child(pnlScore)
 	nodMenu.resume_pressed.connect(_close_menu)
 	nodMenu.drive_pressed.connect(func() -> void:
-		get_tree().paused = false
+		_leave()
 		get_tree().reload_current_scene())
 	nodMenu.title_pressed.connect(func() -> void:
-		get_tree().paused = false
+		_leave()
 		get_tree().change_scene_to_file(STR_TITLE_SCENE))
+	nodMenu.back_pressed.connect(func() -> void:
+		_close_menu()
+		_ask_restart())
+	nodMenu.options_shown.connect(func(bolShown: bool) -> void: pnlScore.visible = not bolShown)
 	nodMenu.time_changed.connect(_start_time_of_day)
 	nodMenu.options_changed.connect(_apply_options)
 	_nodMenu = nodLayer
-	get_tree().paused = true
+	_set_paused(true)
 
 
 func _close_menu() -> void:
 	if _nodMenu != null:
 		_nodMenu.queue_free()
 		_nodMenu = null
-	get_tree().paused = false
+	_set_paused(false)
 
 
-## R: a card asking whether to go back to the last station (the game waits meanwhile).
-func _ask_restart() -> void:
+## The last station the train called at (the saved one), for the pause menu's button.
+func _last_station_name() -> String:
 	var dicSave := SaveGame.read() if SaveGame.bolEnabled else {}
-	var strWhere := RailStation.make_name(int(dicSave.seed), int(dicSave.station)) if not dicSave.is_empty() else "the first station"
+	return RailStation.make_name(int(dicSave.seed), int(dicSave.station)) if not dicSave.is_empty() else "the first station"
+
+
+## Back to the last station (pause menu): a card asking first (the game waits meanwhile).
+func _ask_restart() -> void:
+	var strWhere := _last_station_name()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var nodLayer := CanvasLayer.new()
 	nodLayer.layer = 20
@@ -215,7 +322,7 @@ with the passengers and parcels it had when it left there.", 20))
 	hbxButtons.add_child(btnStay)
 	vbxCard.add_child(hbxButtons)
 	_nodConfirm = nodLayer
-	get_tree().paused = true
+	_set_paused(true)
 	btnStay.grab_focus.call_deferred()
 
 
@@ -223,10 +330,10 @@ func _close_confirm() -> void:
 	if _nodConfirm != null:
 		_nodConfirm.queue_free()
 		_nodConfirm = null
-	get_tree().paused = false
+	_set_paused(false)
 
 
 func _restart() -> void:
-	get_tree().paused = false
+	_leave()
 	GameSettings.bolContinue = SaveGame.bolEnabled and SaveGame.exists()
 	get_tree().reload_current_scene()

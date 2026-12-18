@@ -6,6 +6,9 @@ extends Control
 ## downhill the way you are going: the ground in the dial tilts with it, ten times steeper
 ## than it really is so you can see it, and the needle reads the grade in percent).
 ## Adapted from SolarPunk Glider's instrument panel (FlightInstruments) for now.
+## Above the slope gauge, a small altitude read-out: the track's height and how far above
+## (or below) the snow line it is there (Train.get_height_above_snow_line(), thaws included).
+## It hides with the dials.
 ##
 ## Drop it in: a Control under the HUD's CanvasLayer with this script; point `nodTrain` at
 ## the Train and `nodPanel` at the JourneyPanel (the dials sit either side of its card; with
@@ -74,6 +77,20 @@ func _draw() -> void:
 		fltY = rctCard.end.y - fltR - 16.0 * fltScale
 	_speed_dial(Vector2(fltLeft, fltY), fltR)
 	_slope_dial(Vector2(fltRight, fltY), fltR)
+	_altitude(Vector2(fltRight, fltY - fltR - 10.0 * fltScale), fltR)
+
+
+## The altitude read-out over the slope gauge: height up, then height against the snow line.
+func _altitude(vc2Bottom: Vector2, fltR: float) -> void:
+	if nodTrain.objPath == null:
+		return
+	var fltHeight := nodTrain.get_world_point(nodTrain.get_train_length() * 0.5).y
+	var fltAbove := nodTrain.get_height_above_snow_line()
+	var intBig := int(fltR * 0.17)
+	var intSmall := int(fltR * 0.13)
+	var strSnow := "at the snow line" if absf(fltAbove) < 5.0 else "%.0f m %s snow line" % [absf(fltAbove), "above" if fltAbove > 0.0 else "below"]
+	_outlined(vc2Bottom - Vector2(0.0, intSmall * 1.1 + intBig * 1.05), "%.0f m up" % fltHeight, intBig)
+	_outlined(vc2Bottom - Vector2(0.0, intSmall * 0.6), strSnow, intSmall)
 
 
 # ---------------------------------------------------------------- the dials

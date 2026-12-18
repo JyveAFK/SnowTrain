@@ -14,6 +14,12 @@ extends NoiseTerrainSettings
 ## "Detail noise" and "Lakes" are not used by this shape; "Climate" still sets `snow_line`
 ## (pushed to the terrain shader) and `tree_line` (where trees stop growing).
 ##
+## Thaws: here and there (fltThawShare of the land, in patches about fltThawScale across)
+## the snow line lifts by up to fltThawHeight, so the valley floor and the line through it
+## run out of the snow into rocky, patchy grass for a while, with the mountains still white
+## above. snow_line_at() gives the snow line anywhere; apply_thaw() hands the same pattern
+## to the terrain shader (snow_terrain.gdshader's thaw_* uniforms, the same hash noise).
+##
 ## Per-vertex values for the terrain shader: COLOR.r = moisture (packed to fresh powder, 0.45
 ## to 1; below 0.43 the trodden band beside the railway, see moisture()), COLOR.g = forest
 ## cover, COLOR.b = ice (frozen ponds, see ground_extra()).
@@ -66,6 +72,14 @@ const FLT_TRODDEN_MOISTURE := 0.1
 @export var fltTreeClumpScale: float = 260.0
 ## Share of the ground (below the tree line) that grows trees, 0 to 1.
 @export_range(0.0, 1.0) var fltTreeCover: float = 0.3
+
+@export_group("Thaws")
+## Most the snow line lifts in a thaw (m).
+@export var fltThawHeight: float = 380.0
+## Metres across one thaw (roughly).
+@export var fltThawScale: float = 3000.0
+## Share of the land in a thaw (0 none, 0.5 half).
+@export_range(0.0, 0.6) var fltThawShare: float = 0.15
 
 ## The railway line, set by the Railway node before the ground is built: the ground is
 ## levelled under it and trees keep off it. Null = no railway (plain mountains).
@@ -174,3 +188,63 @@ func ground_extra(fltX: float, fltZ: float) -> float:
 	if objRoute != null and objRoute.near_flat(fltX, fltZ, 3.0):
 		return 0.0
 	return pond_amount(fltX, fltZ, valley_side(fltX, fltZ))
+
+
+## The snow line at a point (m): snow_line (or fltBase), lifted in a thaw. Safe on any thread.
+func snow_line_at(fltX: float, fltZ: float, fltBase: float = NAN) -> float:
+	return (snow_line if is_nan(fltBase) else fltBase) + thaw(fltX, fltZ) * fltThawHeight
+
+
+## How much of a thaw a point is in, 0 to 1. Mirrors thaw_amount() in snow_terrain.gdshader.
+## Safe on any thread.
+func thaw(fltX: float, fltZ: float) -> float:
+	if fltThawShare <= 0.0 or fltThawHeight <= 0.0:
+		return 0.0
+	var vc2P := Vector2(fltX, fltZ) / fltThawScale
+	var fltN := _value_noise(vc2P) * 0.65 + _value_noise(vc2P * 2.3 + Vector2(17.3, -9.1)) * 0.35
+	var fltStart := thaw_start()
+	return smoothstep(fltStart, fltStart + 0.08, fltN)
+
+
+## The noise level where a thaw begins, for fltThawShare (measured: 0.62 puts about a
+## fifth of the land in a thaw).
+func thaw_start() -> float:
+	return 0.75 - 0.65 * fltThawShare
+
+
+## Gives the terrain shader the thaw pattern (it draws the lifted snow line).
+func apply_thaw(matGround: ShaderMaterial) -> void:
+	if matGround == null:
+		return
+	matGround.set_shader_parameter("thaw_height", fltThawHeight if fltThawShare > 0.0 else 0.0)
+	matGround.set_shader_parameter("thaw_scale", fltThawScale)
+	matGround.set_shader_parameter("thaw_start", thaw_start())
+	matGround.set_shader_parameter("thaw_seed", seed & 0x7FFFFFFF)
+
+
+## Smooth value noise, 0 to 1, from an integer hash of the cell corners (the same hash as
+## the shader's, in 32-bit unsigned arithmetic).
+func _value_noise(vc2P: Vector2) -> float:
+	var fltIx := floorf(vc2P.x)
+	var fltIz := floorf(vc2P.y)
+	var fltFx := vc2P.x - fltIx
+	var fltFz := vc2P.y - fltIz
+	var intX := int(fltIx)
+	var intZ := int(fltIz)
+	var fltUx := fltFx * fltFx * (3.0 - 2.0 * fltFx)
+	var fltUz := fltFz * fltFz * (3.0 - 2.0 * fltFz)
+	var fltA := lerpf(_cell_hash(intX, intZ), _cell_hash(intX + 1, intZ), fltUx)
+	var fltB := lerpf(_cell_hash(intX, intZ + 1), _cell_hash(intX + 1, intZ + 1), fltUx)
+	return lerpf(fltA, fltB, fltUz)
+
+
+## 0 to 1 for a cell; the shader's thaw_hash() does the same with uint.
+func _cell_hash(intX: int, intZ: int) -> float:
+	var intMask := 0xFFFFFFFF
+	var intH := ((intX & intMask) * 0x5bd1e995) & intMask
+	intH = intH ^ (((intZ & intMask) * 0x27d4eb2d) & intMask)
+	intH = intH ^ ((((seed & 0x7FFFFFFF) + 1013) * 0x165667b1) & intMask)
+	intH = ((intH ^ (intH >> 15)) * 0x2c1b3c6d) & intMask
+	intH = ((intH ^ (intH >> 12)) * 0x297a2d39) & intMask
+	intH = intH ^ (intH >> 15)
+	return float(intH & 0xFFFFFF) / 16777215.0

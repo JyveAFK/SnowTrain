@@ -34,7 +34,8 @@ and reverse when stopped; while moving it shakes and says "Stop first". As you c
 600 m of a set of points, the **points lever** (red, on a red disc) slides in at the right:
 it leans towards the track the points are set for, with both tracks named either side (the
 set one lit green), and a click flicks it across (A / D still work). Within 40 m it locks;
-once past the points it slides away. **Tab** hides the lower HUD (card, dials and levers).
+once past the points it slides away. The keys are written small on the controls (S under
+BRAKE, X under COAST, W under POWER on the throttle, F on the reverser).
 All three are ModelOverride ids (`cab/throttle`, `cab/reverser`, `cab/points_lever`), so
 your own models replace them (contract in `tools/build_cab.gd`).
 
@@ -42,8 +43,9 @@ your own models replace them (contract in `tools/build_cab.gd`).
 
 **Driving:** W / Up raises the lever (more power), S / Down lowers it (less power, then the
 brakes once past coast), X sets it to coast, Space holds the brakes on gently, F changes
-direction when stopped, A / D set the points ahead (see Junctions), **R** goes back to the last station you called at (after a
-"Back to <station>?" card; Esc or Keep driving to stay). The train has weight: it takes a while to get going, slows on climbs,
+direction when stopped, A / D set the points ahead (see Junctions). **Back to <station>** on
+the pause menu goes back to the last station you called at (after a "Back to <station>?"
+card; Esc or Keep driving to stay). The train has weight: it takes a while to get going, slows on climbs,
 runs on downhill and keeps to about 80 km/h on its own. It never derails.
 
 **Stations:** every few km (1.5 to 7 km apart) the line passes a station: a platform (normal
@@ -97,7 +99,7 @@ for it. The jobs aboard are listed under it.
 **Saving:** the journey (seed, type of mountains, the last station, which way the train
 faced, passengers and parcels aboard, what's been delivered, how often each station has been
 called at) is kept in `user://journey.cfg`, written at every station and when a new journey
-starts. Continue (or R) plans the line out to that station first (about 6 km a second; the
+starts. Continue (or Back to <station>) plans the line out to that station first (about 6 km a second; the
 card at the bottom counts it) and starts the train standing at its stop board, ready to go.
 
 **Smoke:** the loco puffs a lazy white wisp when standing or coasting, and grey puffs in
@@ -108,6 +110,24 @@ puffs fade out after about a fifth of their life, so the trail doesn't hide the 
 
 ![Working hard (puffs from a standing loco, for the shot)](docs/smoke_working.jpg)
 
+**HUD and buttons:** round buttons in the top corners, each with its key under it, so it all
+works with a mouse or a finger (web, mobile): top left **pause** (Esc); top right **HUD**
+(Tab), **camera** (C) and **route map** (M). Tab (or the HUD button) cycles the HUD: both
+parts, the lower part only (card, dials, levers), the top part only (read-out, route map),
+none, then both again; the keys work whatever shows. The read-out at the top is just the
+frame rate and the view; the line being laid and the mountains being built go to the output.
+The pause screen has a **scoreboard** on the right: km along the line, the track's height and
+the snow line, passengers carried, parcels delivered, distance driven, stations called at
+and missed, and what's aboard.
+
+**Music:** SolarPunk Glider's synthesised music (`game/music/ride_music.gd`, `RideMusic`; no
+audio files). Each seed has its own tune (key, mode, tempo, chords, lead instrument). It
+starts on the title screen and carries on into the ride without starting again (and back).
+The faster the train goes the more often phrases come; tunnels muffle it and a bell rings
+coming out; at every station stop it settles home on the key's chord, and picks up again as
+you pull away; behind the pause menu it is muffled. Options: Master volume, Music volume and
+Instrument (By seed or one of five). `tools/music_check.gd` checks it headless.
+
 **Camera:** **C** cycles the views: chase (behind and above) -> front of the train looking
 ahead -> back of the train looking back -> free flight -> chase. In the chase view, hold the
 right mouse to swing right round the train (it pivots on the middle of the train, keeps the
@@ -116,6 +136,10 @@ mouse wheel closer / further. In the front and back views the right mouse looks 
 flight: right mouse or Tab to look, WASD to fly, Q / E down / up, Shift fast, wheel for fly
 speed. **[** and **]** move the drawn snow line down / up 25 m. Going into a tunnel doesn't
 move the camera: it stays where it is and keeps looking at the train inside.
+
+**Thaws:** here and there the snow line lifts (up to 380 m, in patches a few km across,
+`SnowMountainSettings` Thaws group, mirrored in the terrain shader), so the line now and then
+runs out of the snow into rocky, patchy grass with the mountains still white above.
 
 **Dials:** beside the card at the bottom, a speed dial (0 to 100 km/h, a red mark at the
 train's top speed, the lever's power or braking as a coloured arc) and a slope gauge (the
@@ -188,7 +212,7 @@ Every node is its own node in the scene, to adjust in the editor:
 
 | Node | What it is |
 | --- | --- |
-| `Main` (root) | `game/main.gd`: hands the title screen's choices to the nodes below; moves the time of day on (real time); Esc pause menu; Tab hides `HUD/Lower`. |
+| `Main` (root) | `game/main.gd`: hands the title screen's choices to the nodes below; moves the time of day on (real time); Esc pause menu with the scoreboard; Tab cycles `HUD/Lower` and `HUD/Top`; feeds the music. |
 | `WorldEnvironment` | Sky, fog, tonemap, glow. Its Environment is saved in the scene. The sky colours are on Environment > Sky > Sky Material. The chosen time of day sets the fog colour, ambient energy, exposure and sky colours when the ride starts (`GameSettings.ARR_TIMES`). |
 | `Sun` | The DirectionalLight3D. The chosen time of day sets its angle, colour and energy when the ride starts; the rest (shadows) stays as set here. |
 | `NoiseTerrain` | The streamed ground and trees (the NoiseTerrain addon). `settings` is `game/mountains.tres`, `terrain_material` uses `shaders/snow_terrain.gdshader`, `tree_mesh` is the snowy conifer, water is off. |
@@ -198,9 +222,11 @@ Every node is its own node in the scene, to adjust in the editor:
 | `ChaseCamera` | The Camera3D you start with (`game/chase_camera.gd`): distance, height, how tightly it follows. |
 | `FlyCamera` | The free camera (`game/fly_camera.gd`), for looking round; C swaps to it. |
 | `Journey` | Calling at stations and the saved journey (`game/journey.gd`): who is aboard, who is waiting where, seats and parcel room. |
-| `HUD/Info` | Read-out, controls and the snow line keys (`game/hud.gd`). |
+| `HUD/Top/Info` | Read-out (frame rate, view) and the snow line keys (`game/hud.gd`). |
 | `HUD/Lower` | The lower HUD, hidden with Tab: `JourneyPanel` (the card at the bottom: next stop and its platform, stopping help, who's getting on and off, what's aboard, `game/ui/journey_panel.gd`), `Dials`, `Throttle` and `Reverser` (`game/cab/`). |
-| `HUD/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
+| `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
+| `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera, route map. |
+| `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
 | `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in down the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |

@@ -13,6 +13,11 @@ extends Node3D
 ##   driving wheels).
 ## - CouplingFront / CouplingBack markers set fltLength, BogieFront / BogieBack set
 ##   fltBogieSpacing (distances along Z), when your model has both of a pair.
+## - Door1, Door2, ... markers (carriages) are the doors passengers use in the arrival scene
+##   (ArrivalScene): people step out of and climb in at the platform edge level with each.
+##   Number them from 1 with no gaps; either side of the carriage will do (only where they
+##   are along it counts). A VanDoor marker on the last carriage is where the porter loads
+##   parcels and the guard stands. Without door markers the middle of the carriage is used.
 ## See tools/build_train.gd for the whole list of markers.
 ##
 ## Drop it in: make a scene with a Node3D root carrying this script, a ModelSlot under it
@@ -71,6 +76,18 @@ func get_marker(strName: String) -> Node3D:
 	if nodSlot == null:
 		return find_child(strName, true, false) as Node3D
 	return nodSlot.get_marker(strName)
+
+
+## The door markers (Door1, Door2, ... in order, yours first, then the placeholder's);
+## empty when the model has none (the arrival scene then uses the middle of the car).
+func get_doors() -> Array[Node3D]:
+	var arrDoors: Array[Node3D] = []
+	for intI: int in range(1, 65):
+		var nodDoor := get_marker("Door%d" % intI)
+		if nodDoor == null:
+			break
+		arrDoors.append(nodDoor)
+	return arrDoors
 
 
 ## Turns the wheels for fltMetres of travel (negative = backwards).

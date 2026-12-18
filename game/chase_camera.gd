@@ -72,7 +72,7 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 	if evtInput is InputEventKey and (evtInput as InputEventKey).pressed and not (evtInput as InputEventKey).echo:
 		var intKey := (evtInput as InputEventKey).keycode
 		if intKey == KEY_C:
-			_cycle()
+			cycle_view()
 		elif intKey == KEY_V and current:
 			_bolKeepView = not _bolKeepView
 		return
@@ -93,8 +93,8 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 		_fltPitch = clampf(_fltPitch + vc2Move.y * fltMouseSensitivity, -0.3 if enmView == View.CHASE else -0.6, 1.2 if enmView == View.CHASE else 0.6)
 
 
-## C: chase -> front -> rear -> fly camera -> chase.
-func _cycle() -> void:
+## C (or the camera button): chase -> front -> rear -> fly camera -> chase.
+func cycle_view() -> void:
 	if not current:
 		make_current()
 		set_view(View.CHASE)
