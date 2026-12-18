@@ -19,6 +19,10 @@ extends SceneTree
 ##   CouplingFront / CouplingBack: the buffer faces. Their Z distance becomes the car length.
 ##   BogieFront / BogieBack: the pivots over the rails. Their Z distance is the bogie spacing.
 ##   CabView (engine): a spot for a future cab camera, looking along -Z.
+##   Door1, Door2, ... (carriage): the doors passengers use at stations (arrival scene),
+##   numbered from 1 with no gaps; only where they are along the carriage counts. The
+##   placeholder has none, so without yours the middle of the carriage is used.
+##   VanDoor (carriage): the guard's van door, used on the last carriage (porter and guard).
 
 const COL_GREEN := Color(0.13, 0.36, 0.25)
 const COL_RED := Color(0.62, 0.12, 0.1)

@@ -73,6 +73,34 @@ func _run() -> void:
 	var nodStation := nodMain.nodRailway.get_station_node(objFirst.intIndex)
 	var nodCast := nodStation.get_node_or_null("ArrivalCast")
 	_expect(nodCast != null and nodCast.get_child_count() >= 2, "the cast is on the platform (%d)" % (nodCast.get_child_count() if nodCast != null else 0))
+
+	# ---- Doors: without markers one at the middle of each carriage; with Door1 / Door2
+	# markers 8 m apart, two per carriage that far apart on the platform edge.
+	var intCarriages := nodTrain.arrCars.size() - 1
+	_expect(nodArrival._arrDoors.size() == intCarriages, "a door at the middle of each carriage without markers (%d)" % nodArrival._arrDoors.size())
+	var arrAdded: Array[Node3D] = []
+	for intI: int in range(1, nodTrain.arrCars.size()):
+		var objCar := nodTrain.arrCars[intI]
+		for intD: int in 2:
+			var mrkDoor := Marker3D.new()
+			mrkDoor.name = "Door%d" % (intD + 1)
+			mrkDoor.position = Vector3(1.4, 0.5, -4.0 + 8.0 * float(intD))
+			var nodHolder: Node3D = objCar
+			if objCar.nodSlot != null:
+				nodHolder = objCar.nodSlot
+			nodHolder.add_child(mrkDoor)
+			arrAdded.append(mrkDoor)
+	nodArrival._find_doors()
+	var bolPairs := nodArrival._arrDoors.size() == intCarriages * 2
+	if bolPairs:
+		for intI: int in intCarriages:
+			var fltApart := nodArrival._arrDoors[intI * 2].distance_to(nodArrival._arrDoors[intI * 2 + 1])
+			bolPairs = bolPairs and absf(fltApart - 8.0) < 0.6
+	_expect(bolPairs, "Door1 / Door2 markers give two doors per carriage, 8 m apart (%d doors)" % nodArrival._arrDoors.size())
+	for mrkDoor: Node3D in arrAdded:
+		mrkDoor.get_parent().remove_child(mrkDoor)
+		mrkDoor.free()
+	nodArrival._find_doors()
 	print("[arrival_check] %s: %d steps, %d getting on" % [objFirst.strName, arrSteps.size(), intOn])
 	nodTrain.objDrive.fltLever = 1.0 # Held: this must not move it.
 	var fltStart := Time.get_ticks_msec() / 1000.0

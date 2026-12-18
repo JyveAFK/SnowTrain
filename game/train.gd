@@ -147,6 +147,21 @@ func get_grade_at(fltBehind: float) -> float:
 	return objPath.grade_at(objDrive.fltDistance - fltBehind)
 
 
+## World position (x, height, z) of the bed fltBehind metres behind the front of the loco.
+func get_world_point(fltBehind: float = 0.0) -> Vector3:
+	return objPath.point_at(objDrive.fltDistance - fltBehind)
+
+
+## Metres the middle of the train is above the snow line there (negative: below it, in a
+## thaw or a dip), using the world settings' snow_line_at().
+func get_height_above_snow_line() -> float:
+	var vc3At := get_world_point(get_train_length() * 0.5)
+	var resWorld := nodRailway.nodTerrain.settings as SnowMountainSettings if nodRailway != null and nodRailway.nodTerrain != null else null
+	if resWorld == null:
+		return vc3At.y - 1000.0
+	return vc3At.y - resWorld.snow_line_at(vc3At.x, vc3At.z)
+
+
 ## The main-line distance beside the front of the loco (on a branch: of the main line beside it).
 func get_main_distance() -> float:
 	return objPath.main_distance(objDrive.fltDistance) if objPath != null else objDrive.fltDistance

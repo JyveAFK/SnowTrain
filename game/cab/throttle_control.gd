@@ -9,6 +9,9 @@ extends CabControl
 ## the brakes; let go near the middle and it clicks into coast. The wheel moves it a notch.
 ## Double-click: coast. The train's lever follows a drag smoothly (fltFollowRate).
 ##
+## The keys are written small under the words on the card: S under BRAKE, X under COAST,
+## W under POWER.
+##
 ## Drop it in: a Control under the lower HUD with this script; point `nodTrain` at the Train.
 
 @export var nodTrain: Train
@@ -112,6 +115,11 @@ func _draw() -> void:
 	draw_label(self, Vector2(size.x * 0.2, size.y * 0.08), "BRAKE", intSmall, colOn if fltLever < -0.01 else colDim)
 	draw_label(self, Vector2(size.x * 0.5, size.y * 0.06), "COAST", intSmall, colOn if absf(fltLever) <= 0.01 else colDim)
 	draw_label(self, Vector2(size.x * 0.8, size.y * 0.08), "POWER", intSmall, colOn if fltLever > 0.01 else colDim)
+	var intKey := roundi(12.0 * fltScale)
+	var colKey := Color(0.75, 0.78, 0.85, 0.75)
+	draw_label(self, Vector2(size.x * 0.2, size.y * 0.08 + intSmall * 1.05), "S", intKey, colKey)
+	draw_label(self, Vector2(size.x * 0.5, size.y * 0.06 + intSmall * 1.05), "X", intKey, colKey)
+	draw_label(self, Vector2(size.x * 0.8, size.y * 0.08 + intSmall * 1.05), "W", intKey, colKey)
 	var strNow := "Coast"
 	if fltLever > 0.01:
 		strNow = "Power %d%%" % roundi(fltLever * 100.0)

@@ -12,7 +12,9 @@ shader_type spatial;
 // NoiseTerrain terrain shader.
 //
 // snow_line is set from the settings' snow_line when the terrain starts; the game's HUD can
-// move it live ([ and ]) to judge where it looks best.
+// move it live ([ and ]) to judge where it looks best. In thaws the line lifts by up to
+// thaw_height (SnowMountainSettings.apply_thaw() sets the thaw_* uniforms; thaw_amount()
+// here mirrors SnowMountainSettings.thaw(), so the game knows where the snow line is).
 //
 // Beside the railway, COLOR.r (moisture) drops below 0.43 (SnowMountainSettings.moisture()):
 // that band is drawn as trodden, grey snow (dirt and gravel below the snow line).
@@ -46,6 +48,13 @@ uniform float snow_ragged = 260.0; // How far (m) drifts and grass reach past th
 uniform float patch_snow_depth = 220.0;
 // Steepest ground (1 - normal.y) that holds snow before rock shows.
 uniform float snow_slope = 0.42;
+group_uniforms;
+
+group_uniforms thaws;
+uniform float thaw_height = 0.0; // Most the snow line lifts in a thaw (m); 0: no thaws.
+uniform float thaw_scale = 5000.0; // Metres across one thaw.
+uniform float thaw_start = 0.65; // Noise level where a thaw begins.
+uniform int thaw_seed = 1;
 group_uniforms;
 
 group_uniforms snow;
@@ -103,6 +112,38 @@ float hash12(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
+// 0 to 1 for a thaw cell: the same 32-bit hash as SnowMountainSettings._cell_hash().
+float thaw_hash(int x, int z) {
+	uint h = uint(x) * 0x5bd1e995u;
+	h = h ^ (uint(z) * 0x27d4eb2du);
+	h = h ^ (uint(thaw_seed + 1013) * 0x165667b1u);
+	h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
+	h = (h ^ (h >> 12u)) * 0x297a2d39u;
+	h = h ^ (h >> 15u);
+	return float(h & 0xFFFFFFu) / 16777215.0;
+}
+
+float thaw_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	int x = int(i.x);
+	int z = int(i.y);
+	float a = mix(thaw_hash(x, z), thaw_hash(x + 1, z), u.x);
+	float b = mix(thaw_hash(x, z + 1), thaw_hash(x + 1, z + 1), u.x);
+	return mix(a, b, u.y);
+}
+
+// How much of a thaw a point (true world x, z) is in, 0 to 1.
+float thaw_amount(vec2 world_xz) {
+	if (thaw_height <= 0.0) {
+		return 0.0;
+	}
+	vec2 p = world_xz / thaw_scale;
+	float n = thaw_noise(p) * 0.65 + thaw_noise(p * 2.3 + vec2(17.3, -9.1)) * 0.35;
+	return smoothstep(thaw_start, thaw_start + 0.08, n);
+}
+
 // Noise read from three sides and blended by the normal, so steep faces are not streaked.
 float tri_noise(vec3 p, vec3 n, float scale) {
 	vec3 w = pow(abs(n), vec3(4.0));
@@ -143,9 +184,11 @@ void fragment() {
 	// How snowy: the line, made ragged by big and middle noise; drifts reach down gullies
 	// (concave, flatter ground), grass shows first on the steeper, sunnier faces.
 	float ragged = (n_huge - 0.5) * snow_ragged * 1.2 + (n_big - 0.5) * snow_ragged + (n_mid - 0.5) * snow_ragged * 0.3;
-	float above = smoothstep(snow_line - snow_blend, snow_line + snow_blend, h + ragged - slope * 120.0);
+	// The snow line here: lifted in a thaw.
+	float line = snow_line + thaw_amount(world_pos.xz + world_origin) * thaw_height;
+	float above = smoothstep(line - snow_blend, line + snow_blend, h + ragged - slope * 120.0);
 	// Patches of snow left lying below the line, thinning out with depth.
-	float patch_fade = smoothstep(snow_line - patch_snow_depth, snow_line, h + ragged * 0.5);
+	float patch_fade = smoothstep(line - patch_snow_depth, line, h + ragged * 0.5);
 	float patches = smoothstep(0.55, 0.7, n_mid * 0.6 + n_fine * 0.4 + patch_fade * 0.35 - 0.2) * patch_fade;
 	float snowy = max(above, patches);
 

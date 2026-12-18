@@ -5,6 +5,8 @@ extends CabControl
 ## across smoothly when the direction changes. Click it (or press F) to change direction,
 ## only when the train is stopped: while moving it gives a little shake and says so.
 ##
+## Its key (F) is written small between the two words on the card.
+##
 ## Drop it in: a Control under the lower HUD with this script; point `nodTrain` at the Train.
 
 @export var nodTrain: Train
@@ -81,5 +83,6 @@ func _draw() -> void:
 	var bolForwards := nodTrain.get_direction() > 0
 	draw_label(self, Vector2(size.x * 0.24, size.y * 0.08), "REVERSE", intSmall, colDim if bolForwards else colOn)
 	draw_label(self, Vector2(size.x * 0.76, size.y * 0.08), "FORWARD", intSmall, colOn if bolForwards else colDim)
+	draw_label(self, Vector2(size.x * 0.5, size.y * 0.08 + intSmall * 1.05), "F", roundi(12.0 * fltScale), Color(0.75, 0.78, 0.85, 0.75))
 	var strNow := "Stop first to change" if _fltNote > 0.0 else ("Forwards" if bolForwards else "Reverse")
 	draw_label(self, Vector2(size.x * 0.5, size.y * 0.92), strNow, roundi(19.0 * fltScale))

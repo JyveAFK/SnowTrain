@@ -1,8 +1,8 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: engine smoke, chase camera distance, detail, the on-screen read-out,
+## The options card: sound (master and music volume, the music's instrument), engine smoke, chase camera distance, detail, the on-screen read-out,
 ## arrival scenes and fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
-## in the ride (Esc) smoke, camera, read-out and fullscreen change at once, detail from the
+## in the ride (Esc) sound, smoke, camera, read-out and fullscreen change at once, detail from the
 ## next ride. Follows SolarPunk Glider's options card.
 ##
 ## Drop it in: the title menu makes one and listens for `closed` (and `changed`).
@@ -25,6 +25,24 @@ func _ready() -> void:
 	add_child(vbxOuter)
 	vbxOuter.add_child(Ui.title("Options", 36))
 
+	for strBus: String in ["Master", "Music"]:
+		var sldVolume := HSlider.new()
+		sldVolume.min_value = 0.0
+		sldVolume.max_value = 1.0
+		sldVolume.step = 0.01
+		sldVolume.value = float(GameSettings.dicVolume.get(strBus, 1.0))
+		sldVolume.custom_minimum_size = Vector2(200.0, 28.0)
+		sldVolume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sldVolume.value_changed.connect(func(fltValue: float) -> void:
+			GameSettings.dicVolume[strBus] = fltValue
+			_changed())
+		vbxOuter.add_child(Ui.row("Master volume" if strBus == "Master" else "Music", sldVolume))
+	var arrInstruments: Array[String] = ["By seed"]
+	arrInstruments.append_array(GameSettings.ARR_INSTRUMENT_NAMES)
+	vbxOuter.add_child(Ui.row("Instrument", Ui.options(arrInstruments, GameSettings.intMusicInstrument + 1, func(intI: int) -> void:
+		GameSettings.intMusicInstrument = intI - 1
+		_changed())))
+
 	vbxOuter.add_child(Ui.row("Engine smoke", Ui.options(GameSettings.ARR_SMOKE_NAMES, GameSettings.intSmoke, func(intI: int) -> void:
 		GameSettings.intSmoke = intI
 		_changed())))
@@ -35,7 +53,7 @@ func _ready() -> void:
 		GameSettings.intDetail = intI
 		_changed())))
 	var chkReadout := CheckBox.new()
-	chkReadout.text = "Show the read-out (speed, lever, grade)"
+	chkReadout.text = "Show the read-out (frame rate, camera)"
 	chkReadout.button_pressed = GameSettings.bolShowReadout
 	chkReadout.toggled.connect(func(bolOn: bool) -> void:
 		GameSettings.bolShowReadout = bolOn

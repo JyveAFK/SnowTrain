@@ -6,6 +6,7 @@
 [ext_resource type="ArrayMesh" path="res://game/snowy_tree.tres" id="4_tree"]
 [ext_resource type="PackedScene" path="res://game/loco.tscn" id="11_loco"]
 [ext_resource type="PackedScene" path="res://game/carriage.tscn" id="12_carriage"]
+[ext_resource type="Script" path="res://game/music/ride_music.gd" id="13_music"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -62,8 +63,9 @@ albedo_color = Color(0.45, 0.4, 0.37, 1)
 metallic = 0.6
 roughness = 0.4
 
-[node name="Title" type="Node3D" node_paths=PackedStringArray("nodSun", "nodEnvironment", "camTitle", "nodCars")]
+[node name="Title" type="Node3D" node_paths=PackedStringArray("nodSun", "nodEnvironment", "camTitle", "nodCars", "nodMusic")]
 script = ExtResource("1_title")
+nodMusic = NodePath("Music")
 nodSun = NodePath("Sun")
 nodEnvironment = NodePath("WorldEnvironment")
 camTitle = NodePath("TitleCamera")
@@ -102,3 +104,6 @@ far = 60000.0
 [node name="Carriage1" parent="Cars" instance=ExtResource("12_carriage")]
 
 [node name="Carriage2" parent="Cars" instance=ExtResource("12_carriage")]
+
+[node name="Music" type="Node" parent="."]
+script = ExtResource("13_music")

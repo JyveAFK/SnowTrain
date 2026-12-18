@@ -7,6 +7,8 @@ extends Node3D
 ## ground round the train and the mountains behind change as you change the choices
 ## (rebuilt on a worker thread a moment after you stop changing them). The time of day
 ## eases the sun and sky across. All aboard saves the choices and loads the main scene.
+## The seed's tune plays (RideMusic, a little hushed behind the menu; a new seed, a new
+## tune) and carries on into the ride without starting again.
 ##
 ## Drop it in: this script on the title scene's root (game/title.tscn). The Sun,
 ## WorldEnvironment, NoiseTerrainSky and camera are the scene's own nodes, set in the editor;
@@ -24,6 +26,10 @@ const STR_MAIN_SCENE := "res://game/main.tscn"
 @export var camTitle: Camera3D
 ## Holds the TrainCar scenes, loco first.
 @export var nodCars: Node3D
+## The music (RideMusic). A tune carried back from the ride takes its place.
+@export var nodMusic: RideMusic
+## How hushed the music is behind the title menu (0 to 1).
+@export_range(0.0, 1.0) var fltMenuHush: float = 0.3
 ## The world settings the ride uses (copied, then set up for the choices).
 @export var resMountains: SnowMountainSettings = preload("res://game/mountains.tres")
 @export var shdGround: Shader = preload("res://shaders/snow_terrain.gdshader")
@@ -86,6 +92,12 @@ var _bolLeaving := false
 
 func _ready() -> void:
 	GameSettings.setup()
+	nodMusic = RideMusic.take_carried(nodMusic)
+	if nodMusic != null:
+		nodMusic.carry_on()
+		nodMusic.fltSpeed = 0.0
+		nodMusic.fltOpenness = 0.3
+		nodMusic.play_seed(GameSettings.intWorldSeed)
 	for nodChild: Node in nodCars.get_children():
 		if nodChild is TrainCar:
 			_arrCars.append(nodChild as TrainCar)
@@ -123,6 +135,8 @@ func _exit_tree() -> void:
 
 func _process(fltDelta: float) -> void:
 	_fltTime += fltDelta
+	if nodMusic != null:
+		nodMusic.fltHush = 0.0 if _bolLeaving else fltMenuHush
 	if _intTimeShown != GameSettings.intTimeOfDay:
 		_apply_time_of_day(false)
 	if nodSun != null:
@@ -148,6 +162,8 @@ func _start_build() -> void:
 	_intBuiltSeed = GameSettings.intWorldSeed
 	_intBuiltType = GameSettings.intMountainType
 	_fltWait = 0.4
+	if nodMusic != null:
+		nodMusic.play_seed(_intBuiltSeed) # A new seed, its own tune.
 	var resNew := resMountains.duplicate(true) as SnowMountainSettings
 	GameSettings.configure_world(resNew, _intBuiltSeed, _intBuiltType)
 	await resNew.prepare()
@@ -281,6 +297,7 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_mshGround.mesh = mshNew
 	_matGround.set_shader_parameter("world_origin", _vc2Centre)
 	_matGround.set_shader_parameter("snow_line", _resWorld.snow_line)
+	_resWorld.apply_thaw(_matGround)
 	_mshTrack.mesh = TrackMesh.build(_objRoute, 0.0, _objRoute.get_length() - 20.0, _vc2Centre, matBallast, matSleeper, matRail, true)
 	if _nodStation != null:
 		_nodStation.queue_free()
@@ -408,4 +425,6 @@ func _on_drive() -> void:
 	if _intTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(_intTask)
 		_intTask = -1
+	if nodMusic != null:
+		nodMusic.carry() # The tune plays on into the ride.
 	get_tree().change_scene_to_file(STR_MAIN_SCENE)
