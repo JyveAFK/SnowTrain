@@ -1,0 +1,66 @@
+# SnowTrain code map
+
+Where things are, so you can open one script instead of searching. Every script starts with a `##` header saying what it is and how to drop it in; read that first.
+Not here: how to play and every scene node ([README.md](README.md)), and design decisions, owner's rules, known gaps and past milestones ([HANDOFF.md](HANDOFF.md)).
+**Keep this file current:** a PR that adds, moves, renames or repurposes a script updates it.
+
+## How it fits together
+
+- `game/title.tscn` (the start scene) sets the choices in `GameSettings`, then loads `game/main.tscn`. There `game/main.gd` hands them to the terrain, railway, sun and options before those start.
+- **One seed makes everything.** `SnowMountainSettings` gives the natural ground height; `RailRoute` plans the line from that height alone; then `SnowMountainSettings.height()` asks the route back, so the ground is levelled under the track.
+- **Data and drawing are separate.** `RailRoute` makes plain data (`RailStation`, `RailBranch`, `RailTunnel`, `RailCrossing`); `Railway` draws what is near the train (`TrackMesh` chunks, `Station`, `Tunnel`, `Crossing` nodes).
+- `Train` runs along a `TrainPath` over those tracks. `Journey` watches it for station calls, `ArrivalScene` plays them, `SaveGame` keeps them. The HUD reads `Train` and `Journey`.
+- The world has a floating origin: the route works in world positions, nodes are placed in scene space (`Railway.to_scene()`).
+- The line search runs on a worker thread and the terrain reads the route from its own threads, so take care with shared state in `rail_route.gd`.
+
+## `game/`: the line
+
+- `rail_route.gd` (`RailRoute`): the planner, by far the biggest script. Curves, bed heights, where stations, branches, tunnels and crossings go, and the levelled ground (`shape_ground()`).
+- `rail_track.gd` (`RailTrack`): base for anything the train can run on; `RailRoute` and `rail_branch.gd` (`RailBranch`: sidings, station loops, passing loops) extend it.
+- `railway.gd` (`Railway`): the scene node. Runs the planning, streams the drawn pieces and signals, holds the points settings (`dicPoints`), darkens tunnels.
+- `track_mesh.gd` (`TrackMesh`): ballast, sleepers and rails for one chunk.
+- `rail_crossing.gd` (data) and `crossing/crossing.gd` (drawn): bridges and level crossings where the line meets itself.
+- `tunnel/`: `rail_tunnel.gd` (data), `tunnel.gd` (lining), `tunnel_portal.gd` (mouth, and the hole cut in the ground shader).
+- `station/`: `rail_station.gd` (data: platform, side, name), `station.gd` (platform, buildings, waiting people and parcels).
+
+## `game/`: the train and the journey
+
+- `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go. `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
+- `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` and `carriage.tscn`. `engine_smoke.gd`: chimney smoke.
+- `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels.
+- `arrival/`: `arrival_scene.gd` (the platform cutscene), `walker.gd` (one person's queue of actions).
+- `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
+
+## `game/`: world, choices, screens, sound
+
+- `main.gd` (`SnowTrainMain`): start-up, pause menu, HUD cycling, passing of time, what drives the music.
+- `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer.
+- `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg`). Both static, no autoloads.
+- `title/title_scene.gd`: the title view, with its own small ground, trees and track.
+- `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card), `train_dials.gd`, `route_map_card.gd`, `hud_buttons.gd`, `ui.gd` (shared look). `hud.gd`: the small read-out and snow line keys.
+- `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, lined up by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
+- `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
+
+## Shaders, addons, tools
+
+- `shaders/snow_terrain.gdshader`: the ground. Its thaw pattern mirrors `SnowMountainSettings.thaw()`; change both together. `tunnel_cutout.gdshaderinc`: the tunnel mouths.
+- `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied unchanged from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there.
+- `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
+- `tools/*_check.gd` and `check_scripts.gd`: headless checks, one per area. `route_map.gd`, `station_stats.gd`: planner output. `screenshot.gd`, `title_shots.gd`: pictures (need a display).
+
+## Where to start for common jobs
+
+| Job | Open | Check with |
+| --- | --- | --- |
+| Where the line goes, slopes, station spacing | `rail_route.gd` (settings on `railway.gd`) | `route_check`, `station_stats` |
+| Ground beside the track | `RailRoute.shape_ground()`, `snow_mountain_settings.gd` | `route_check` |
+| Sidings, loops, points | `rail_branch.gd`, `train_path.gd`, `railway.gd` | `junction_check` |
+| How the train drives | `train_drive.gd`, `train.gd` | `scene_check` |
+| Passengers, parcels, saving | `journey.gd`, `folk.gd`, `save_game.gd` | `journey_check` |
+| Station cutscene | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
+| Cameras | `chase_camera.gd` | `camera_check` |
+| A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
+| A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
+| Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
+| Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |
+| Stutter during the ride | `railway.gd` | `frame_time_check` |
