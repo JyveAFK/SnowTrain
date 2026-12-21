@@ -9,7 +9,9 @@ extends Node3D
 ## materials. The Train node points at this. The first stretch of line is planned on a worker
 ## thread while the terrain starts up (the terrain waits for it before it builds any ground,
 ## so all of it is levelled), the rest a little each frame. When a journey is continued from
-## a station far along the line, the line is planned out to there first (the same seed always
+## a station far along the line, the line is laid out to there first: from the steering
+## choices saved with the journey (dicLine, RailRoute.replay()) in about a second, or, when
+## those are missing or no longer give the same line, planned afresh (the same seed always
 ## gives the same line), which takes a few seconds per 10 km.
 ##
 ## Stations: the route picks them as it plans (RailRoute, RailStation); this node draws the
@@ -112,6 +114,11 @@ var fltFocus := 0.0
 ## Plan at least as far as this station before the ride starts (set before the scene enters
 ## the tree; a continued journey sets it to the station it continues from).
 var intPlanToStation := 0
+## The saved line of a continued journey, from get_line() (set before the scene enters the
+## tree); empty: plan it.
+var dicLine := {}
+## True when the line was laid from dicLine; false when it had to be planned.
+var bolLineReplayed := false
 ## Metres planned so far while starting up, and how far it is going (for a loading read-out).
 var fltStartPlanned := 0.0
 var fltStartTarget := 0.0
@@ -193,6 +200,16 @@ func _begin() -> void:
 		return
 	if nodTerrain.start_stage >= 3:
 		push_warning("Railway: the ground is already being built; the first cells will not be levelled.")
+	_new_route(resSettings)
+	fltStartTarget = fltPlanAhead
+	if intPlanToStation > 0:
+		# Roughly where that station is, for the read-out (2.5 km a station on average).
+		fltStartTarget = float(intPlanToStation) * 3800.0 + fltPlanAhead
+	_intPlanTask = WorkerThreadPool.add_task(_plan_first_stretch, false, "SnowTrain first stretch of line")
+
+
+## Makes and starts objRoute on this node's settings.
+func _new_route(resSettings: SnowMountainSettings) -> void:
 	objRoute = RailRoute.new()
 	objRoute.fltShoulderWidth = fltShoulderWidth
 	objRoute.fltFormationDrop = fltFormationDrop
@@ -207,18 +224,36 @@ func _begin() -> void:
 	objRoute.fltLongShare = fltLongShare
 	objRoute.fltYardWidth = fltYardWidth
 	objRoute = make_route(resSettings, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost, objRoute)
-	fltStartTarget = fltPlanAhead
-	if intPlanToStation > 0:
-		# Roughly where that station is, for the read-out (2.5 km a station on average).
-		fltStartTarget = float(intPlanToStation) * 3800.0 + fltPlanAhead
-	_intPlanTask = WorkerThreadPool.add_task(_plan_first_stretch, false, "SnowTrain first stretch of line")
+
+
+## The line as laid so far, small enough to save with the journey: the planner's choices and
+## a number to check them by (dicLine takes it back).
+func get_line() -> Dictionary:
+	return {"choices": objRoute.get_choices(), "check": objRoute.get_line_check()}
+
+
+## Lays the line from dicLine. False, with a fresh route to plan on, when there is none or it
+## doesn't give the line it was saved from (another planner version, settings or ground).
+func _replay_line() -> bool:
+	if not (dicLine.get("choices") is PackedByteArray):
+		return false
+	var intStart := Time.get_ticks_msec()
+	objRoute.replay(dicLine.choices)
+	if objRoute.get_line_check() != int(dicLine.get("check", 0)):
+		print("[Railway] the saved line is from another version or other settings: planning it again")
+		_new_route(nodTerrain.settings as SnowMountainSettings)
+		return false
+	print("[Railway] %.1f km of saved line laid in %.1f s" % [objRoute.get_length() / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0])
+	return true
 
 
 ## On a worker thread (nothing reads the route meanwhile: the terrain is held): plans as far
-## as the start station and fltPlanAhead past it.
+## as the start station and fltPlanAhead past it, starting with the saved line if there is one.
 func _plan_first_stretch() -> void:
 	var intStart := Time.get_ticks_msec()
-	var intNextKm := 5
+	bolLineReplayed = _replay_line()
+	fltStartPlanned = objRoute.get_length()
+	var intNextKm := (floori(fltStartPlanned / 5000.0) + 1) * 5
 	while true:
 		var objStation := objRoute.get_station(intPlanToStation)
 		if objStation != null and objRoute.get_length() >= objStation.fltEnd + fltPlanAhead:

@@ -55,13 +55,25 @@ extends RailTrack
 ## metres from stations, sidings, loops and crossings; later stretches of line may pass over
 ## them without a bridge (old track in a tunnel doesn't count as track near the surface).
 ##
+## Laying a line again (Continue): the slow part of planning is choosing where to steer, so
+## the choices are kept (get_choices(), one byte per look-ahead) and saved with the journey.
+## Give them to replay() on a fresh route with the same settings and the same line comes back
+## in a fraction of the time. get_line_check() before and after says whether it really is the
+## same line. Change what the planner picks or lays and you must raise INT_PLANNER_VERSION.
+##
 ## All distances are along the line, in metres from the start (the buffer stop) at 0.
 ## Positions are world positions (NoiseTerrain world, not scene, coordinates).
 ## bed_query(), shape_ground() and keeps_trees_off() are safe on any thread.
 
+## Raise this whenever a change to the code makes the planner choose or lay a different line:
+## saved choices from another version are then dropped and the line is planned afresh.
+const INT_PLANNER_VERSION := 1
 const FLT_STEP := 10.0 # m between route nodes.
 const FLT_BUCKET := 64.0 # m, grid square for looking up the track near a point.
 const FLT_REACH := 120.0 # m, furthest from the centre line that the track changes the ground.
+## The curves a look-ahead can choose, as shares of the tightest one. Saved choices are
+## indexes into this.
+const ARR_CURVES: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0]
 const INT_COMMIT := 5 # Nodes laid per look-ahead choice.
 const FLT_LOOK_STEP := 25.0 # m between look-ahead samples.
 const INT_LOOK_SAMPLES := 12 # Samples per look-ahead curve (three curves, 900 m in all).
@@ -202,6 +214,8 @@ var _arrTunnels: Array[RailTunnel] = []
 ## From, to for each tunnel, for the ground queries on other threads (never changed once
 ## stored; a new array replaces it).
 var _fltTunnelRanges := PackedFloat32Array()
+var _bytChoices := PackedByteArray() # Every choice laid so far (indexes into ARR_CURVES).
+var _fltBedStep := 0.0 # Most the bed height has changed from one node to the next, so far.
 var _intRunStart := -1 # First node of the deep stretch being followed, or -1.
 
 
@@ -268,21 +282,23 @@ func choose_curve() -> float:
 	var fltKMax := 1.0 / fltMinRadius
 	var fltDist := float(intN) * FLT_STEP
 	var intOldBefore := intN - 150 # Track laid more than 1.5 km back counts as old.
-	var arrOptions: Array[float] = [-fltKMax, -0.5 * fltKMax, 0.0, 0.5 * fltKMax, fltKMax]
+	var arrOptions: Array[float] = []
+	for fltShare: float in ARR_CURVES:
+		arrOptions.append(fltShare * fltKMax)
 	var fltBestCost := INF
 	var fltBestK := 0.0
 	for fltK1: float in arrOptions:
-		var arrFirst := _look(vc2P, fltA, fltK, fltK1, _fltPlanBed, fltDist, intOldBefore)
+		var arrFirst := _look(vc2P, fltA, fltK, fltK1, _fltPlanBed, fltDist, intOldBefore, 0.0, 1.0, fltBestCost)
 		var fltFirst: float = arrFirst[0]
 		if fltFirst >= fltBestCost:
 			continue
 		for fltK2: float in arrOptions:
-			var arrSecond := _look(arrFirst[1], arrFirst[2], arrFirst[3], fltK2, arrFirst[4], arrFirst[5], intOldBefore)
+			var arrSecond := _look(arrFirst[1], arrFirst[2], arrFirst[3], fltK2, arrFirst[4], arrFirst[5], intOldBefore, fltFirst, 0.8, fltBestCost)
 			var fltSecond: float = fltFirst + float(arrSecond[0]) * 0.8
 			if fltSecond >= fltBestCost:
 				continue
 			for fltK3: float in arrOptions:
-				var arrThird := _look(arrSecond[1], arrSecond[2], arrSecond[3], fltK3, arrSecond[4], arrSecond[5], intOldBefore)
+				var arrThird := _look(arrSecond[1], arrSecond[2], arrSecond[3], fltK3, arrSecond[4], arrSecond[5], intOldBefore, fltSecond, 0.6, fltBestCost)
 				var fltTotal: float = fltSecond + float(arrThird[0]) * 0.6
 				if fltTotal < fltBestCost:
 					fltBestCost = fltTotal
@@ -300,6 +316,7 @@ func commit_step(fltBestK: float) -> void:
 	var fltK := _fltCurve[intN]
 	var fltKMax := 1.0 / fltMinRadius
 	var fltEase := fltKMax / 6.0 # Curvature change per node: full curve after 60 m.
+	_bytChoices.append(clampi(roundi((fltBestK / fltKMax + 1.0) * 2.0), 0, ARR_CURVES.size() - 1))
 	for intC: int in INT_COMMIT:
 		fltK = move_toward(fltK, fltBestK, fltEase)
 		var fltNext := fltA + fltK * FLT_STEP
@@ -315,9 +332,38 @@ func commit_step(fltBestK: float) -> void:
 	_lay_beds()
 
 
+## Every choice laid so far, one byte each (about 2 kB for 100 km), for replay().
+func get_choices() -> PackedByteArray:
+	return _bytChoices.duplicate()
+
+
+## Lays the line again from get_choices() of an earlier route, on a route just started with
+## the same settings: exactly the same line, without the look-aheads. Any thread, as for
+## plan_step(). The planner carries on from its end as usual.
+func replay(bytChoices: PackedByteArray) -> void:
+	var fltKMax := 1.0 / fltMinRadius
+	for intChoice: int in bytChoices:
+		measure_spans() # As choose_curve() does before each step.
+		commit_step(ARR_CURVES[clampi(intChoice, 0, ARR_CURVES.size() - 1)] * fltKMax)
+
+
+## A number for the line laid so far: the planner's version and settings, and the position,
+## ground and bed height at every node. Two routes with the same number are the same line.
+func get_line_check() -> int:
+	var arrParts: Array = [INT_PLANNER_VERSION, _vc2Pos, _fltGround, _fltBed]
+	for dicProp: Dictionary in get_property_list():
+		# The planner settings: this script's own plain numbers (not the workings, "_...").
+		if int(dicProp.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not str(dicProp.name).begins_with("_") \
+				and int(dicProp.type) in [TYPE_INT, TYPE_FLOAT]:
+			arrParts.append(get(str(dicProp.name)))
+	return hash(arrParts)
+
+
 ## Cost of following one eased curve (target curvature fltTarget) for INT_LOOK_SAMPLES
 ## samples. Returns [cost, end position, heading, curvature, rough bed, distance].
-func _look(vc2P: Vector2, fltA: float, fltK: float, fltTarget: float, fltBed: float, fltDist: float, intOldBefore: int) -> Array:
+## Stops early, with the cost so far, once fltBase + cost * fltWeight reaches fltBest: every
+## sample only adds to the cost, so that chain can't win any more.
+func _look(vc2P: Vector2, fltA: float, fltK: float, fltTarget: float, fltBed: float, fltDist: float, intOldBefore: int, fltBase: float, fltWeight: float, fltBest: float) -> Array:
 	var fltKMax := 1.0 / fltMinRadius
 	var fltEase := fltKMax / 6.0 * (FLT_LOOK_STEP / FLT_STEP)
 	var fltClimb := fltMaxGrade * FLT_LOOK_STEP
@@ -343,6 +389,8 @@ func _look(vc2P: Vector2, fltA: float, fltK: float, fltTarget: float, fltBed: fl
 		var fltWant := _fltStartHeading + _nseWander.get_noise_1d(fltDist) * fltWander * 2.0
 		fltCost += (1.0 - cos(angle_difference(fltA, fltWant))) * 1.5
 		fltCost += absf(fltK) * fltMinRadius * 0.15 # A little preference for straights.
+		if fltBase + fltCost * fltWeight >= fltBest:
+			break
 		fltCost += _old_track_cost(vc2P, fltA, fltBed, intOldBefore)
 	return [fltCost, vc2P, fltA, fltK, fltBed, fltDist]
 
@@ -391,6 +439,8 @@ func _lay_beds() -> void:
 					fltBed = minf(fltBed, fltP)
 				_fltBedGrade = (fltBed - _fltBed[intI - 1]) / FLT_STEP
 				break
+		if intI > 0:
+			_fltBedStep = maxf(_fltBedStep, absf(fltBed - _fltBed[intI - 1]))
 		_mtxLock.lock()
 		_fltBed.append(fltBed)
 		if intI > 0:
@@ -738,6 +788,8 @@ func _near_old_track(vc2P: Vector2, intBefore: int) -> bool:
 ## a little more where it is too close to leave room for a wall between the two beds but
 ## crosses at a good angle, and a lot where it runs along or beside it at a shallow angle or
 ## through an old station yard.
+## Consecutive segments are FLT_STEP long and their beds at most _fltBedStep apart, so from one
+## that is well clear it skips the next ones that can't be close enough to matter either.
 func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) -> float:
 	if intBefore <= 0:
 		return 0.0
@@ -748,18 +800,35 @@ func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) 
 	var fltOwnFlat := fltFormationHalfWidth + fltShoulderWidth
 	# The widest flat_half_width() can be anywhere (a station yard beside a siding).
 	var fltWidest := maxf(fltYardWidth, fltOwnFlat) + RailBranch.FLT_SPACING
-	for intS: int in range(0, fltSegs.size(), INT_STRIDE):
-		if int(fltSegs[intS + 6]) >= intBefore or _buried(fltSegs[intS + 6] * FLT_STEP, fltSegs[intS + 4], fltBed):
-			continue
-		bolNear = true
+	var intSize := fltSegs.size()
+	var intS := -INT_STRIDE
+	while true:
+		intS += INT_STRIDE
+		# Segments are in the order they were laid, so the rest are too new as well.
+		if intS >= intSize or int(fltSegs[intS + 6]) >= intBefore:
+			break
+		if not bolNear:
+			if _buried(fltSegs[intS + 6] * FLT_STEP, fltSegs[intS + 4], fltBed):
+				continue
+			bolNear = true
 		var vc2C := Vector2(fltSegs[intS], fltSegs[intS + 1])
 		var vc2S := Vector2(fltSegs[intS + 2], fltSegs[intS + 3]) - vc2C
 		var fltT := clampf((vc2P - vc2C).dot(vc2S) / maxf(vc2S.length_squared(), 0.0001), 0.0, 1.0)
 		var fltD := vc2P.distance_to(vc2C + vc2S * fltT)
 		var fltOldBed := lerpf(fltSegs[intS + 4], fltSegs[intS + 5], fltT)
 		var fltWall := absf(fltBed - fltOldBed) / FLT_WALL_STEEP + 2.0
-		if fltD - fltOwnFlat - fltWidest >= fltWall:
-			continue # Room enough even beside the widest yard: skip the flat lookup.
+		var fltSpare := fltD - fltOwnFlat - fltWidest - fltWall
+		if fltSpare >= 0.0:
+			# Room enough even beside the widest yard: skip the flat lookup, and the next
+			# segments of the same stretch that must have room too (1 m kept for rounding).
+			var fltBedDrift := _fltBedStep / FLT_WALL_STEEP
+			var intSkip := floori((fltSpare - fltBedDrift - 1.0) / (FLT_STEP + fltBedDrift))
+			var intTo := intS + intSkip * INT_STRIDE
+			if intSkip > 0 and intTo < intSize and int(fltSegs[intTo + 6]) == int(fltSegs[intS + 6]) + intSkip:
+				intS = intTo
+			continue
+		if _buried(fltSegs[intS + 6] * FLT_STEP, fltSegs[intS + 4], fltBed):
+			continue
 		var fltSide := 1.0 if (vc2P - vc2C).dot(Vector2(-vc2S.y, vc2S.x)) >= 0.0 else -1.0
 		var fltOldFlat := flat_half_width(Vector4(fltD, fltOldBed, (fltSegs[intS + 6] + fltT) * FLT_STEP, fltSide))
 		var fltRoom := fltD - fltOwnFlat - fltOldFlat
@@ -770,6 +839,7 @@ func _old_track_cost(vc2P: Vector2, fltA: float, fltBed: float, intBefore: int) 
 			fltClash = maxf(fltClash, FLT_CROSS_COST)
 		else:
 			fltClash = FLT_CLASH_COST
+			break # It can't cost more than this.
 	return (60.0 if bolNear else 0.0) + fltClash
 
 

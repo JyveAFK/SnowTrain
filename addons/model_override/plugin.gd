@@ -2,17 +2,22 @@
 extends EditorPlugin
 ## Adds the Models dock. Whenever the editor opens with the plugin on, it also makes
 ## res://user_models (meshes, scenes, materials) if it's missing and makes sure it is in the
-## project's .gitignore, so your own models never go to GitHub.
+## project's .gitignore, so your own models never go to GitHub. When the game is exported, it
+## adds res://model_placeholders.cfg to the export (export_files.gd).
 
 const SCR_DOCK := preload("res://addons/model_override/dock/model_override_dock.gd")
+const SCR_EXPORT := preload("res://addons/model_override/export_files.gd")
 
 var _dckModels: EditorDock = null
+var _expFiles: EditorExportPlugin = null
 
 
 func _enter_tree() -> void:
 	_set_up_folder()
 	_dckModels = SCR_DOCK.new()
 	add_dock(_dckModels)
+	_expFiles = SCR_EXPORT.new()
+	add_export_plugin(_expFiles)
 
 
 func _exit_tree() -> void:
@@ -20,6 +25,9 @@ func _exit_tree() -> void:
 		remove_dock(_dckModels)
 		_dckModels.queue_free()
 		_dckModels = null
+	if _expFiles != null:
+		remove_export_plugin(_expFiles)
+		_expFiles = null
 
 
 func _set_up_folder() -> void:

@@ -46,6 +46,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `shaders/snow_terrain.gdshader`: the ground. Its thaw pattern mirrors `SnowMountainSettings.thaw()`; change both together. `tunnel_cutout.gdshaderinc`: the tunnel mouths.
 - `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied unchanged from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there.
 - `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
+- **Exports:** `addons/model_override/export_files.gd` puts `model_placeholders.cfg` into every exported game (web too); without it everything made with `ModelOverride.instantiate()` is missing there.
 - `tools/*_check.gd` and `check_scripts.gd`: headless checks, one per area. `route_map.gd`, `station_stats.gd`: planner output. `screenshot.gd`, `title_shots.gd`: pictures (need a display).
 
 ## Where to start for common jobs
@@ -57,6 +58,8 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Sidings, loops, points | `rail_branch.gd`, `train_path.gd`, `railway.gd` | `junction_check` |
 | How the train drives | `train_drive.gd`, `train.gd` | `scene_check` |
 | Passengers, parcels, saving | `journey.gd`, `folk.gd`, `save_game.gd` | `journey_check` |
+| How Continue lays the line again | `RailRoute.replay()`, `Railway.dicLine` | `continue_check` |
+| Something made from code is missing in an export | `model_placeholders.cfg`, `export_files.gd` | the exported game |
 | Station cutscene | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
