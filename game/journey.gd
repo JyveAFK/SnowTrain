@@ -153,6 +153,8 @@ func _start() -> void:
 			_dicWaiting[intLastStation] = {"passengers": [] as Array[Dictionary], "parcels": [] as Array[Dictionary]}
 		print("[Journey] carrying on from %s with %d passengers and %d parcels aboard" % [
 			RailStation.make_name(_intSeed, intLastStation), arrPassengers.size(), arrParcels.size()])
+		if not nodRailway.bolLineReplayed:
+			_save() # With the line just planned, so the next Continue needn't plan it again.
 	for intKey: int in _dicWaiting.keys():
 		_show_waiting(intKey)
 	changed.emit()
@@ -271,6 +273,7 @@ func _save() -> void:
 		"distance": fltDistanceDriven,
 		"visits": dicVisits.duplicate(),
 		"missed": intMissedStations,
+		"line": nodRailway.get_line(),
 	})
 
 

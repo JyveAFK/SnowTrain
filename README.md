@@ -98,9 +98,10 @@ for it. The jobs aboard are listed under it.
 
 **Saving:** the journey (seed, type of mountains, the last station, which way the train
 faced, passengers and parcels aboard, what's been delivered, how often each station has been
-called at) is kept in `user://journey.cfg`, written at every station and when a new journey
-starts. Continue (or Back to <station>) plans the line out to that station first (about 6 km a second; the
-card at the bottom counts it) and starts the train standing at its stop board, ready to go.
+called at, and the line's steering choices) is kept in `user://journey.cfg`, written at every station and when a new journey
+starts. Continue (or Back to <station>) lays the saved line again first (about a second for
+100 km; if the game's planner or settings have changed since, it is planned afresh, which takes
+longer the further you are, and saved again) and starts the train standing at its stop board, ready to go.
 
 **Smoke:** the loco puffs a lazy white wisp when standing or coasting, and grey puffs in
 time with the wheels (four chuffs a turn) when working, more and faster the harder you
@@ -384,6 +385,12 @@ train. Optional markers (empties) it can carry: `SmokeMarker` (the smoke moves t
 the placeholder's are used for any it leaves out. With no model of yours, the placeholders
 show as before.
 
+## Exporting (web)
+
+Nothing to set for the game's own models: with the ModelOverride plugin enabled (it is),
+`model_placeholders.cfg` goes into every export. Without that file an exported game has no
+station buildings, people, cab levers, signals, bridges or tunnel mouths.
+
 ## Tools
 
 Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
@@ -419,6 +426,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   journey calls at the first station, stopping past a platform gives a hint, calling at the
   next one lets its passengers off and saves, Continue starts there with the same load, and a
   journey saved 6 stations along (facing backwards) carries on from there (`-- --seed=7 --far=6`).
+- `continue_check.gd`: plans a line, saves its choices and lays it again from them: the same
+  line, much faster; other settings or damaged choices are noticed (`-- --km=40 --seed=1`).
 - `station_stats.gd`: plans the line for 12 seeds and prints how much is in big earthworks,
   the gaps between stations and the cutting at each platform (`-- --km=20 --seeds=1-12 --mountains=1`).
 - `build_station.gd`: rebuilds the station placeholders in `game/station/placeholders/`.
@@ -448,6 +457,6 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 
 `addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged (it already builds
 the cells in front of the camera first; nothing here depends on the order).
-`addons/model_override` is JyveAFK/ModelOverride's addon, copied unchanged; enable it in
-Project Settings > Plugins for the Models dock (editor only). The title and
+`addons/model_override` is JyveAFK/ModelOverride's addon, copied unchanged; keep it enabled in
+Project Settings > Plugins for the Models dock and for exports (see Exporting). The title and
 options cards follow JyveAFK/SolarPunkGlider's.

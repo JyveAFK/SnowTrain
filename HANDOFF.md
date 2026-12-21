@@ -288,6 +288,28 @@ no miss for an overrun, and the time of day at each preset's hour.
 - No tunnel sounds or lamps inside yet (polish).
 - A bridge over a tunnel's hill is never planned: tunnels keep 150 m clear of crossings.
 
+## Done (web export and Continue, 21 Dec 2026)
+
+- **Web build without buildings, people, cab levers, signals, bridges, tunnel mouths:** Godot
+  leaves `.cfg` files out of exports, so `ModelOverride.instantiate()` found no placeholders.
+  The plugin now adds `model_placeholders.cfg` itself (`addons/model_override/export_files.gd`,
+  same change in JyveAFK/ModelOverride).
+- **Continue** got slower with distance (it planned from km 0). Each look-ahead's answer is
+  one of `RailRoute.ARR_CURVES`; they are kept as one byte each and saved under "line" with
+  `get_line_check()` (planner version, settings, and every node's position, ground and bed).
+  `Railway._replay_line()` lays them (`RailRoute.replay()`) and plans afresh when the check
+  differs or a save has none; `Journey._start()` then saves the new line at once.
+  **Raise `RailRoute.INT_PLANNER_VERSION` when a code change makes the planner choose or lay a
+  different line.**
+- **Look-ahead** about 1.5 times faster, same lines: `_old_track_cost()` skips along
+  stretches that are well clear, `_look()` stops once its chain can't win.
+- Known: with 4.8-stable's Compatibility renderer (web), trees from NoiseTerrain showed
+  random bright colours in a software-rendered browser here. A MultiMesh with custom data but
+  no colours reads the custom data as its colours; the owner's own web build didn't show it.
+
+Checks: `continue_check`; `journey_check` also checks both ways of continuing. Its two "first
+station" checks fail in the container, before and after this change.
+
 ## Done (bridges and level crossings, 17 Dec 2026)
 
 22. Planner: `RailRoute._old_track_cost()` replaces the flat +60 near old track: still +60

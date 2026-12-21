@@ -90,6 +90,7 @@ func _enter_tree() -> void:
 		var intStation := maxi(int(dicSave.station), 0)
 		if nodRailway != null:
 			nodRailway.intPlanToStation = intStation
+			nodRailway.dicLine = dicSave.get("line", {}) as Dictionary
 		if nodTrain != null:
 			nodTrain.intStartStation = intStation
 			nodTrain.intStartDirection = -1 if int(dicSave.get("direction", 1)) < 0 else 1

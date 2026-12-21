@@ -112,12 +112,14 @@ func _run() -> void:
 		await physics_frame
 	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.READY and nodMain.nodJourney.objHere != null and nodMain.nodJourney.objHere.intIndex == 1, "standing ready there (no second call)")
 	_expect(nodMain.nodJourney.arrPassengers == arrAboard, "same passengers aboard")
+	_expect(nodMain.nodRailway.bolLineReplayed, "the saved line was laid again, not planned")
 	nodMain.queue_free()
 	await process_frame
 
 	# ---- Carry on from far along the line, facing backwards.
 	dicSaved.station = intFar
 	dicSaved.direction = -1
+	dicSaved.erase("line") # As saved before lines were kept: planned, then saved with its line.
 	SaveGame.write(dicSaved)
 	GameSettings.bolContinue = true
 	var intStart := Time.get_ticks_msec()
@@ -125,6 +127,8 @@ func _run() -> void:
 	var objFar := nodMain.nodRailway.objRoute.get_station(intFar)
 	print("[journey_check] carried on from station %d (%s, %.1f km along) after %.1f s" % [intFar, objFar.strName, objFar.fltStart / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0])
 	_expect(nodMain.nodTrain.get_direction() == -1 and absf(nodMain.nodTrain.get_lead_distance() - objFar.stop_at(-1)) < 0.5, "far station: facing backwards at its other stop board")
+	await process_frame
+	_expect(not nodMain.nodRailway.bolLineReplayed and SaveGame.read().has("line"), "an older save without its line is planned, then saved with it")
 	_expect(nodMain.nodRailway.objRoute.get_length() >= objFar.fltEnd + nodMain.nodRailway.fltPlanAhead - 60.0, "line planned on past it")
 	nodMain.queue_free()
 	await process_frame
