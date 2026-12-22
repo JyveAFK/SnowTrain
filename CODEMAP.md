@@ -92,4 +92,5 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Fields, seasons | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
 | Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |
 | Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |
+| Ground builds slowly | `SnowMountainSettings.thread_copy()` and the `thread_view()`s of `line_ground.gd`, `farmland.gd`, `building_sites.gd` | `scenery_check`, `route_check` |
 | Stutter during the ride | `railway.gd`, `line_view.gd`, `buildings.gd` | `frame_time_check` |

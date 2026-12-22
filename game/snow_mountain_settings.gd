@@ -159,6 +159,20 @@ func prepare() -> void:
 	await super.prepare()
 
 
+## NoiseTerrain builds each cell from one of these: the line, farmland and buildings too get a
+## view of their own, so threads don't queue for them and lookups are remembered from one point
+## to the next.
+func thread_copy() -> NoiseTerrainSettings:
+	var resCopy := super.thread_copy() as SnowMountainSettings
+	if objGround != null:
+		resCopy.objGround = objGround.thread_view()
+	if objFarmland != null:
+		resCopy.objFarmland = objFarmland.thread_view(resCopy)
+	if objSites != null:
+		resCopy.objSites = objSites.thread_view(resCopy)
+	return resCopy
+
+
 ## 0 on a valley line, rising to 1 where the mountains are at full height.
 ## Safe on any thread after prepare().
 func valley_side(fltX: float, fltZ: float) -> float:

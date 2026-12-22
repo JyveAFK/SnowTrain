@@ -80,6 +80,8 @@ extends RailTrack
 const INT_PLANNER_VERSION := 1
 const FLT_STEP := 10.0 # m between route nodes.
 const FLT_BUCKET := 64.0 # m, grid square for looking up the track near a point.
+## m, grid square for telling whether any track is near at all (a whole number of buckets).
+const FLT_NEAR_SQUARE := 256.0
 const FLT_REACH := 120.0 # m, furthest from the centre line that the track changes the ground.
 ## The curves a look-ahead can choose, as shares of the tightest one. Saved choices are
 ## indexes into this.
@@ -225,6 +227,9 @@ var _fltBedGrade := 0.0
 var _fltPlanBed := 0.0 # Rough bed at the last node, for the look-ahead.
 var _fltStartHeading := 0.0
 var _dicBuckets := {} # Vector2i -> PackedFloat32Array of segments (never changed once stored).
+## Vector2i square of FLT_NEAR_SQUARE -> true where a bucket holds, or once held, any track
+## (never changed once stored; a new one replaces it).
+var _dicNearSquares := {}
 var _mtxLock := Mutex.new()
 var _nseWander := FastNoiseLite.new()
 var _arrStations: Array[RailStation] = []
@@ -1080,6 +1085,24 @@ func _register_segment(intI: int) -> void:
 		var fltNew := fltOld.duplicate() # Readers may hold the old one: never change it.
 		fltNew.append_array([vc2A.x, vc2A.y, vc2B.x, vc2B.y, _fltBed[intI], _fltBed[intI + 1], float(intI)])
 		_dicBuckets[vc2iKey] = fltNew
+		var vc2iSquare := near_square((float(vc2iKey.x) + 0.5) * FLT_BUCKET, (float(vc2iKey.y) + 0.5) * FLT_BUCKET)
+		if not _dicNearSquares.has(vc2iSquare):
+			var dicNew := _dicNearSquares.duplicate() # Readers may hold the old one: never change it.
+			dicNew[vc2iSquare] = true
+			_dicNearSquares = dicNew
+
+
+static func near_square(fltX: float, fltZ: float) -> Vector2i:
+	return Vector2i(floori(fltX / FLT_NEAR_SQUARE), floori(fltZ / FLT_NEAR_SQUARE))
+
+
+## The near_square()s with any track within FLT_REACH, as laid so far. Read it on any thread,
+## never change it. In every other square the track queries find nothing.
+func get_near_squares() -> Dictionary:
+	_mtxLock.lock()
+	var dicSquares := _dicNearSquares
+	_mtxLock.unlock()
+	return dicSquares
 
 
 ## The buckets within FLT_REACH of segment intI.
