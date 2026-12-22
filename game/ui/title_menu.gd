@@ -12,6 +12,9 @@ extends Control
 ## in these mountains" (press twice, it replaces the saved journey). Back to the last station
 ## (`strBackTo`) sends `back_pressed`.
 ##
+## The Ride row picks the career (Career) or a free ride for new journeys. The title screen has an
+## Upgrades button once there has been something to spend; a career ride has Score and tickets.
+##
 ## Drop it in: the title scene makes one under a CanvasLayer and listens for `drive_pressed`;
 ## the main scene makes one (bolInRide) and listens for `resume_pressed`, `drive_pressed`,
 ## `title_pressed`, `back_pressed` and `time_changed`.
@@ -29,6 +32,12 @@ signal back_pressed
 signal options_shown(bolShown: bool)
 ## The time of day or the real-time tick box changed.
 signal time_changed
+## In a career ride: the score page, where the journey can be finished.
+signal score_pressed
+## On the title screen: the upgrades page.
+signal upgrades_pressed
+## Career or free ride was picked (GameSettings.bolFreeRide).
+signal ride_changed
 ## Something on the options card changed (already saved).
 signal options_changed
 
@@ -40,6 +49,8 @@ var intRideMountains := 0
 var enmRideShape := RailLine.Shape.ENDLESS
 ## In the ride: the name of the last station called at (the Back to button).
 var strBackTo := "the last station"
+## In the ride: it is part of a career (the score button shows).
+var bolCareerRide := false
 
 var _pnlMenu: PanelContainer
 var _objOptions: OptionsMenu
@@ -74,6 +85,8 @@ func _ready() -> void:
 		var btnBack := Ui.button("Back to %s" % strBackTo, func() -> void: back_pressed.emit(), 46.0)
 		btnBack.tooltip_text = "The train goes back to the last station it called at, with what it had aboard there."
 		vbxMenu.add_child(btnBack)
+		if bolCareerRide:
+			vbxMenu.add_child(Ui.button("Score and tickets", func() -> void: score_pressed.emit(), 46.0))
 	elif not _dicSave.is_empty():
 		_btnContinue = Ui.button("Continue from %s" % RailStation.make_name(int(_dicSave.seed), int(_dicSave.station)), func() -> void:
 			GameSettings.save_settings()
@@ -125,6 +138,23 @@ func _ready() -> void:
 		time_changed.emit())
 	hbxTime.add_child(_chkRealTime)
 	vbxMenu.add_child(Ui.row("Time of day", hbxTime, 160.0))
+
+	if not bolInRide and Career.bolEnabled:
+		Career.setup()
+		var arrRides: Array[String] = ["Career, journey %d: %s" % [Career.intJourney, _lower_first(str(Career.stage(Career.intJourney).name))],
+			"Free ride: the whole train, no points"]
+		var optRide := Ui.options(arrRides, 1 if GameSettings.bolFreeRide else 0, func(intI: int) -> void:
+			GameSettings.bolFreeRide = intI == 1
+			GameSettings.save_settings()
+			ride_changed.emit())
+		var hbxRide := HBoxContainer.new()
+		hbxRide.add_theme_constant_override("separation", 10)
+		optRide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		optRide.clip_text = true
+		hbxRide.add_child(optRide)
+		if Career.intTickets > 0 or not Career.dicLevels.is_empty():
+			hbxRide.add_child(Ui.button("Upgrades", func() -> void: upgrades_pressed.emit()))
+		vbxMenu.add_child(Ui.row("Ride", hbxRide, 160.0))
 
 	_btnDrive = Ui.button("All aboard" if _dicSave.is_empty() else "New journey", _on_new_journey, 60.0 if _dicSave.is_empty() else 50.0)
 	vbxMenu.add_child(_btnDrive)
@@ -213,6 +243,10 @@ func _on_new_journey() -> void:
 	GameSettings.bolContinue = false
 	GameSettings.save_settings()
 	drive_pressed.emit()
+
+
+static func _lower_first(strText: String) -> String:
+	return strText.left(1).to_lower() + strText.substr(1)
 
 
 func _describe_save() -> String:

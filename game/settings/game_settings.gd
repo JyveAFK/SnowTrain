@@ -130,6 +130,8 @@ static var dicVolume: Dictionary = {"Master": 0.9, "Music": 0.6}
 static var intMusicInstrument: int = -1
 ## Plays the arrival scene at each station call (passengers off and on, the guard's whistle).
 static var bolArrivalScene: bool = true
+## New journeys are free rides: the whole train from the start, no points or upgrades (Career).
+static var bolFreeRide: bool = false
 ## Set by the title screen's Continue (and R in the ride): the main scene carries on from
 ## the saved journey (SaveGame) instead of starting a new one. Not saved; cleared when used.
 static var bolContinue: bool = false
@@ -175,6 +177,7 @@ static func save_settings() -> void:
 	cfgFile.set_value("world", "mountains", intMountainType)
 	cfgFile.set_value("world", "time_of_day", intTimeOfDay)
 	cfgFile.set_value("world", "real_time", bolRealTime)
+	cfgFile.set_value("world", "free_ride", bolFreeRide)
 	cfgFile.set_value("options", "smoke", intSmoke)
 	cfgFile.set_value("options", "camera_distance", intCameraDistance)
 	cfgFile.set_value("options", "detail", intDetail)
@@ -197,6 +200,7 @@ static func load_settings() -> void:
 	intMountainType = clampi(int(cfgFile.get_value("world", "mountains", intMountainType)), 0, ARR_MOUNTAINS.size() - 1)
 	intTimeOfDay = clampi(int(cfgFile.get_value("world", "time_of_day", intTimeOfDay)), 0, ARR_TIME_NAMES.size() - 1)
 	bolRealTime = bool(cfgFile.get_value("world", "real_time", bolRealTime))
+	bolFreeRide = bool(cfgFile.get_value("world", "free_ride", bolFreeRide))
 	intSmoke = clampi(int(cfgFile.get_value("options", "smoke", intSmoke)), 0, ARR_SMOKE_NAMES.size() - 1)
 	intCameraDistance = clampi(int(cfgFile.get_value("options", "camera_distance", intCameraDistance)), 0, ARR_CAMERA_NAMES.size() - 1)
 	intDetail = clampi(int(cfgFile.get_value("options", "detail", intDetail)), 0, ARR_DETAIL_NAMES.size() - 1)

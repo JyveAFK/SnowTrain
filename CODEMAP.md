@@ -30,10 +30,18 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 ## `game/`: the train and the journey
 
 - `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go. `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
-- `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` and `carriage.tscn`. `engine_smoke.gd`: chimney smoke.
+- `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
 - `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels.
 - `arrival/`: `arrival_scene.gd` (the platform cutscene), `walker.gd` (one person's queue of actions).
 - `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
+
+## `game/career/`: the long game
+
+- `career.gd` (`Career`): every table and rule: the train on each journey, upgrades and prices, points, tickets, when a journey can be finished; `user://career.cfg`. Static. A journey keeps the `Career.snapshot()` it set off with (`Journey.dicCareer`, in the save); empty is a free ride.
+- `train_maker.gd` (`TrainMaker`): puts the career's cars under the `Train` (and in the title view) before the ride starts.
+- `drivers_mate.gd` (`DriversMate`): station brakes and the mate that drives the whole journey, through the train's one lever.
+- `cafe_break.gd` (`CafeBreak`): the driver's coffee every few stations.
+- `ui/career_pages.gd` (`CareerPages`): the score page and the upgrades page.
 
 ## `game/`: world, choices, screens, sound
 
@@ -70,6 +78,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Ground beside the track | `RailRoute.shape_ground()`, `snow_mountain_settings.gd` | `route_check` |
 | Sidings, loops, points | `rail_branch.gd`, `train_path.gd`, `railway.gd` | `junction_check` |
 | How the train drives | `train_drive.gd`, `train.gd` | `scene_check` |
+| Career: trains, prices, points, upgrades | `career.gd` (tables at the top) | `career_check` |
 | Passengers, parcels, saving | `journey.gd`, `folk.gd`, `save_game.gd` | `journey_check` |
 | Valley forks: how often, what suits, spurs | `rail_line.gd` (constants at the top) | `fork_check` |
 | Short valley lines, lake lines, their share of seeds | `RailLine.make()`, `RailRoute.start_loop()`, `GameSettings.line_shape()` | `fork_check` |

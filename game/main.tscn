@@ -27,6 +27,8 @@
 [ext_resource type="Script" path="res://game/ui/hud_buttons.gd" id="25_buttons"]
 [ext_resource type="Script" path="res://game/music/ride_music.gd" id="26_music"]
 [ext_resource type="Script" path="res://game/scenery/buildings.gd" id="27_buildings"]
+[ext_resource type="Script" path="res://game/career/drivers_mate.gd" id="28_mate"]
+[ext_resource type="Script" path="res://game/career/cafe_break.gd" id="29_cafe"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -86,10 +88,12 @@ albedo_color = Color(0.45, 0.4, 0.37, 1)
 metallic = 0.6
 roughness = 0.4
 
-[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodTrain", "nodJourney", "nodReadout", "nodLowerHud", "nodTopHud", "nodButtons", "nodMusic")]
+[node name="Main" type="Node3D" node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSun", "nodEnvironment", "nodChaseCamera", "nodTrain", "nodJourney", "nodMate", "nodCafe", "nodReadout", "nodLowerHud", "nodTopHud", "nodButtons", "nodMusic")]
 script = ExtResource("14_main")
 nodTrain = NodePath("Train")
 nodJourney = NodePath("Journey")
+nodMate = NodePath("DriversMate")
+nodCafe = NodePath("CafeBreak")
 nodTerrain = NodePath("NoiseTerrain")
 nodRailway = NodePath("Railway")
 nodSun = NodePath("Sun")
@@ -166,6 +170,19 @@ camPlatform = NodePath("../PlatformCamera")
 nodHud = NodePath("../HUD")
 nodLoading = NodePath("../Loading")
 
+[node name="DriversMate" type="Node" parent="." node_paths=PackedStringArray("nodTrain", "nodJourney")]
+script = ExtResource("28_mate")
+nodTrain = NodePath("../Train")
+nodJourney = NodePath("../Journey")
+
+[node name="CafeBreak" type="Node" parent="." node_paths=PackedStringArray("nodJourney", "nodTrain", "nodRailway", "camPlatform", "nodHud")]
+script = ExtResource("29_cafe")
+nodJourney = NodePath("../Journey")
+nodTrain = NodePath("../Train")
+nodRailway = NodePath("../Railway")
+camPlatform = NodePath("../PlatformCamera")
+nodHud = NodePath("../HUD")
+
 [node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("nodTrain", "nodTerrain", "camOther")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1250, 0)
 current = true
@@ -230,7 +247,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="JourneyPanel" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodJourney")]
+[node name="JourneyPanel" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodJourney", "nodMate")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -240,6 +257,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("16_panel")
 nodJourney = NodePath("../../../Journey")
+nodMate = NodePath("../../../DriversMate")
 
 [node name="Dials" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain", "nodPanel")]
 layout_mode = 3

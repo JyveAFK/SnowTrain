@@ -95,18 +95,14 @@ var _bolLeaving := false
 
 func _ready() -> void:
 	GameSettings.setup()
+	Career.setup()
 	nodMusic = RideMusic.take_carried(nodMusic)
 	if nodMusic != null:
 		nodMusic.carry_on()
 		nodMusic.fltSpeed = 0.0
 		nodMusic.fltOpenness = 0.3
 		nodMusic.play_seed(GameSettings.intWorldSeed)
-	for nodChild: Node in nodCars.get_children():
-		if nodChild is TrainCar:
-			_arrCars.append(nodChild as TrainCar)
-	var nodSmoke := nodCars.find_child("Smoke", true, false) as EngineSmoke
-	if nodSmoke != null:
-		nodSmoke.fltWorkWithoutTrain = fltSmokeWork
+	_make_train()
 	nodCars.visible = false
 	_matGround = _make_ground_material()
 	_mshGround = MeshInstance3D.new()
@@ -129,8 +125,35 @@ func _ready() -> void:
 	nodLayer.add_child(_nodTitle)
 	_nodTitle.drive_pressed.connect(_on_drive)
 	_nodTitle.continue_pressed.connect(_on_drive)
+	_nodTitle.ride_changed.connect(func() -> void:
+		_make_train()
+		if _objRoute != null:
+			_place_train())
+	_nodTitle.upgrades_pressed.connect(_on_upgrades.bind(nodLayer))
 	_apply_time_of_day(true)
 	_start_build()
+
+
+## The train standing at the start: the career's, or the whole one for a free ride.
+func _make_train() -> void:
+	TrainMaker.make_cars(nodCars, Career.stage(Career.intJourney if Career.is_on() else Career.INT_FREE_STAGE))
+	_arrCars.clear()
+	for nodChild: Node in nodCars.get_children():
+		if nodChild is TrainCar:
+			_arrCars.append(nodChild as TrainCar)
+	var nodSmoke := nodCars.find_child("Smoke", true, false) as EngineSmoke
+	if nodSmoke != null:
+		nodSmoke.fltWorkWithoutTrain = fltSmokeWork
+
+
+## The upgrades page, in place of the menu.
+func _on_upgrades(nodLayer: CanvasLayer) -> void:
+	_nodTitle.visible = false
+	var nodPages := CareerPages.new()
+	nodLayer.add_child(nodPages)
+	nodPages.closed.connect(func() -> void:
+		nodPages.queue_free()
+		_nodTitle.visible = true)
 
 
 func _exit_tree() -> void:

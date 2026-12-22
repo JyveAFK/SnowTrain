@@ -1,7 +1,7 @@
 extends SceneTree
 ## Builds the placeholder station scenes in game/station/placeholders/ from simple shapes:
 ## the station house, name board, stop board, platform lamp, bench, a waiting passenger and
-## a parcel. The game makes them by id through ModelOverride (ids in
+## a parcel, and the driver's café table (-Z faces the view). The game makes them by id through ModelOverride (ids in
 ## res://model_placeholders.cfg, e.g. "station/building"), so your own models in
 ## user_models/ replace them without touching these.
 ##
@@ -41,6 +41,7 @@ func _init() -> void:
 	intErrors += _save(_build_bench(), "bench.tscn")
 	intErrors += _save(_build_passenger(), "passenger.tscn")
 	intErrors += _save(_build_parcel(), "parcel.tscn")
+	intErrors += _save(_build_cafe_table(), "cafe_table.tscn")
 	quit(1 if intErrors > 0 else 0)
 
 
@@ -179,6 +180,24 @@ func _build_parcel() -> Node3D:
 	_box(nodRoot, "Box", Vector3(0.7, 0.55, 0.55), Vector3(0, 0.275, 0), Color(0.66, 0.5, 0.3))
 	_box(nodRoot, "String", Vector3(0.72, 0.57, 0.06), Vector3(0, 0.275, 0), COL_TRIM)
 	_box(nodRoot, "String2", Vector3(0.06, 0.57, 0.57), Vector3(0, 0.275, 0), COL_TRIM)
+	return nodRoot
+
+
+## A little round table with a mug and a pot, a chair, and a café sign.
+func _build_cafe_table() -> Node3D:
+	var nodRoot := _root("CafeTable")
+	_cylinder(nodRoot, "Foot", 0.24, 0.04, Vector3(0, 0.02, 0), COL_BLACK)
+	_cylinder(nodRoot, "Stem", 0.04, 0.72, Vector3(0, 0.36, 0), COL_BLACK)
+	_cylinder(nodRoot, "Top", 0.42, 0.04, Vector3(0, 0.74, 0), COL_TRIM)
+	_cylinder(nodRoot, "Mug", 0.05, 0.11, Vector3(0.2, 0.815, 0.1), COL_RED)
+	_cylinder(nodRoot, "Coffee", 0.042, 0.004, Vector3(0.2, 0.872, 0.1), COL_WOOD)
+	_cylinder(nodRoot, "Pot", 0.08, 0.2, Vector3(-0.12, 0.86, -0.08), COL_GREEN)
+	_sphere(nodRoot, "Pot lid", 0.06, Vector3(-0.12, 0.97, -0.08), COL_GREEN)
+	_box(nodRoot, "Seat", Vector3(0.42, 0.05, 0.42), Vector3(-0.75, 0.46, 0.2), COL_WOOD)
+	_box(nodRoot, "Seat back", Vector3(0.42, 0.45, 0.05), Vector3(-0.75, 0.75, 0.4), COL_WOOD)
+	for fltX: float in [-0.92, -0.58]:
+		for fltZ: float in [0.03, 0.37]:
+			_box(nodRoot, "Seat leg", Vector3(0.04, 0.46, 0.04), Vector3(fltX, 0.23, fltZ), COL_BLACK)
 	return nodRoot
 
 

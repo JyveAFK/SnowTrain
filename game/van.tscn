@@ -1,0 +1,525 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/train_car.gd" id="1_6745m"]
+[ext_resource type="Script" path="res://addons/model_override/model_slot.gd" id="2_j5jwx"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u7m7r"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_lsqg6"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.4, 0.3, 10.4)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dbiys"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.35
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dpto7"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.35
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tlom4"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.35
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_vux4f"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.35
+radial_segments = 20
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w5yh5"]
+albedo_color = Color(0.42, 0.28, 0.17, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_0r5g4"]
+material = SubResource("StandardMaterial3D_w5yh5")
+size = Vector3(2.7, 2.4, 10.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6cxae"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.72, 0.04, 10.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6hj7d"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.72, 0.04, 10.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_r4sqq"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.72, 0.04, 10.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dkyeb"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.72, 0.04, 10.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ie3q2"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.72, 0.04, 10.22)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gcvms"]
+albedo_color = Color(0.62, 0.12, 0.1, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_uhq0f"]
+material = SubResource("StandardMaterial3D_gcvms")
+size = Vector3(2.78, 2.4, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_2glpc"]
+material = SubResource("StandardMaterial3D_gcvms")
+size = Vector3(2.78, 2.4, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_amsqx"]
+material = SubResource("StandardMaterial3D_gcvms")
+size = Vector3(2.78, 2.4, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_41h65"]
+material = SubResource("StandardMaterial3D_gcvms")
+size = Vector3(2.78, 2.4, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8hppm"]
+material = SubResource("StandardMaterial3D_gcvms")
+size = Vector3(2.8, 2.1, 2.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fpris"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.84, 0.1, 4.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jrrm1"]
+albedo_color = Color(0.3, 0.3, 0.32, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_ovjac"]
+material = SubResource("StandardMaterial3D_jrrm1")
+size = Vector3(2.85, 0.18, 10.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vua3v"]
+albedo_color = Color(0.93, 0.95, 1, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_jbxjt"]
+material = SubResource("StandardMaterial3D_vua3v")
+size = Vector3(2.7, 0.16, 10.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lv5xr"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.1, 0.45, 2.3)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bbop8"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_y5wae"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e2avw"]
+albedo_color = Color(0.55, 0.55, 0.58, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_k3jd2"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_lx44j"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_k3i2s"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_o60ro"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ejamm"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_30513"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_nfu4e"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tvpli"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_v5pru"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_6pxc8"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_uxg5d"]
+material = SubResource("StandardMaterial3D_u7m7r")
+size = Vector3(2.1, 0.45, 2.3)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rttyl"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ch0yw"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_tok8g"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_32yaj"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sdwhx"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_oaog0"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7mya2"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0p3kr"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_gwebd"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mglfg"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.45
+bottom_radius = 0.45
+height = 0.14
+radial_segments = 20
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fv7fl"]
+material = SubResource("StandardMaterial3D_u7m7r")
+top_radius = 0.135
+bottom_radius = 0.135
+height = 0.2
+radial_segments = 20
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_1tim2"]
+material = SubResource("StandardMaterial3D_e2avw")
+size = Vector3(0.1, 0.405, 0.14)
+
+[node name="Van" type="Node3D" unique_id=1537055351]
+script = ExtResource("1_6745m")
+fltLength = 11.0
+fltBogieSpacing = 7.0
+bolCargo = true
+
+[node name="Model" type="Node3D" parent="." unique_id=1673729901]
+script = ExtResource("2_j5jwx")
+strModelId = "train/van"
+
+[node name="CouplingFront" type="Marker3D" parent="Model" unique_id=1648151008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -5.5)
+
+[node name="CouplingBack" type="Marker3D" parent="Model" unique_id=25422633]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 5.5)
+
+[node name="BogieFront" type="Marker3D" parent="Model" unique_id=1799785292]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.5)
+
+[node name="BogieBack" type="Marker3D" parent="Model" unique_id=1593680187]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.5)
+
+[node name="VanDoor" type="Marker3D" parent="Model" unique_id=1229953451]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="Underframe" type="MeshInstance3D" parent="Model" unique_id=1618684019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("BoxMesh_lsqg6")
+
+[node name="Buffer" type="MeshInstance3D" parent="Model" unique_id=676186494]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.85, 1.1, -5.35)
+mesh = SubResource("CylinderMesh_dbiys")
+
+[node name="Buffer2" type="MeshInstance3D" parent="Model" unique_id=167520912]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.85, 1.1, -5.35)
+mesh = SubResource("CylinderMesh_dpto7")
+
+[node name="Buffer3" type="MeshInstance3D" parent="Model" unique_id=251661937]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.85, 1.1, 5.35)
+mesh = SubResource("CylinderMesh_tlom4")
+
+[node name="Buffer4" type="MeshInstance3D" parent="Model" unique_id=544439692]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.85, 1.1, 5.35)
+mesh = SubResource("CylinderMesh_vux4f")
+
+[node name="Body" type="MeshInstance3D" parent="Model" unique_id=2076108010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+mesh = SubResource("BoxMesh_0r5g4")
+
+[node name="Plank gap" type="MeshInstance3D" parent="Model" unique_id=44745764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+mesh = SubResource("BoxMesh_6cxae")
+
+[node name="Plank gap2" type="MeshInstance3D" parent="Model" unique_id=1330902999]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_6hj7d")
+
+[node name="Plank gap3" type="MeshInstance3D" parent="Model" unique_id=1764437749]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+mesh = SubResource("BoxMesh_r4sqq")
+
+[node name="Plank gap4" type="MeshInstance3D" parent="Model" unique_id=253684084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0)
+mesh = SubResource("BoxMesh_dkyeb")
+
+[node name="Plank gap5" type="MeshInstance3D" parent="Model" unique_id=902188753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, 0)
+mesh = SubResource("BoxMesh_ie3q2")
+
+[node name="Post" type="MeshInstance3D" parent="Model" unique_id=1852339593]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -5)
+mesh = SubResource("BoxMesh_uhq0f")
+
+[node name="Post2" type="MeshInstance3D" parent="Model" unique_id=1083841954]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -2.9)
+mesh = SubResource("BoxMesh_2glpc")
+
+[node name="Post3" type="MeshInstance3D" parent="Model" unique_id=559521034]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 2.9)
+mesh = SubResource("BoxMesh_amsqx")
+
+[node name="Post4" type="MeshInstance3D" parent="Model" unique_id=1042899265]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 5)
+mesh = SubResource("BoxMesh_41h65")
+
+[node name="Door" type="MeshInstance3D" parent="Model" unique_id=994093863]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+mesh = SubResource("BoxMesh_8hppm")
+
+[node name="Door rail" type="MeshInstance3D" parent="Model" unique_id=939223345]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.52, 0)
+mesh = SubResource("BoxMesh_fpris")
+
+[node name="Roof" type="MeshInstance3D" parent="Model" unique_id=451679419]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.78, 0)
+mesh = SubResource("BoxMesh_ovjac")
+
+[node name="Roof snow" type="MeshInstance3D" parent="Model" unique_id=1447801844]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.93, 0)
+mesh = SubResource("BoxMesh_jbxjt")
+
+[node name="Bogie" type="MeshInstance3D" parent="Model" unique_id=1656945727]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, -3.5)
+mesh = SubResource("BoxMesh_lv5xr")
+
+[node name="Wheel" type="Node3D" parent="Model" unique_id=2090667133 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45, -4.3)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel" unique_id=1264188330]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.02, 0, 0)
+mesh = SubResource("CylinderMesh_bbop8")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel" unique_id=959171507]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.05, 0, 0)
+mesh = SubResource("CylinderMesh_y5wae")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel" unique_id=445787630]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_k3jd2")
+
+[node name="Wheel2" type="Node3D" parent="Model" unique_id=1572533173 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45, -2.7)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel2" unique_id=321493042]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.02, 0, 0)
+mesh = SubResource("CylinderMesh_lx44j")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel2" unique_id=247160302]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.05, 0, 0)
+mesh = SubResource("CylinderMesh_k3i2s")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel2" unique_id=1826397205]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_o60ro")
+
+[node name="Wheel3" type="Node3D" parent="Model" unique_id=1754854726 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45, -4.3)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel3" unique_id=468683953]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.02, 0, 0)
+mesh = SubResource("CylinderMesh_ejamm")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel3" unique_id=1311563620]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.05, 0, 0)
+mesh = SubResource("CylinderMesh_30513")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel3" unique_id=279764021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_nfu4e")
+
+[node name="Wheel4" type="Node3D" parent="Model" unique_id=1528028318 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45, -2.7)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel4" unique_id=2062172858]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.02, 0, 0)
+mesh = SubResource("CylinderMesh_tvpli")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel4" unique_id=674361656]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.05, 0, 0)
+mesh = SubResource("CylinderMesh_v5pru")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel4" unique_id=1262799435]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_6pxc8")
+
+[node name="Bogie2" type="MeshInstance3D" parent="Model" unique_id=908915759]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 3.5)
+mesh = SubResource("BoxMesh_uxg5d")
+
+[node name="Wheel5" type="Node3D" parent="Model" unique_id=1580313150 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45, 2.7)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel5" unique_id=330195325]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.02, 0, 0)
+mesh = SubResource("CylinderMesh_rttyl")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel5" unique_id=812613074]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.05, 0, 0)
+mesh = SubResource("CylinderMesh_ch0yw")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel5" unique_id=1576402511]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_tok8g")
+
+[node name="Wheel6" type="Node3D" parent="Model" unique_id=894714823 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.45, 4.3)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel6" unique_id=2000270235]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.02, 0, 0)
+mesh = SubResource("CylinderMesh_32yaj")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel6" unique_id=1562787631]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.05, 0, 0)
+mesh = SubResource("CylinderMesh_sdwhx")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel6" unique_id=483985216]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_oaog0")
+
+[node name="Wheel7" type="Node3D" parent="Model" unique_id=1069656004 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45, 2.7)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel7" unique_id=1484407712]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.02, 0, 0)
+mesh = SubResource("CylinderMesh_7mya2")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel7" unique_id=701447745]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.05, 0, 0)
+mesh = SubResource("CylinderMesh_0p3kr")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel7" unique_id=1597236384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_gwebd")
+
+[node name="Wheel8" type="Node3D" parent="Model" unique_id=812245114 groups=["wheels"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.45, 4.3)
+metadata/radius = 0.45
+
+[node name="Tyre" type="MeshInstance3D" parent="Model/Wheel8" unique_id=97615639]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.02, 0, 0)
+mesh = SubResource("CylinderMesh_mglfg")
+
+[node name="Hub" type="MeshInstance3D" parent="Model/Wheel8" unique_id=1514372116]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.05, 0, 0)
+mesh = SubResource("CylinderMesh_fv7fl")
+
+[node name="Crank" type="MeshInstance3D" parent="Model/Wheel8" unique_id=431563196]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.2025, 0)
+mesh = SubResource("BoxMesh_1tim2")

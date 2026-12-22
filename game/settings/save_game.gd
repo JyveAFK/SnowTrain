@@ -25,7 +25,7 @@ static func exists() -> bool:
 ## The saved journey, or an empty dictionary when there is none (or it can't be read).
 ## Keys: seed, mountains, station, direction, passengers (Array of {from, to}), parcels
 ## (Array of {to, kind}), delivered_passengers, delivered_parcels, visits ({index: count}),
-## missed, line (Railway.get_line(): the planner's choices, so Continue lays the line fast),
+## missed, points and career (Career.snapshot(); {} or missing: a free ride), line (Railway.get_line(): the planner's choices, so Continue lays the line fast),
 ## saved_at (text).
 static func read() -> Dictionary:
 	var cfgFile := ConfigFile.new()
@@ -39,6 +39,12 @@ static func read() -> Dictionary:
 	if not dicOut.has("seed") or not dicOut.has("station"):
 		return {}
 	return dicOut
+
+
+## Forgets the saved journey (its career finished it).
+static func clear() -> void:
+	if bolEnabled and exists():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(strPath))
 
 
 static func write(dicJourney: Dictionary) -> void:

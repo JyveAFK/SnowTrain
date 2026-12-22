@@ -107,6 +107,8 @@ const FLT_SHORE_RISE := 1900.0
 @export var bolFarmland: bool = true
 ## Buildings scattered over the valleys, and round the big stations.
 @export var bolBuildings: bool = true
+## How much busier than usual the valleys are with buildings, 0 to 1 (an upgrade, Career).
+@export_range(0.0, 1.0) var fltBusier: float = 0.0
 ## What the fields look like (Farmland.DIC_PALETTES).
 @export var enmSeason: Farmland.Season = Farmland.Season.WINTER
 

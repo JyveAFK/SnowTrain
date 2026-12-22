@@ -1,0 +1,123 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_33fc6"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_oj2vf"]
+material = SubResource("StandardMaterial3D_33fc6")
+top_radius = 0.07
+bottom_radius = 0.07
+height = 0.4
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_myjom"]
+material = SubResource("StandardMaterial3D_33fc6")
+top_radius = 0.07
+bottom_radius = 0.07
+height = 0.4
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p18b3"]
+albedo_color = Color(0.2, 0.3, 0.5, 1)
+roughness = 0.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_l6ibh"]
+material = SubResource("StandardMaterial3D_p18b3")
+radius = 0.25
+height = 1.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_du5x6"]
+albedo_color = Color(0.93, 0.76, 0.62, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_ismeo"]
+material = SubResource("StandardMaterial3D_du5x6")
+radius = 0.16
+height = 0.32
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h6xb3"]
+albedo_color = Color(0.72, 0.16, 0.14, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qhb1w"]
+material = SubResource("StandardMaterial3D_h6xb3")
+top_radius = 0.17
+bottom_radius = 0.17
+height = 0.08
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_73pfy"]
+material = SubResource("StandardMaterial3D_33fc6")
+top_radius = 0.18
+bottom_radius = 0.18
+height = 0.1
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_bbn1x"]
+material = SubResource("StandardMaterial3D_33fc6")
+size = Vector3(0.24, 0.03, 0.14)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tt17c"]
+material = SubResource("StandardMaterial3D_p18b3")
+top_radius = 0.06
+bottom_radius = 0.06
+height = 0.42
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j8dyy"]
+albedo_color = Color(0.92, 0.92, 0.9, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_h2yso"]
+material = SubResource("StandardMaterial3D_j8dyy")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 0.11
+radial_segments = 12
+rings = 1
+
+[node name="Driver" type="Node3D" unique_id=755373038]
+
+[node name="Leg" type="MeshInstance3D" parent="." unique_id=1936135716]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.2, 0)
+mesh = SubResource("CylinderMesh_oj2vf")
+
+[node name="Leg2" type="MeshInstance3D" parent="." unique_id=1450306026]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.2, 0)
+mesh = SubResource("CylinderMesh_myjom")
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=820211786]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+mesh = SubResource("CapsuleMesh_l6ibh")
+
+[node name="Head" type="MeshInstance3D" parent="." unique_id=1417039669]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+mesh = SubResource("SphereMesh_ismeo")
+
+[node name="Neckerchief" type="MeshInstance3D" parent="." unique_id=190324140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.43, 0)
+mesh = SubResource("CylinderMesh_qhb1w")
+
+[node name="Cap" type="MeshInstance3D" parent="." unique_id=572457851]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+mesh = SubResource("CylinderMesh_73pfy")
+
+[node name="Peak" type="MeshInstance3D" parent="." unique_id=1838697860]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.71, -0.19)
+mesh = SubResource("BoxMesh_bbn1x")
+
+[node name="Arm" type="MeshInstance3D" parent="." unique_id=1722281995]
+transform = Transform3D(1, 0, 0, 0, 0.4535961, 0.8912074, 0, -0.8912074, 0.4535961, -0.24, 1.18, -0.16)
+mesh = SubResource("CylinderMesh_tt17c")
+
+[node name="Mug" type="MeshInstance3D" parent="." unique_id=1039804165]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 1.32, -0.36)
+mesh = SubResource("CylinderMesh_h2yso")

@@ -31,6 +31,7 @@ func _run() -> void:
 	GameSettings.setup()
 	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType}
 	SaveGame.strPath = STR_TEST_PATH
+	Career.bolEnabled = false # The whole train.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
 	GameSettings.intWorldSeed = intSeed
 	GameSettings.intMountainType = 1

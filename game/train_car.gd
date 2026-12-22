@@ -35,6 +35,8 @@ const STR_ROLL_ANIMATION := "roll"
 @export var fltBogieSpacing: float = 9.0
 ## Wheel radius (m), to spin the wheels at the right rate.
 @export var fltWheelRadius: float = 0.45
+## A cargo van: no passengers get on or off here (the porter uses its VanDoor marker).
+@export var bolCargo: bool = false
 
 ## The slot holding this car's model (null in an older scene without one).
 var nodSlot: ModelSlot = null

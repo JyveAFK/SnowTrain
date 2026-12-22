@@ -18,6 +18,10 @@ extends Node
 ## the doors (take_step()) and ends the call; without one, a step is taken every
 ## FLT_STEP_TIME seconds.
 ##
+## In a career (dicCareer, see Career) the train's room is what the journey's train has, deliveries
+## and first calls earn points, and on the early journeys loads go only as far as one station past
+## the furthest called at, often back again. With no seats only parcels wait, a few more of them.
+##
 ## Drop it in: a Node in the main scene with this script; point it at the Train and the
 ## Railway. The main scene (game/main.gd) hands it a saved journey to carry on from
 ## (`dicStart`) before the ride starts; with none it starts a new journey at the first
@@ -29,6 +33,8 @@ signal changed
 signal station_missed(objStation: RailStation)
 ## Sent when a call starts (after the steps are worked out), for the arrival scene.
 signal call_started(objStation: RailStation)
+## Sent when a call is over and the journey saved, for the driver's coffee (CafeBreak).
+signal call_ended(objStation: RailStation)
 ## Sent as each step is taken: what ("off", "unload", "on", "load") and the passenger or parcel.
 signal step_taken(strWhat: String, dicItem: Dictionary)
 
@@ -36,6 +42,8 @@ enum Phase { TRAVELLING, CALLING, READY }
 
 const INT_SEATS := 72 # Three carriages of 24.
 const INT_PARCEL_ROOM := 12
+## Fewest and most parcels waiting for a train that carries only parcels.
+const INT_PARCELS_ONLY := Vector2i(2, 4)
 ## Fewest and most parcels waiting at a valley spur's station.
 const INT_SPUR_PARCELS := Vector2i(3, 6)
 ## Seconds per passenger or parcel getting on or off.
@@ -57,6 +65,12 @@ const ARR_PARCEL_KINDS: Array[String] = ["parcel", "sack of mail", "milk churn",
 
 ## A saved journey to carry on from (SaveGame.read()); empty: a new journey.
 var dicStart := {}
+## The career this journey is part of (Career.snapshot(), or the save's); empty: a free ride.
+var dicCareer := {}
+var intSeats := INT_SEATS
+var intParcelRoom := INT_PARCEL_ROOM
+## Earned on this journey (in a career).
+var fltPoints := 0.0
 
 ## Aboard: passengers {"from", "to" (station indexes), "name", "coat" (0..6), "why", "met"
 ## (someone waits for them)}, parcels {"from", "to", "kind", "for" (who it's for)}.
@@ -139,6 +153,7 @@ func _start() -> void:
 		intDeliveredPassengers = int(dicStart.get("delivered_passengers", 0))
 		intDeliveredParcels = int(dicStart.get("delivered_parcels", 0))
 		fltDistanceDriven = float(dicStart.get("distance", 0.0))
+		fltPoints = float(dicStart.get("points", 0.0))
 		# Saves from before passengers had names: give them theirs.
 		for intI: int in arrPassengers.size():
 			Folk.fill_passenger(arrPassengers[intI], _intSeed, intI)
@@ -177,13 +192,13 @@ func _begin_call(objStation: RailStation) -> void:
 		if int(dicParcel.to) == intHere:
 			_arrSteps.append({"what": "unload", "item": dicParcel})
 	var dicWaiting := waiting_at(intHere)
-	var intSeatsFree := INT_SEATS - arrPassengers.size() + _count(_arrSteps, "off")
+	var intSeatsFree := intSeats - arrPassengers.size() + _count(_arrSteps, "off")
 	for dicPassenger: Dictionary in dicWaiting.passengers:
 		if intSeatsFree <= 0:
 			break
 		_arrSteps.append({"what": "on", "item": dicPassenger})
 		intSeatsFree -= 1
-	var intRoomFree := INT_PARCEL_ROOM - arrParcels.size() + _count(_arrSteps, "unload")
+	var intRoomFree := intParcelRoom - arrParcels.size() + _count(_arrSteps, "unload")
 	for dicParcel: Dictionary in dicWaiting.parcels:
 		if intRoomFree <= 0:
 			break
@@ -237,9 +252,11 @@ func _take_step() -> void:
 		"off":
 			arrPassengers.erase(dicItem)
 			intDeliveredPassengers += 1
+			_earn(dicItem, "")
 		"unload":
 			arrParcels.erase(dicItem)
 			intDeliveredParcels += 1
+			_earn(dicItem, str(dicItem.get("kind", "parcel")))
 		"on":
 			(dicWaiting.passengers as Array).erase(dicItem)
 			arrPassengers.append(dicItem)
@@ -254,13 +271,40 @@ func _take_step() -> void:
 ## Done calling at objHere (or moved off early): counts the call and saves the journey.
 func _end_call() -> void:
 	_arrSteps.clear()
+	var objCalled := objHere
 	if objHere != null:
+		if not dicCareer.is_empty() and get_calls() > 0 and not dicVisits.has(objHere.intIndex):
+			fltPoints += Career.FLT_NEW_STATION_POINTS
 		dicVisits[objHere.intIndex] = int(dicVisits.get(objHere.intIndex, 0)) + 1
 		intLastStation = objHere.intIndex
 		_save()
 		print("[Journey] all aboard at %s (journey saved)" % objHere.strName)
 	enmPhase = Phase.READY
 	changed.emit()
+	if objCalled != null:
+		call_ended.emit(objCalled)
+
+
+## Times the train has called at a station on this journey.
+func get_calls() -> int:
+	var intCalls := 0
+	for intStation: int in dicVisits:
+		intCalls += int(dicVisits[intStation])
+	return intCalls
+
+
+## Points for something delivered here (strKind empty: a passenger), in a career.
+func _earn(dicItem: Dictionary, strKind: String) -> void:
+	if dicCareer.is_empty():
+		return
+	var objRoute := nodRailway.objRoute
+	var objFrom := objRoute.get_station(int(dicItem.get("from", 0)))
+	var fltAway := 3000.0 # (A spur's station that is gone again.)
+	if objFrom != null:
+		fltAway = absf(objHere.get_middle() - objFrom.get_middle())
+		if objRoute.bolLoop:
+			fltAway = minf(fltAway, objRoute.get_length() - fltAway)
+	fltPoints += Career.delivery_points(dicCareer, strKind, fltAway / 1000.0)
 
 
 func _save() -> void:
@@ -274,6 +318,8 @@ func _save() -> void:
 		"delivered_passengers": intDeliveredPassengers,
 		"delivered_parcels": intDeliveredParcels,
 		"distance": fltDistanceDriven,
+		"points": fltPoints,
+		"career": dicCareer.duplicate(true),
 		"visits": dicVisits.duplicate(),
 		"missed": intMissedStations,
 		"shape": nodRailway.enmShape,
@@ -327,14 +373,49 @@ func waiting_at(intIndex: int) -> Dictionary:
 			return _dicWaiting[intIndex]
 		# A short line only has so many stations.
 		var intStations := objRoute.get_station_count() if objRoute.is_finished() else 0
-		for intI: int in rngWho.randi_range(2, 7):
-			arrWho.append({"from": intIndex, "to": pick_destination(rngWho, intIndex, fltBackShare, intStations, objRoute.bolLoop), "name": Folk.first_name(rngWho),
+		var intWho := rngWho.randi_range(2, 7)
+		var intWhat := -1 # Not picked yet.
+		var bolCreeping := Career.is_creeping(dicCareer)
+		var fltBack := Career.FLT_CREEP_BACK_SHARE if bolCreeping else fltBackShare
+		if not dicCareer.is_empty():
+			var intBusier := Career.level(dicCareer, "villages")
+			intWho = intWho + rngWho.randi_range(0, intBusier) if intSeats > 0 else 0
+			if intSeats <= 0:
+				intWhat = rngWho.randi_range(INT_PARCELS_ONLY.x, INT_PARCELS_ONLY.y)
+			else:
+				intWhat = rngWho.randi_range(0, 3 if Career.stage(Career.journey_of(dicCareer)).van else 2)
+			intWhat += rngWho.randi_range(0, ceili(intBusier / 2.0))
+		for intI: int in intWho:
+			arrWho.append({"from": intIndex, "to": _keep_near(intIndex, pick_destination(rngWho, intIndex, fltBack, intStations, objRoute.bolLoop)), "name": Folk.first_name(rngWho),
 				"coat": rngWho.randi() % Folk.INT_COATS, "why": Folk.reason(rngWho), "met": rngWho.randf() < 0.6})
 		var arrWhat: Array[Dictionary] = []
-		for intI: int in rngWho.randi_range(0, 2):
-			arrWhat.append(_parcel(rngWho, intIndex, pick_destination(rngWho, intIndex, 0.0, intStations, objRoute.bolLoop)))
+		if intWhat < 0:
+			intWhat = rngWho.randi_range(0, 2)
+		for intI: int in intWhat:
+			arrWhat.append(_parcel(rngWho, intIndex, _keep_near(intIndex, pick_destination(rngWho, intIndex, fltBack if bolCreeping else 0.0, intStations, objRoute.bolLoop))))
 		_dicWaiting[intIndex] = {"passengers": arrWho, "parcels": arrWhat}
 	return _dicWaiting[intIndex]
+
+
+## In a career: a destination from station intFrom kept, on the early journeys, to at most one
+## station past the furthest called at; and never back to a station in a siding, which can only
+## be reached going forwards.
+func _keep_near(intFrom: int, intTo: int) -> int:
+	if dicCareer.is_empty():
+		return intTo
+	var objRoute := nodRailway.objRoute
+	var intOut := intTo
+	if Career.is_creeping(dicCareer) and not objRoute.bolLoop:
+		var intFurthest := intFrom
+		for intKey: int in dicVisits:
+			if intKey < RailBranch.INT_SPUR_BASE:
+				intFurthest = maxi(intFurthest, intKey)
+		intOut = mini(intOut, intFurthest + 1)
+	if intOut < intFrom:
+		var objTo := objRoute.get_station(intOut)
+		if objTo != null and objTo.is_siding() and not objRoute.get_branch(objTo.intBranch).is_station_loop():
+			intOut = intFrom + 1
+	return intOut
 
 
 ## Where someone (or something) from station intFrom is going: one station on (60%) or two

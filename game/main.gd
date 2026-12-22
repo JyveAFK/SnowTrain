@@ -27,6 +27,10 @@ extends Node3D
 ## new journey starts at the first station. Back to the last station (a pause-menu button)
 ## asks, then goes back to the last station the train called at, as saved there.
 ##
+## Career: a new journey takes the career's train and upgrades (Career.snapshot()) unless a free
+## ride was picked; a saved one keeps those it set off with. Score and tickets on the pause menu
+## opens CareerPages, where the journey can be finished and the next one started.
+##
 ## Drop it in: this script on the main scene's root; point the exports at the scene's own
 ## nodes. Untick `bolUseChoices` to run the scene exactly as set in the editor (the tools in
 ## tools/ do the same by leaving the choices at their defaults).
@@ -40,6 +44,9 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 @export var nodChaseCamera: ChaseCamera
 @export var nodTrain: Train
 @export var nodJourney: Journey
+## Station brakes and the driver's mate, and the driver's coffee (upgrades, Career).
+@export var nodMate: DriversMate
+@export var nodCafe: CafeBreak
 ## The read-out (HUD label); the Read-out option shows or hides it.
 @export var nodReadout: CanvasItem
 ## The lower HUD (journey card, dials, cab levers) and the top HUD (read-out, route map):
@@ -99,11 +106,14 @@ func _enter_tree() -> void:
 		print("[SnowTrain] carrying on from station %d" % intStation)
 	elif nodRailway != null:
 		nodRailway.enmShape = GameSettings.line_shape()
+	var dicCareer: Dictionary = dicSave.get("career", {}) if not dicSave.is_empty() else Career.snapshot()
+	_apply_career(dicCareer)
 	if nodJourney != null:
 		nodJourney.dicStart = dicSave
 	if nodTerrain != null and nodTerrain.settings is SnowMountainSettings:
 		var resWorld := (nodTerrain.settings as SnowMountainSettings).duplicate(true) as SnowMountainSettings
 		GameSettings.configure_world(resWorld)
+		resWorld.fltBusier = Career.busier(dicCareer)
 		resWorld.bolLake = nodRailway != null and nodRailway.enmShape == RailLine.Shape.LAKE_LOOP
 		nodTerrain.settings = resWorld
 		resWorld.apply_thaw(nodTerrain.terrain_material as ShaderMaterial)
@@ -117,6 +127,25 @@ func _enter_tree() -> void:
 	print("[SnowTrain] %s, seed %d, %s, %s%s" % [RailLine.ARR_SHAPE_NAMES[nodRailway.enmShape] if nodRailway != null else "no line", GameSettings.intWorldSeed,
 		GameSettings.ARR_MOUNTAIN_NAMES[GameSettings.intMountainType].get_slice(":", 0),
 		GameSettings.ARR_TIME_NAMES[GameSettings.intTimeOfDay].get_slice(":", 0), ", real time" if GameSettings.bolRealTime else ""])
+
+
+## The career's train, its room, and its helpers (all as in the scene for a free ride).
+func _apply_career(dicCareer: Dictionary) -> void:
+	if dicCareer.is_empty():
+		return
+	if nodTrain != null:
+		TrainMaker.outfit(nodTrain, dicCareer)
+	if nodJourney != null:
+		nodJourney.dicCareer = dicCareer
+		nodJourney.intSeats = Career.seats(dicCareer)
+		nodJourney.intParcelRoom = Career.parcel_room(dicCareer)
+	if nodMate != null:
+		nodMate.intStationBrakes = Career.level(dicCareer, "auto_stop")
+		nodMate.bolHasMate = Career.level(dicCareer, "mate") > 0
+		nodMate.bolDriving = nodMate.bolHasMate
+	if nodCafe != null:
+		nodCafe.bolCafe = Career.level(dicCareer, "cafe") > 0
+	print("[SnowTrain] career journey %d: %s" % [Career.journey_of(dicCareer), Career.stage(Career.journey_of(dicCareer)).name])
 
 
 func _ready() -> void:
@@ -268,6 +297,7 @@ func _open_menu() -> void:
 	if nodRailway != null:
 		nodMenu.enmRideShape = nodRailway.enmShape
 	nodMenu.strBackTo = _last_station_name()
+	nodMenu.bolCareerRide = nodJourney != null and not nodJourney.dicCareer.is_empty()
 	nodLayer.add_child(nodMenu)
 	var pnlScore := ScoreCard.make(nodJourney, nodTrain)
 	nodMenu.add_child(pnlScore)
@@ -278,6 +308,7 @@ func _open_menu() -> void:
 	nodMenu.title_pressed.connect(func() -> void:
 		_leave()
 		get_tree().change_scene_to_file(STR_TITLE_SCENE))
+	nodMenu.score_pressed.connect(_open_score.bind(nodLayer, nodMenu))
 	nodMenu.back_pressed.connect(func() -> void:
 		_close_menu()
 		_ask_restart())
@@ -286,6 +317,23 @@ func _open_menu() -> void:
 	nodMenu.options_changed.connect(_apply_options)
 	_nodMenu = nodLayer
 	_set_paused(true)
+
+
+## The score and upgrades pages, in place of the pause menu.
+func _open_score(nodLayer: CanvasLayer, nodMenu: TitleMenu) -> void:
+	nodMenu.visible = false
+	var nodPages := CareerPages.new()
+	nodPages.nodJourney = nodJourney
+	nodLayer.add_child(nodPages)
+	nodPages.closed.connect(func() -> void:
+		nodPages.queue_free()
+		nodMenu.visible = true)
+	nodPages.set_off.connect(func() -> void:
+		_leave()
+		get_tree().reload_current_scene())
+	nodPages.title_pressed.connect(func() -> void:
+		_leave()
+		get_tree().change_scene_to_file(STR_TITLE_SCENE))
 
 
 func _close_menu() -> void:

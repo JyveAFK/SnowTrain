@@ -33,6 +33,7 @@ func _init() -> void:
 	var intErrors := 0
 	intErrors += _save(_build_porter(), "porter.tscn")
 	intErrors += _save(_build_guard(), "guard.tscn")
+	intErrors += _save(_build_driver(), "driver.tscn")
 	quit(1 if intErrors > 0 else 0)
 
 
@@ -88,6 +89,19 @@ func _build_guard() -> Node3D:
 	_box(nodRoot, "Whistle", Vector3(0.05, 0.03, 0.08), Vector3(0.08, 1.38, -0.25), COL_GOLD)
 	_cylinder(nodRoot, "FlagStick", 0.012, 0.7, Vector3(0.34, 1.1, -0.1), COL_WHITE)
 	_box(nodRoot, "Flag", Vector3(0.02, 0.22, 0.3), Vector3(0.34, 1.33, -0.26), COL_GREEN)
+	return nodRoot
+
+
+## The driver: blue overalls, a red neckerchief, a soft cap and a mug of coffee.
+func _build_driver() -> Node3D:
+	var nodRoot := _root("Driver")
+	_body(nodRoot, Color(0.2, 0.3, 0.5))
+	_cylinder(nodRoot, "Neckerchief", 0.17, 0.08, Vector3(0, 1.43, 0), Color(0.72, 0.16, 0.14))
+	_cylinder(nodRoot, "Cap", 0.18, 0.1, Vector3(0, 1.75, 0), COL_BLACK)
+	_box(nodRoot, "Peak", Vector3(0.24, 0.03, 0.14), Vector3(0, 1.71, -0.19), COL_BLACK)
+	var nodArm := _cylinder(nodRoot, "Arm", 0.06, 0.42, Vector3(-0.24, 1.18, -0.16), Color(0.2, 0.3, 0.5))
+	nodArm.rotation.x = -1.1
+	_cylinder(nodRoot, "Mug", 0.05, 0.11, Vector3(-0.24, 1.32, -0.36), COL_WHITE)
 	return nodRoot
 
 

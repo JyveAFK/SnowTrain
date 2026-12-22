@@ -7,6 +7,7 @@ extends SceneTree
 ## "--quick" builds less detail, for a fast look.
 ## "--seed=N", "--mountains=N" and "--time=N" set the world and time of day (GameSettings'
 ## indexes; not saved).
+## "--career=N" gives the train of a career's journey N (Career.ARR_STAGES; not saved).
 ## "--train" renders the train shots instead: "--shot=name:distance:view" for your own, where
 ## distance is metres along the line and view is chase, side, front, above, rails, station
 ## (from across the line, the train at a platform), platform (standing on the platform) or
@@ -31,6 +32,7 @@ var arrShots: Array = [
 
 func _init() -> void:
 	SaveGame.bolEnabled = false # Never touch your saved journey.
+	Career.bolEnabled = false # The whole train.
 	_run()
 
 
@@ -43,6 +45,11 @@ func _run() -> void:
 			GameSettings.intMountainType = int(strArg.trim_prefix("--mountains="))
 		if strArg.begins_with("--time="):
 			GameSettings.intTimeOfDay = int(strArg.trim_prefix("--time="))
+		if strArg.begins_with("--career="):
+			Career.setup()
+			Career.bolEnabled = true
+			GameSettings.bolFreeRide = false
+			Career.intJourney = maxi(int(strArg.trim_prefix("--career=")), 1)
 	var nodScene: Node = load("res://game/main.tscn").instantiate()
 	var nodLoading := nodScene.get_node_or_null("Loading") as LoadingScreen
 	if nodLoading != null:
