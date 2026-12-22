@@ -105,7 +105,9 @@ const ARR_SMOKE_AMOUNT: Array[float] = [0.0, 0.5, 1.0]
 const ARR_CAMERA_NAMES: Array[String] = ["Close", "Normal", "Far"]
 const ARR_CAMERA_DISTANCE: Array[float] = [18.0, 28.0, 50.0] # m behind the last car.
 const ARR_DETAIL_NAMES: Array[String] = ["Low: shorter view, faster", "Normal", "High: further view"]
-const ARR_DETAIL_VIEW_CELLS: Array[int] = [3, 5, 7] # NoiseTerrain.view_cells.
+## NoiseTerrain.view_cells for each (4 km apiece). The valley sides hide nearly everything past 4
+## from the train; at 2 the skyline visibly shrinks, so Low stays at 3 (the web build's limit too).
+const ARR_DETAIL_VIEW_CELLS: Array[int] = [3, 4, 6]
 ## The music's lead instruments (RideMusic), in its order.
 const ARR_INSTRUMENT_NAMES: Array[String] = ["Felt piano", "Electric piano", "Soft marimba", "Breathy flute", "Music box"]
 ## Audio buses made in code (besides Master), each sending to Master.
