@@ -310,6 +310,33 @@ no miss for an overrun, and the time of day at each preset's hour.
 Checks: `continue_check`; `journey_check` also checks both ways of continuing. Its two "first
 station" checks fail in the container, before and after this change.
 
+## Done (farmland and buildings, 21 Dec 2026)
+
+- **Farmland** (`Farmland`): SolarPunk Glider's hashed field grid, but a field is farmed when its
+  own middle and corners suit (valley floor, gentle, no pond, inside a farmed patch). The
+  terrain has one number per vertex for it: COLOR.b is 0.5 for plain ground, up to 1 for
+  ice, down to 0 for farmland. Near the farmland's outer edge it is a distance
+  (`Farmland.inside_by()`), so the edge stays a clean line between vertices. The shader works
+  out the fields itself, from the same hashes.
+- **Buildings**: `BuildingSites` picks at most one site per 640 m square from the seed and the
+  natural ground, never from the line, so the planner is untouched: `INT_PLANNER_VERSION`
+  stays 1 and saved lines still load. `Buildings` leaves out what the railway has taken the
+  ground of. Villages (`RailStation.is_big()`, by seed and station number) are picked once
+  the line beside them is laid.
+- **Night**: the global shader value `night_lights`, set with the time of day.
+- Checks: `scenery_check`; `frame_time_check` also times `Buildings`. The web export was
+  opened in a browser: buildings, lit windows, roof snow and fields all draw.
+
+Compromises:
+
+- Two seasons' colours so far (winter, summer). Add spring and autumn to
+  `Farmland.DIC_PALETTES`; trees and snow don't follow the season yet.
+- Hedges are painted on the ground, not raised.
+- No chimney smoke from houses. Station houses keep their own look (no snow or night
+  windows of this kind).
+- Terrain threads do more work per point (tree cover about 12 us against 3 before), so the
+  ground loads slightly slower.
+
 ## Done (bridges and level crossings, 17 Dec 2026)
 
 22. Planner: `RailRoute._old_track_cost()` replaces the flat +60 near old track: still +60
@@ -434,3 +461,4 @@ every ground, crossing and station check passes.
 4. Passenger jobs, arrival scene, route map, lag fix, station loops: done (above).
 5. Cozy polish: cleaner HUD, scoreboard, music, door markers, thaws: done (above).
    Refuelling was dropped. Still open: train sounds, lights, real models.
+6. Farmland and buildings: done (above). Next: valley forks, then progression.

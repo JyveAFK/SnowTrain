@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://game/ui/route_map_card.gd" id="24_routemap"]
 [ext_resource type="Script" path="res://game/ui/hud_buttons.gd" id="25_buttons"]
 [ext_resource type="Script" path="res://game/music/ride_music.gd" id="26_music"]
+[ext_resource type="Script" path="res://game/scenery/buildings.gd" id="27_buildings"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -132,6 +133,11 @@ nodEnvironment = NodePath("../WorldEnvironment")
 matBallast = SubResource("Material_ballast")
 matSleeper = SubResource("Material_sleeper")
 matRail = SubResource("Material_rail")
+
+[node name="Buildings" type="Node3D" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway")]
+script = ExtResource("27_buildings")
+nodTerrain = NodePath("../NoiseTerrain")
+nodRailway = NodePath("../Railway")
 
 [node name="Train" type="Node3D" parent="." node_paths=PackedStringArray("nodRailway")]
 script = ExtResource("10_train")

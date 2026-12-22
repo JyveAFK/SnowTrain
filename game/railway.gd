@@ -200,6 +200,8 @@ func _begin() -> void:
 		return
 	if nodTerrain.start_stage >= 3:
 		push_warning("Railway: the ground is already being built; the first cells will not be levelled.")
+	# The settings are prepared by now: the ground shader can have their fields.
+	resSettings.apply_farmland(nodTerrain.terrain_material as ShaderMaterial)
 	_new_route(resSettings)
 	fltStartTarget = fltPlanAhead
 	if intPlanToStation > 0:

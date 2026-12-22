@@ -22,7 +22,11 @@ extends NoiseTerrainSettings
 ##
 ## Per-vertex values for the terrain shader: COLOR.r = moisture (packed to fresh powder, 0.45
 ## to 1; below 0.43 the trodden band beside the railway, see moisture()), COLOR.g = forest
-## cover, COLOR.b = ice (frozen ponds, see ground_extra()).
+## cover, COLOR.b = ice above 0.5, farmland below it (see ground_extra()).
+##
+## Scenery: prepare() also makes the farmland (Farmland, objFarmland) and picks where the
+## buildings stand (BuildingSites, objSites); trees keep off both. apply_farmland() gives the
+## terrain shader the fields.
 
 ## COLOR.r on the trodden band right beside the line (the shader's trodden_moisture).
 const FLT_TRODDEN_MOISTURE := 0.1
@@ -81,6 +85,18 @@ const FLT_TRODDEN_MOISTURE := 0.1
 ## Share of the land in a thaw (0 none, 0.5 half).
 @export_range(0.0, 0.6) var fltThawShare: float = 0.15
 
+@export_group("Farmland and buildings")
+## Fields on the flat valley floors (on most seeds, where the land suits).
+@export var bolFarmland: bool = true
+## Buildings scattered over the valleys, and round the big stations.
+@export var bolBuildings: bool = true
+## What the fields look like (Farmland.DIC_PALETTES).
+@export var enmSeason: Farmland.Season = Farmland.Season.WINTER
+
+## The fields and the building sites, made by prepare().
+var objFarmland: Farmland
+var objSites: BuildingSites
+
 ## The railway line, set by the Railway node before the ground is built: the ground is
 ## levelled under it and trees keep off it. Null = no railway (plain mountains).
 var objRoute: RailRoute
@@ -106,6 +122,10 @@ func prepare() -> void:
 	_setup(_nsePond, 26, 1.0 / fltPondScale, 2, FastNoiseLite.FRACTAL_FBM)
 	_setup(_nseSnow, 27, 1.0 / fltSnowMoistureScale, 3, FastNoiseLite.FRACTAL_FBM)
 	_setup(_nseClump, 28, 1.0 / fltTreeClumpScale, 3, FastNoiseLite.FRACTAL_FBM)
+	objFarmland = Farmland.new(self)
+	objFarmland.enmSeason = enmSeason
+	objFarmland.bolEnabled = objFarmland.bolEnabled and bolFarmland
+	objSites = BuildingSites.new(self) if bolBuildings else null
 	await super.prepare()
 
 
@@ -166,28 +186,55 @@ func _noise_height(fltX: float, fltZ: float) -> float:
 ## Packed (0) to fresh powder (1). Kept at 0.45 or more: NoiseTerrain skips tree squares
 ## where moisture() is below 0.43, and tree clumps here come from tree_moisture().
 ## Beside the railway it drops below that, down to FLT_TRODDEN_MOISTURE on the trodden band
-## (the terrain shader draws grey, trodden snow there; no trees grow there anyway).
+## (the terrain shader draws grey, trodden snow there; no trees grow there anyway). The same
+## in the yards round buildings.
 func moisture(fltX: float, fltZ: float) -> float:
 	var fltMoist := clampf(_nseSnow.get_noise_2d(fltX, fltZ) * 0.9 + 0.72, 0.45, 1.0)
-	if objRoute == null:
-		return fltMoist
-	return lerpf(fltMoist, FLT_TRODDEN_MOISTURE, objRoute.trodden(fltX, fltZ))
+	var fltTrod := objRoute.trodden(fltX, fltZ) if objRoute != null else 0.0
+	if objSites != null:
+		fltTrod = maxf(fltTrod, objSites.trodden(fltX, fltZ))
+	return lerpf(fltMoist, FLT_TRODDEN_MOISTURE, fltTrod)
 
 
 ## Clumps of trees: forest grows where this is above about 0.46 (full at 0.6). None close
-## to the railway.
+## to the railway or a building; on farmland only its little woods and tree-lined edges.
 func tree_moisture(fltX: float, fltZ: float) -> float:
 	if objRoute != null and objRoute.keeps_trees_off(fltX, fltZ):
 		return 0.0
+	if objSites != null and objSites.trees_off(fltX, fltZ):
+		return 0.0
+	if objFarmland != null:
+		var vc4Field := objFarmland.sample(fltX, fltZ)
+		if vc4Field.x >= 0.0:
+			return objFarmland.tree_moisture(fltX, fltZ, vc4Field)
 	var fltC := _nseClump.get_noise_2d(fltX, fltZ) * 0.9 + 0.5
 	return fltC + (fltTreeCover - 0.5) * 0.5
 
 
-## Ice on frozen ponds (COLOR.b for the terrain shader); none on the track bed or a station yard.
+## COLOR.b for the terrain shader: 0.5 plain ground, rising to 1 on the ice of frozen ponds,
+## and falling to 0 on farmland (0.25 at its outer edge, Farmland.inside_by()). No ice on the track bed or in a station
+## yard; the fields run up to the track, where the trodden band covers them.
+## ice_from_extra() reads the ice back.
 func ground_extra(fltX: float, fltZ: float) -> float:
+	var fltIce := pond_amount(fltX, fltZ, valley_side(fltX, fltZ))
+	if fltIce <= 0.0:
+		if objFarmland == null:
+			return 0.5
+		return 0.25 - 0.25 * objFarmland.inside_by(fltX, fltZ) / Farmland.FLT_EDGE_REACH
 	if objRoute != null and objRoute.near_flat(fltX, fltZ, 3.0):
-		return 0.0
-	return pond_amount(fltX, fltZ, valley_side(fltX, fltZ))
+		return 0.5
+	return 0.5 + fltIce * 0.5
+
+
+## How much ice (0 to 1) a ground_extra() value stands for.
+static func ice_from_extra(fltExtra: float) -> float:
+	return maxf(fltExtra - 0.5, 0.0) * 2.0
+
+
+## Gives the terrain shader the fields' grid and colours. After prepare().
+func apply_farmland(matGround: ShaderMaterial) -> void:
+	if objFarmland != null:
+		objFarmland.apply(matGround)
 
 
 ## The snow line at a point (m): snow_line (or fltBase), lifted in a thaw. Safe on any thread.

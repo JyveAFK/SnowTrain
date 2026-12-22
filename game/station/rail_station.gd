@@ -8,11 +8,16 @@ extends RefCounted
 ## A siding station's platform is beside a dead-end siding instead of the main line (see
 ## intBranch): drive in at the points before it, call, and back out.
 ##
+## Now and then a station is a big one (is_big()): it has a clock tower in its yard and houses
+## round it (BuildingSites.add_village()).
+##
 ## Drop it in: you don't; RailRoute makes them (get_station(), station_ahead()). The Station
 ## node draws one, the Journey node stops at them.
 
 ## Metres from the platform end to the stop board (where the front of the train stops).
 const FLT_STOP_MARGIN := 8.0
+## Share of stations (after the first) that are big ones.
+const FLT_BIG_SHARE := 0.15
 
 const ARR_NAME_STARTS: Array[String] = ["Snow", "Pine", "Frost", "Birch", "Elk", "Lark", "Fern", "Holly",
 		"Rowan", "White", "Bramble", "Wolf", "Ash", "Cold", "Hazel", "Otter", "Robin", "Sloe", "Thorn",
@@ -63,6 +68,16 @@ func length_name() -> String:
 ## True for a station at the end of a siding.
 func is_siding() -> bool:
 	return intBranch >= 0
+
+
+## True for the rare station with a clock tower and houses round it; seeded, so always the
+## same ones on a seed. (It doesn't change the line, so it is not one of the planner's settings.)
+static func is_big(intSeed: int, intStationIndex: int) -> bool:
+	if intStationIndex <= 0:
+		return false
+	var rngBig := RandomNumberGenerator.new()
+	rngBig.seed = hash(Vector3i(intSeed, intStationIndex, 7717))
+	return rngBig.randf() < FLT_BIG_SHARE
 
 
 ## A cozy made-up name for a station; the same seed and index always give the same name.
