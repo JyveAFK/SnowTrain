@@ -1,15 +1,20 @@
 class_name CabPopupRack
 extends Control
-## Lines up the CabPopup controls that are needed down the right edge of the screen, each
-## sliding in from off-screen and the ones below moving up or down to make room.
+## Stacks the CabPopup controls that are needed up the right edge of the screen, from just
+## above the reverser, each sliding in from off-screen and the ones above moving up or down
+## to make room.
 ##
 ## Drop it in: a full-screen Control under the HUD's CanvasLayer with this script; put the
-## CabPopup controls under it. It ignores the mouse itself; the popups take their clicks.
+## CabPopup controls under it and point `ctlBelow` at the control they sit on top of (the
+## reverser). It ignores the mouse itself; the popups take their clicks.
 
-## Where the first popup's top goes, as a share of the screen height.
-@export_range(0.0, 1.0) var fltTop: float = 0.16
-## Gap from the screen edge and between popups (pixels on a 900-pixel-high screen).
+## The first popup sits just above this (it keeps that place while the lower HUD is hidden).
+## None: at the bottom of the screen.
+@export var ctlBelow: Control
+## Gap from the screen edge (pixels on a 900-pixel-high screen).
 @export var fltMargin: float = 18.0
+## Gap between popups, and to the control below (pixels on a 900-pixel-high screen).
+@export var fltGap: float = 6.0
 
 
 func _ready() -> void:
@@ -19,7 +24,7 @@ func _ready() -> void:
 
 func _process(fltDelta: float) -> void:
 	var fltScale := size.y / 900.0
-	var fltY := size.y * fltTop
+	var fltY := ctlBelow.position.y - fltGap * fltScale if ctlBelow != null else size.y - fltMargin * fltScale
 	for nodChild: Node in get_children():
 		var objPopup := nodChild as CabPopup
 		if objPopup == null:
@@ -30,5 +35,5 @@ func _process(fltDelta: float) -> void:
 		var fltEase := ease(objPopup.fltShown, -2.0) # In and out smoothly.
 		var vc2Size := objPopup.vc2BaseSize * fltScale
 		objPopup.size = vc2Size
-		objPopup.position = Vector2(size.x - (vc2Size.x + fltMargin * fltScale) * fltEase, fltY)
-		fltY += (vc2Size.y + fltMargin * fltScale) * fltEase
+		objPopup.position = Vector2(size.x - (vc2Size.x + fltMargin * fltScale) * fltEase, fltY - vc2Size.y)
+		fltY -= (vc2Size.y + fltGap * fltScale) * fltEase

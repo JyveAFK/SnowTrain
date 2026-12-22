@@ -49,8 +49,8 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws, the lake of a lake line. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer.
 - `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg`). Both static, no autoloads.
 - `title/title_scene.gd`: the title view, with its own small ground, trees and track.
-- `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card), `train_dials.gd`, `route_map_card.gd`, `hud_buttons.gd`, `ui.gd` (shared look). `hud.gd`: the small read-out and snow line keys.
-- `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, lined up by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
+- `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
+- `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, stacked above the reverser by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
 - `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
 
 ## `game/scenery/`: farmland and buildings
@@ -88,6 +88,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
+| The version on the title screen | `config/version` in `project.godot` (the PR's number), `title_menu.gd` | `title_shots` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
 | Fields, seasons | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
 | Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |

@@ -9,8 +9,9 @@ extends CabControl
 ## the brakes; let go near the middle and it clicks into coast. The wheel moves it a notch.
 ## Double-click: coast. The train's lever follows a drag smoothly (fltFollowRate).
 ##
-## The keys are written small under the words on the card: S under BRAKE, X under COAST,
-## W under POWER.
+## The word for what the lever is doing is lit, with how much under it ("40%"). The keys are
+## written small under the words until each has been used (KeyHints): S under BRAKE, X under
+## COAST, W under POWER. The speed dial is drawn over the lower part of the card (TrainDials).
 ##
 ## Drop it in: a Control under the lower HUD with this script; point `nodTrain` at the Train.
 
@@ -37,7 +38,7 @@ var _bolDragging := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	objView = make_view(self, strModelId)
+	objView = make_view(self, strModelId, 0.11, 0.93)
 	objView.fltMaxAngle = deg_to_rad(fltMaxAngle)
 	objView.vc3CameraAt = Vector3(1.3, 0.55, 0.05)
 	objView.vc3LookAt = Vector3(0.0, 0.24, 0.0)
@@ -72,6 +73,7 @@ func _gui_input(evtInput: InputEvent) -> void:
 		if evtButton.button_index == MOUSE_BUTTON_LEFT:
 			if evtButton.double_click:
 				_set_target(0.0)
+				KeyHints.used("X")
 			elif evtButton.pressed:
 				_bolDragging = true
 				_set_target(nodTrain.objDrive.fltLever if not _bolFollowing else _fltTarget)
@@ -91,38 +93,46 @@ func _gui_input(evtInput: InputEvent) -> void:
 
 
 func _set_target(fltValue: float) -> void:
+	if fltValue > _fltTarget + 0.01 and fltValue > 0.0:
+		KeyHints.used("W")
+	elif fltValue < _fltTarget - 0.01 and fltValue < 0.0:
+		KeyHints.used("S")
 	_fltTarget = clampf(fltValue, -1.0, 1.0)
 	_bolFollowing = true
 
 
-## Seen by the keys: a key moving the lever takes over from the mouse.
+## Seen by the keys: a key moving the lever takes over from the mouse, and its hint has done its job.
 func _unhandled_input(evtInput: InputEvent) -> void:
 	if evtInput is InputEventKey and (evtInput as InputEventKey).pressed:
 		var intKey := (evtInput as InputEventKey).keycode
 		if intKey in [KEY_W, KEY_S, KEY_UP, KEY_DOWN, KEY_X, KEY_SPACE]:
 			_bolFollowing = false
+			if nodTrain != null and not nodTrain.bolHeld and not (get_viewport().get_camera_3d() is FlyCamera):
+				KeyHints.used("X" if intKey == KEY_X else ("W" if intKey == KEY_W or intKey == KEY_UP else "S"))
 
 
 func _draw() -> void:
 	draw_card(self)
 	if nodTrain == null:
 		return
+	var fltLever := nodTrain.objDrive.fltLever
+	var strPercent := "%d%%" % roundi(absf(fltLever) * 100.0)
+	_word(Vector2(0.2, 0.08), "BRAKE", "S", fltLever < -0.01, strPercent)
+	_word(Vector2(0.5, 0.06), "COAST", "X", absf(fltLever) <= 0.01, "")
+	_word(Vector2(0.8, 0.08), "POWER", "W", fltLever > 0.01, strPercent)
+
+
+## A word on the card, lit while it is what the lever is doing, with how much (or its key,
+## until that has been used) small under it.
+func _word(vc2Share: Vector2, strWord: String, strKey: String, bolOn: bool, strAmount: String) -> void:
 	var fltScale := get_ui_scale()
-	var intSmall := roundi(15.0 * fltScale)
+	var intSize := roundi(15.0 * fltScale)
 	var colDim := Color(0.75, 0.78, 0.85)
 	var colOn := Color(1.0, 0.82, 0.3)
-	var fltLever := nodTrain.objDrive.fltLever
-	draw_label(self, Vector2(size.x * 0.2, size.y * 0.08), "BRAKE", intSmall, colOn if fltLever < -0.01 else colDim)
-	draw_label(self, Vector2(size.x * 0.5, size.y * 0.06), "COAST", intSmall, colOn if absf(fltLever) <= 0.01 else colDim)
-	draw_label(self, Vector2(size.x * 0.8, size.y * 0.08), "POWER", intSmall, colOn if fltLever > 0.01 else colDim)
-	var intKey := roundi(12.0 * fltScale)
-	var colKey := Color(0.75, 0.78, 0.85, 0.75)
-	draw_label(self, Vector2(size.x * 0.2, size.y * 0.08 + intSmall * 1.05), "S", intKey, colKey)
-	draw_label(self, Vector2(size.x * 0.5, size.y * 0.06 + intSmall * 1.05), "X", intKey, colKey)
-	draw_label(self, Vector2(size.x * 0.8, size.y * 0.08 + intSmall * 1.05), "W", intKey, colKey)
-	var strNow := "Coast"
-	if fltLever > 0.01:
-		strNow = "Power %d%%" % roundi(fltLever * 100.0)
-	elif fltLever < -0.01:
-		strNow = "Brake %d%%" % roundi(-fltLever * 100.0)
-	draw_label(self, Vector2(size.x * 0.5, size.y * 0.92), strNow, roundi(19.0 * fltScale))
+	var vc2At := vc2Share * size
+	draw_label(self, vc2At, strWord, intSize, colOn if bolOn else colDim)
+	var vc2Under := vc2At + Vector2(0.0, intSize * 1.1)
+	if bolOn and strAmount != "":
+		draw_label(self, vc2Under, strAmount, roundi(13.0 * fltScale), colOn)
+	elif KeyHints.is_wanted(strKey):
+		draw_label(self, vc2Under, strKey, roundi(12.0 * fltScale), Color(colDim, 0.75))

@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: sound (master and music volume, the music's instrument), engine smoke, chase camera distance, detail, the on-screen read-out,
+## The options card: sound (master and music volume, the music's instrument), engine smoke, chase camera distance, detail, the on-screen read-out, the key hints,
 ## arrival scenes and fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
 ## in the ride (Esc) sound, smoke, camera, read-out and fullscreen change at once, detail from the
 ## next ride. Follows SolarPunk Glider's options card.
@@ -59,6 +59,11 @@ func _ready() -> void:
 		GameSettings.bolShowReadout = bolOn
 		_changed())
 	vbxOuter.add_child(chkReadout)
+	var btnHints := Ui.button("Show the key hints again", KeyHints.reset)
+	btnHints.disabled = not KeyHints.has_used()
+	btnHints.tooltip_text = "The small key names on the HUD go once each key has been used."
+	btnHints.pressed.connect(func() -> void: btnHints.disabled = true)
+	vbxOuter.add_child(btnHints)
 	var chkArrival := CheckBox.new()
 	chkArrival.text = "Arrival scenes at stations (passengers off and on, the whistle)"
 	chkArrival.button_pressed = GameSettings.bolArrivalScene

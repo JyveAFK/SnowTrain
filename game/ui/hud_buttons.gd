@@ -1,6 +1,7 @@
 class_name HudButtons
 extends Control
-## The round buttons in the top corners of the ride, each with its key under it, so
+## The round buttons in the top corners of the ride, each with its key under it
+## until it has been used once (KeyHints), so
 ## everything can be done with a mouse or a finger (web and mobile) as well as the keys:
 ## - top left: pause (Esc), the pause menu;
 ## - top right: show / hide the HUD (Tab: both parts, the lower part only, the top part only,
@@ -9,7 +10,7 @@ extends Control
 ## only while the arrival scene hides the whole HUD.
 ##
 ## Drop it in: a full-screen Control under the HUD CanvasLayer with this script; connect its
-## signals (game/main.gd does). Point `ctlBeside` at the read-out so it sits right of the
+## signals (game/main.gd does). Point `ctlBelow` at the read-out so it sits under the
 ## pause button.
 
 signal pause_pressed
@@ -22,8 +23,8 @@ enum Icon { PAUSE, HUD, CAMERA, MAP }
 ## Button size and gap from the screen edge (pixels on a 900-pixel-high screen).
 @export var fltSize: float = 46.0
 @export var fltEdge: float = 12.0
-## Optional: kept just right of the pause button (the read-out).
-@export var ctlBeside: Control
+## Optional: kept just under the pause button (the read-out).
+@export var ctlBelow: Control
 
 var _btnPause: IconButton
 var _arrRight: Array[IconButton] = []
@@ -44,7 +45,9 @@ func _add(enmIcon: Icon, strKey: String, strTip: String, sigPressed: Signal) -> 
 	btnNew.enmIcon = enmIcon
 	btnNew.strKey = strKey
 	btnNew.tooltip_text = strTip
-	btnNew.pressed.connect(func() -> void: sigPressed.emit())
+	btnNew.pressed.connect(func() -> void:
+		KeyHints.used(strKey)
+		sigPressed.emit())
 	add_child(btnNew)
 	return btnNew
 
@@ -61,22 +64,43 @@ func _process(_fltDelta: float) -> void:
 		btnRight.size = vc2Button
 		btnRight.position = Vector2(fltX, fltEdge * fltScale)
 		fltX -= fltGap
-	if ctlBeside != null:
-		ctlBeside.position.x = _btnPause.position.x + vc2Button.x + fltGap * 1.5
+	if ctlBelow != null:
+		ctlBelow.position = _btnPause.position + Vector2(0.0, vc2Button.y + fltGap)
 
 
-## One round icon button with its key written small under it. Never takes keyboard focus,
+## The keys themselves are handled where they always were; here their hints go once used.
+func _unhandled_input(evtInput: InputEvent) -> void:
+	if not (evtInput is InputEventKey) or not (evtInput as InputEventKey).pressed:
+		return
+	match (evtInput as InputEventKey).keycode:
+		KEY_ESCAPE:
+			KeyHints.used("Esc")
+		KEY_C:
+			KeyHints.used("C")
+		KEY_M:
+			KeyHints.used("M")
+		KEY_TAB:
+			if not (get_viewport().get_camera_3d() is FlyCamera): # (There it frees the mouse.)
+				KeyHints.used("Tab")
+
+
+## One round icon button with its key written small under it until that has been used. Never takes keyboard focus,
 ## so Space and Enter stay with the train.
 class IconButton:
 	extends Button
 
 	var enmIcon: int = 0
 	var strKey := ""
+	var _bolKeyDrawn := true
 
 	func _ready() -> void:
 		focus_mode = Control.FOCUS_NONE
 		flat = true
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _process(_fltDelta: float) -> void:
+		if KeyHints.is_wanted(strKey) != _bolKeyDrawn:
+			queue_redraw()
 
 	func _draw() -> void:
 		var fltW := size.x
@@ -108,6 +132,9 @@ class IconButton:
 				draw_line(vc2C + Vector2(fltU * 0.4, -fltU * 0.35), vc2C + Vector2(fltU, -fltU * 0.35), colInk, fltLine, true)
 				draw_circle(vc2C + Vector2(-fltU * 0.6, fltU * 0.3), fltU * 0.22, colInk)
 				draw_circle(vc2C + Vector2(fltU * 0.75, -fltU * 0.35), fltU * 0.22, colInk)
+		_bolKeyDrawn = KeyHints.is_wanted(strKey)
+		if not _bolKeyDrawn:
+			return
 		var fntKey := ThemeDB.fallback_font
 		var intSize := maxi(roundi(fltW * 0.27), 9)
 		var fltTextW := fntKey.get_string_size(strKey, HORIZONTAL_ALIGNMENT_LEFT, -1, intSize).x

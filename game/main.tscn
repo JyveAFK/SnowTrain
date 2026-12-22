@@ -230,13 +230,12 @@ script = ExtResource("8_hud")
 nodTerrain = NodePath("../../../NoiseTerrain")
 nodTrain = NodePath("../../../Train")
 
-[node name="RouteMap" type="Control" parent="HUD/Top" node_paths=PackedStringArray("nodTrain", "nodJourney", "ctlAbove")]
+[node name="RouteMap" type="Control" parent="HUD/Top" node_paths=PackedStringArray("nodTrain", "nodJourney")]
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("24_routemap")
 nodTrain = NodePath("../../../Train")
 nodJourney = NodePath("../../../Journey")
-ctlAbove = NodePath("../Info")
 
 [node name="Lower" type="Control" parent="HUD"]
 layout_mode = 3
@@ -259,18 +258,6 @@ script = ExtResource("16_panel")
 nodJourney = NodePath("../../../Journey")
 nodMate = NodePath("../../../DriversMate")
 
-[node name="Dials" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain", "nodPanel")]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("18_dials")
-nodTrain = NodePath("../../../Train")
-nodPanel = NodePath("../JourneyPanel")
-
 [node name="Throttle" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain")]
 layout_mode = 3
 anchors_preset = 0
@@ -282,9 +269,22 @@ layout_mode = 3
 anchors_preset = 0
 script = ExtResource("20_reverser")
 nodTrain = NodePath("../../../Train")
-vc2BaseSize = Vector2(220, 250)
+vc2BaseSize = Vector2(220, 225)
 
-[node name="Popups" type="Control" parent="HUD"]
+[node name="Dials" type="Control" parent="HUD/Lower" node_paths=PackedStringArray("nodTrain", "nodThrottle", "nodReverser")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("18_dials")
+nodTrain = NodePath("../../../Train")
+nodThrottle = NodePath("../Throttle")
+nodReverser = NodePath("../Reverser")
+
+[node name="Popups" type="Control" parent="HUD" node_paths=PackedStringArray("ctlBelow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -293,15 +293,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("21_rack")
+ctlBelow = NodePath("../Lower/Reverser")
 
 [node name="Points" type="Control" parent="HUD/Popups" node_paths=PackedStringArray("nodTrain")]
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("22_points")
 nodTrain = NodePath("../../../Train")
-vc2BaseSize = Vector2(380, 240)
+vc2BaseSize = Vector2(240, 148)
 
-[node name="Buttons" type="Control" parent="HUD" node_paths=PackedStringArray("ctlBeside")]
+[node name="Buttons" type="Control" parent="HUD" node_paths=PackedStringArray("ctlBelow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -310,7 +311,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("25_buttons")
-ctlBeside = NodePath("../Top/Info")
+ctlBelow = NodePath("../Top/Info")
 
 [node name="Music" type="Node" parent="."]
 script = ExtResource("26_music")

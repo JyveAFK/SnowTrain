@@ -15,6 +15,9 @@ extends Control
 ## The Ride row picks the career (Career) or a free ride for new journeys. The title screen has an
 ## Upgrades button once there has been something to spend; a career ride has Score and tickets.
 ##
+## The bottom right corner shows the version (Project Settings > Application > Config > Version):
+## the number of the pull request the game was built from.
+##
 ## Drop it in: the title scene makes one under a CanvasLayer and listens for `drive_pressed`;
 ## the main scene makes one (bolInRide) and listens for `resume_pressed`, `drive_pressed`,
 ## `title_pressed`, `back_pressed` and `time_changed`.
@@ -173,7 +176,16 @@ func _ready() -> void:
 		btnQuit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbxButtons.add_child(btnQuit)
 	vbxMenu.add_child(hbxButtons)
-	vbxMenu.add_child(Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · A / D points · M route map\nC cameras (chase, front, rear, fly) · Tab show / hide the HUD · Esc pause and choices", 15))
+	var lblKeys := Ui.text("W / S power up / down (past coast = brake) · Space brake · X coast\nF change direction when stopped · A / D points · M route map\nC cameras (chase, front, rear, fly) · Tab show / hide the HUD · Esc pause and choices", 15)
+	lblKeys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hbxFoot := HBoxContainer.new()
+	hbxFoot.add_child(lblKeys)
+	var strVersion := str(ProjectSettings.get_setting("application/config/version", ""))
+	if strVersion != "":
+		var lblVersion := Ui.text("Version %s" % strVersion, 15)
+		lblVersion.size_flags_vertical = Control.SIZE_SHRINK_END
+		hbxFoot.add_child(lblVersion)
+	vbxMenu.add_child(hbxFoot)
 	_pnlMenu.custom_minimum_size = Vector2(640.0, 0.0)
 	# On the left, leaving the right for the view of the train.
 	_pnlMenu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 48)

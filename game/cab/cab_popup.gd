@@ -5,8 +5,8 @@ extends Control
 ## (PointsControl) is the first; refuelling, water and the like can follow the same way.
 ##
 ## Make one: extend this, override is_needed() (and draw or add children as you like), set
-## vc2BaseSize, and put it under a CabPopupRack, which lines the ones showing up down the
-## right edge and sizes them with the screen.
+## vc2BaseSize, and put it under a CabPopupRack, which stacks the ones showing up the right
+## edge from above the reverser and sizes them with the screen.
 
 ## Size in pixels on a 900-pixel-high screen (scaled with the screen by the rack).
 @export var vc2BaseSize: Vector2 = Vector2(280.0, 250.0)

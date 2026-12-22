@@ -5,7 +5,8 @@ extends CabControl
 ## across smoothly when the direction changes. Click it (or press F) to change direction,
 ## only when the train is stopped: while moving it gives a little shake and says so.
 ##
-## Its key (F) is written small between the two words on the card.
+## Its key (F) is written small between the two words on the card until it has been used
+## (KeyHints). The slope dial is drawn over the lower part of the card (TrainDials).
 ##
 ## Drop it in: a Control under the lower HUD with this script; point `nodTrain` at the Train.
 
@@ -25,7 +26,7 @@ var _fltNote := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	objView = make_view(self, strModelId)
+	objView = make_view(self, strModelId, -0.04, 0.78)
 	objView.fltMaxAngle = deg_to_rad(fltMaxAngle)
 	objView.vc3CameraAt = Vector3(1.6, 0.5, 0.0)
 	objView.vc3LookAt = Vector3(0.0, 0.32, 0.0)
@@ -61,15 +62,22 @@ func _gui_input(evtInput: InputEvent) -> void:
 		if not nodTrain.change_direction():
 			_fltShake = 0.4
 			_fltNote = fltNoteTime
+		else:
+			KeyHints.used("F")
 
 
 func _unhandled_input(evtInput: InputEvent) -> void:
+	if nodTrain == null or nodTrain.bolHeld or get_viewport().get_camera_3d() is FlyCamera or not (evtInput is InputEventKey):
+		return
+	var evtKey := evtInput as InputEventKey
+	if not evtKey.pressed or evtKey.echo or evtKey.keycode != KEY_F:
+		return
 	# F while moving: the same shake as a click.
-	if nodTrain != null and evtInput is InputEventKey and (evtInput as InputEventKey).pressed \
-			and not (evtInput as InputEventKey).echo and (evtInput as InputEventKey).keycode == KEY_F \
-			and nodTrain.get_speed() > 0.05:
+	if nodTrain.get_speed() > 0.05:
 		_fltShake = 0.4
 		_fltNote = fltNoteTime
+	else:
+		KeyHints.used("F")
 
 
 func _draw() -> void:
@@ -81,8 +89,10 @@ func _draw() -> void:
 	var colDim := Color(0.75, 0.78, 0.85)
 	var colOn := Color(1.0, 0.82, 0.3)
 	var bolForwards := nodTrain.get_direction() > 0
+	if _fltNote > 0.0:
+		draw_label(self, Vector2(size.x * 0.5, size.y * 0.08), "Stop first to change", intSmall, colOn)
+		return
 	draw_label(self, Vector2(size.x * 0.24, size.y * 0.08), "REVERSE", intSmall, colDim if bolForwards else colOn)
 	draw_label(self, Vector2(size.x * 0.76, size.y * 0.08), "FORWARD", intSmall, colOn if bolForwards else colDim)
-	draw_label(self, Vector2(size.x * 0.5, size.y * 0.08 + intSmall * 1.05), "F", roundi(12.0 * fltScale), Color(0.75, 0.78, 0.85, 0.75))
-	var strNow := "Stop first to change" if _fltNote > 0.0 else ("Forwards" if bolForwards else "Reverse")
-	draw_label(self, Vector2(size.x * 0.5, size.y * 0.92), strNow, roundi(19.0 * fltScale))
+	if KeyHints.is_wanted("F"):
+		draw_label(self, Vector2(size.x * 0.5, size.y * 0.08 + intSmall * 1.05), "F", roundi(12.0 * fltScale), Color(0.75, 0.78, 0.85, 0.75))
