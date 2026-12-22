@@ -80,6 +80,24 @@ var _vc4Phase := Vector4.ZERO
 var _nsePatches := FastNoiseLite.new()
 var _dicFarmed := {} # Vector3i(column, row, half) -> bool
 var _mtxLock := Mutex.new()
+## Only in a thread_view(): the last two fields looked up (at an edge the points swap between two).
+var _bolView := false
+var _objLast: Field
+var _objBefore: Field
+
+
+## One field of the grid.
+class Field:
+	var vc3iKey: Vector3i # Column, row, half (1 for the right half of a split field).
+	var rctField: Rect2 # On the grid.
+	var rctInner: Rect2 # A little smaller: points in it are surely in this field.
+	var bolSplit := false # One half of a split field.
+	var bolFarmed := false
+	## For sample(), worked out when it first needs them.
+	var bolDetailed := false
+	var enmKind := Kind.WOOD
+	var fltShade := 0.0
+	var fltEdgeHashes := Vector4.ZERO # Left, right, bottom, top edge.
 
 
 func _init(resWorld: SnowMountainSettings) -> void:
@@ -96,6 +114,19 @@ func _init(resWorld: SnowMountainSettings) -> void:
 	_nsePatches.seed = resWorld.seed * 31 + 9001
 	_nsePatches.frequency = 1.0 / FLT_PATCH_SCALE
 	_nsePatches.fractal_octaves = 2
+
+
+## The same fields for one thread to use alone and for a short while (one terrain cell), with
+## that thread's copy of the world: it remembers the last fields, so points in the same one are
+## quick. Which fields are farmed is shared.
+func thread_view(resWorld: SnowMountainSettings) -> Farmland:
+	var objView := Farmland.new(resWorld)
+	objView.enmSeason = enmSeason
+	objView.bolEnabled = bolEnabled
+	objView._dicFarmed = _dicFarmed
+	objView._mtxLock = _mtxLock
+	objView._bolView = true
+	return objView
 
 
 ## Gives the ground shader the field grid and the season's colours.
@@ -122,15 +153,33 @@ func sample(fltX: float, fltZ: float) -> Vector4:
 	if not bolEnabled:
 		return VC4_NONE
 	var vc2P := _to_grid(fltX, fltZ)
-	var arrField := _field_at(vc2P)
-	var vc3iKey: Vector3i = arrField[0]
-	var rctField: Rect2 = arrField[1]
-	if not _is_farmed(vc3iKey, rctField):
+	var objField := _field_at(vc2P)
+	if not objField.bolFarmed:
 		return VC4_NONE
-	var intI := vc3iKey.x
-	var intJ := vc3iKey.y
-	var intHalf := vc3iKey.z
-	var bolSplit := _h01(intI, intJ, 5) < FLT_SPLIT_SHARE
+	if not objField.bolDetailed:
+		_add_details(objField)
+	var rctField := objField.rctField
+	var vc4Hashes := objField.fltEdgeHashes
+	# The nearest edge.
+	var fltEdge := vc2P.x - rctField.position.x
+	var fltEdgeHash := vc4Hashes.x
+	if rctField.end.x - vc2P.x < fltEdge:
+		fltEdge = rctField.end.x - vc2P.x
+		fltEdgeHash = vc4Hashes.y
+	if vc2P.y - rctField.position.y < fltEdge:
+		fltEdge = vc2P.y - rctField.position.y
+		fltEdgeHash = vc4Hashes.z
+	if rctField.end.y - vc2P.y < fltEdge:
+		fltEdge = rctField.end.y - vc2P.y
+		fltEdgeHash = vc4Hashes.w
+	return Vector4(float(objField.enmKind), fltEdge, float(_edge_kind(fltEdgeHash)), objField.fltShade)
+
+
+## What grows in a field, its shade and its edges' hashes.
+func _add_details(objField: Field) -> void:
+	var intI := objField.vc3iKey.x
+	var intJ := objField.vc3iKey.y
+	var intHalf := objField.vc3iKey.z
 	var fltPick := _h01(intI, intJ * 2 + intHalf, 10)
 	var enmKind := Kind.WOOD
 	if fltPick >= FLT_WOOD_SHARE:
@@ -147,19 +196,15 @@ func sample(fltX: float, fltZ: float) -> Vector4:
 			enmKind = Kind.YOUNG_CROP
 		else:
 			enmKind = Kind.MOWN
-	# The nearest edge. An edge's hash index: columns 7, the split 9, rows 8.
-	var fltEdge := vc2P.x - rctField.position.x
-	var fltEdgeHash := _h01(intI, intJ, 9) if intHalf == 1 else _h01(intI, 0, 7)
-	if rctField.end.x - vc2P.x < fltEdge:
-		fltEdge = rctField.end.x - vc2P.x
-		fltEdgeHash = _h01(intI, intJ, 9) if intHalf == 0 and bolSplit else _h01(intI + 1, 0, 7)
-	if vc2P.y - rctField.position.y < fltEdge:
-		fltEdge = vc2P.y - rctField.position.y
-		fltEdgeHash = _h01(intI, intJ, 8)
-	if rctField.end.y - vc2P.y < fltEdge:
-		fltEdge = rctField.end.y - vc2P.y
-		fltEdgeHash = _h01(intI, intJ + 1, 8)
-	return Vector4(float(enmKind), fltEdge, float(_edge_kind(fltEdgeHash)), _h01(intI, intJ * 2 + intHalf, 11))
+	objField.enmKind = enmKind
+	objField.fltShade = _h01(intI, intJ * 2 + intHalf, 11)
+	# An edge's hash index: columns 7, the split 9, rows 8.
+	objField.fltEdgeHashes = Vector4(
+		_h01(intI, intJ, 9) if intHalf == 1 else _h01(intI, 0, 7),
+		_h01(intI, intJ, 9) if intHalf == 0 and objField.bolSplit else _h01(intI + 1, 0, 7),
+		_h01(intI, intJ, 8),
+		_h01(intI, intJ + 1, 8))
+	objField.bolDetailed = true
 
 
 ## Metres into the farmland from its outer edge at world (x, z), negative outside it, no more
@@ -170,9 +215,9 @@ func inside_by(fltX: float, fltZ: float) -> float:
 	if not bolEnabled:
 		return -FLT_EDGE_REACH
 	var vc2P := _to_grid(fltX, fltZ)
-	var arrField := _field_at(vc2P)
-	var rctField: Rect2 = arrField[1]
-	var bolFarmed := _is_farmed(arrField[0], rctField)
+	var objField := _field_at(vc2P)
+	var rctField := objField.rctField
+	var bolFarmed := objField.bolFarmed
 	var fltNear := FLT_EDGE_REACH
 	# Only the edges with the other sort of ground beyond them count.
 	var fltLeft := vc2P.x - rctField.position.x
@@ -207,12 +252,19 @@ func get_angle() -> float:
 
 
 func _farmed_at(vc2P: Vector2) -> bool:
-	var arrField := _field_at(vc2P)
-	return _is_farmed(arrField[0], arrField[1])
+	return _field_at(vc2P).bolFarmed
 
 
-## The field at a grid point: [Vector3i(column, row, half), its Rect2 on the grid].
-func _field_at(vc2P: Vector2) -> Array:
+## The field at a grid point.
+func _field_at(vc2P: Vector2) -> Field:
+	if _bolView:
+		if _objLast != null and _objLast.rctInner.has_point(vc2P):
+			return _objLast
+		if _objBefore != null and _objBefore.rctInner.has_point(vc2P):
+			var objSwap := _objBefore
+			_objBefore = _objLast
+			_objLast = objSwap
+			return objSwap
 	var intI := floori(vc2P.x / FLT_COLUMN)
 	if vc2P.x < _column_edge(intI):
 		intI -= 1
@@ -230,14 +282,24 @@ func _field_at(vc2P: Vector2) -> Array:
 	var fltBottom := _row_edge(intI, intJ, fltRow, fltOff)
 	var fltTop := _row_edge(intI, intJ + 1, fltRow, fltOff)
 	var intHalf := 0
-	if _h01(intI, intJ, 5) < FLT_SPLIT_SHARE:
+	var bolSplit := _h01(intI, intJ, 5) < FLT_SPLIT_SHARE
+	if bolSplit:
 		var fltMid := lerpf(fltFrom, fltTo, 0.4 + 0.2 * _h01(intI, intJ, 6))
 		if vc2P.x >= fltMid:
 			intHalf = 1
 			fltFrom = fltMid
 		else:
 			fltTo = fltMid
-	return [Vector3i(intI, intJ, intHalf), Rect2(fltFrom, fltBottom, fltTo - fltFrom, fltTop - fltBottom)]
+	var objField := Field.new()
+	objField.vc3iKey = Vector3i(intI, intJ, intHalf)
+	objField.rctField = Rect2(fltFrom, fltBottom, fltTo - fltFrom, fltTop - fltBottom)
+	objField.rctInner = objField.rctField.grow(-0.1)
+	objField.bolSplit = bolSplit
+	objField.bolFarmed = _is_farmed(objField.vc3iKey, objField.rctField)
+	if _bolView:
+		_objBefore = _objLast
+		_objLast = objField
+	return objField
 
 
 ## Worked out once per field: rctField is the field on the grid.

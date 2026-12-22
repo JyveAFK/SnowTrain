@@ -93,8 +93,8 @@ at a 10.7 m vertex spacing: 12.7% of seed 1's line buried before, 0% now). Fixes
 12. `TrackMesh.ARR_BALLAST`: gravel shoulder to 3.9 m, dipping under the ground by 4.5 m.
 13. Trodden band: `SnowMountainSettings.moisture()` drops to `FLT_TRODDEN_MOISTURE` (0.1)
    within `fltTrodHalfWidth` (9 m) of the line; the shader draws COLOR.r below 0.43 as grey
-   trodden snow (dirt below the snow line), fading out past `trodden_fade_distance`. Below
-   0.43 NoiseTerrain's tree quick-skip also skips those squares (no trees there anyway).
+   trodden snow (dirt below the snow line), fading out past `trodden_fade_distance`. No
+   trees grow there (`keeps_trees_off()`).
 14. Shader patterns use `xz + mod(world_origin, PATTERN_WRAP)` (6144 m; every pattern scale
    divides it, origin moves are whole 4096 m cells) so snow no longer jumps on an origin
    shift. `n_huge` scale 6000 -> 6144, ice streaks 0.02 -> 1/48.
@@ -337,6 +337,25 @@ Compromises:
 - Terrain threads do more work per point (tree cover about 12 us against 3 before), so the
   ground loads slightly slower.
 
+## Done (faster ground building, 22 Dec 2026)
+
+- **NoisyTerrain updated** (its PRs 13 to 18): cells are built by high-priority tasks that go straight
+  on to the next cell, each from its own `thread_copy()` of the settings.
+- **Most of a cell's time was SnowTrain's own lookups** (fields about half, track a third), and
+  the threads queued for them. `SnowMountainSettings.thread_copy()` now also gives each cell a
+  `thread_view()` of:
+  - `Farmland`: remembers the last two fields, so points in the same field skip the hashing;
+  - `LineGround`: knows the 256 m squares with track (`RailRoute.get_near_squares()`) and answers
+    for the rest without asking the routes;
+  - `BuildingSites`: looks a 640 m square up once.
+- A view is for one thread and one cell: it goes by the track laid when it was made. Anything new
+  that `height()`, `moisture()`, `tree_moisture()` or `ground_extra()` asks should get one too, and
+  a new variable in these three classes that affects their answers must be handed to the view.
+- Measured (4 cores, headless, seed 3, the first 375 cells): 29.3 s before, 26.1 s with only the
+  addon, 12.7 s now. Of 160 cells on each of seeds 2, 3, 6 and 8, all ground is the same and so
+  are the trees, but for 2 more on seed 6: the new addon no longer skips a whole tree square
+  because its middle is trodden.
+
 ## Done (valley forks, valley lines, lake lines, 22 Dec 2026)
 
 - **Two whole routes.** A fork (`RailFork`) keeps a complete `RailRoute` for each side, the same
@@ -478,7 +497,7 @@ every ground, crossing and station check passes.
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
-  is under 0.43, and the clumps come from `tree_moisture()`.
+  is under 0.43 when a world has no `tree_moisture()` of its own; the clumps here come from it.
 - Trees use one model everywhere (snow-laden), also below the snow line.
 - The [ / ] snow line keys only move the ground colour; trees keep to `tree_line`.
 - Tested here with Godot 4.8-stable on a software renderer (lavapipe), so frame rates in

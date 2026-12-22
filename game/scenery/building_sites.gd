@@ -51,10 +51,26 @@ var _dicSites := {} # Vector2i square -> site Dictionary (empty: none there)
 var _dicCircles := {}
 var _dicVillages := {} # int station index -> site Dictionary
 var _mtxLock := Mutex.new()
+## Only in a thread_view(): the square asked about last and its circles.
+var _bolView := false
+var _vc2iLast := Vector2i(0x7FFFFFFF, 0)
+var _fltLast := PackedFloat32Array()
 
 
 func _init(resWorld: SnowMountainSettings) -> void:
 	_resWorld = weakref(resWorld)
+
+
+## The same sites for one thread to use alone and for a short while (one terrain cell), with
+## that thread's copy of the world: it looks a square up once, not at every point in it.
+func thread_view(resWorld: SnowMountainSettings) -> BuildingSites:
+	var objView := BuildingSites.new(resWorld)
+	objView._dicSites = _dicSites
+	objView._dicCircles = _dicCircles
+	objView._dicVillages = _dicVillages
+	objView._mtxLock = _mtxLock
+	objView._bolView = true
+	return objView
 
 
 static func cell_at(fltX: float, fltZ: float) -> Vector2i:
@@ -107,15 +123,25 @@ func trodden(fltX: float, fltZ: float) -> float:
 ## How far inside the nearest circle a point is: 0 at its edge or outside, 1 in the middle.
 func _depth(fltX: float, fltZ: float) -> float:
 	var vc2iCell := cell_at(fltX, fltZ)
-	get_site(vc2iCell) # A site keeps inside its own square, so this is the only one to ask.
-	_mtxLock.lock()
-	var fltCircles: PackedFloat32Array = _dicCircles.get(vc2iCell, PackedFloat32Array())
-	_mtxLock.unlock()
+	var fltCircles := _fltLast if _bolView and vc2iCell == _vc2iLast else _circles(vc2iCell)
+	if fltCircles.is_empty():
+		return 0.0
 	var fltDeepest := 0.0
 	for intC: int in range(0, fltCircles.size(), INT_CIRCLE):
 		var fltD := Vector2(fltX - fltCircles[intC], fltZ - fltCircles[intC + 1]).length()
 		fltDeepest = maxf(fltDeepest, 1.0 - fltD / fltCircles[intC + 2])
 	return fltDeepest
+
+
+func _circles(vc2iCell: Vector2i) -> PackedFloat32Array:
+	get_site(vc2iCell) # A site keeps inside its own square, so this is the only one to ask.
+	_mtxLock.lock()
+	var fltCircles: PackedFloat32Array = _dicCircles.get(vc2iCell, PackedFloat32Array())
+	_mtxLock.unlock()
+	if _bolView:
+		_vc2iLast = vc2iCell
+		_fltLast = fltCircles
+	return fltCircles
 
 
 ## Registers a circle with every square it touches. Call with the lock held.

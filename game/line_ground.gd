@@ -7,11 +7,21 @@ extends RefCounted
 ##
 ## Drop it in: you don't; RailLine makes one and gives it the routes. Everything here is safe on
 ## any thread: the list of routes is replaced, never changed.
+##
+## The terrain asks about every point of every cell, and most cells have no track near them. So
+## each cell it builds gets a thread_view(), which knows the squares with track in them and
+## answers for the rest without asking the routes.
 
 var _mtxLock := Mutex.new()
 var _objMain: RailRoute
 ## [RailRoute, first node that is its own], for the other sides.
 var _arrSides: Array[Array] = []
+## Only in a thread_view(): the squares with track (RailRoute.get_near_squares()) of each route,
+## and the answer for the square asked about last.
+var _bolView := false
+var _arrNear: Array[Dictionary] = []
+var _vc2iLast := Vector2i(0x7FFFFFFF, 0)
+var _bolLast := false
 
 
 func _init(objRoute: RailRoute) -> void:
@@ -24,6 +34,34 @@ func set_routes(objMain: RailRoute, arrSides: Array[Array]) -> void:
 	_objMain = objMain
 	_arrSides = arrSides
 	_mtxLock.unlock()
+
+
+## The same answers for one thread to use alone and for a short while (one terrain cell): it
+## goes by the routes and the track laid when it was made.
+func thread_view() -> LineGround:
+	var arrNow := _routes()
+	var objView := LineGround.new(arrNow[0])
+	objView._arrSides = arrNow[1]
+	objView._bolView = true
+	objView._arrNear.append(objView._objMain.get_near_squares())
+	for arrSide: Array in objView._arrSides:
+		objView._arrNear.append((arrSide[0] as RailRoute).get_near_squares())
+	return objView
+
+
+## True in a thread_view() where no track of any route is within RailRoute.FLT_REACH.
+func _nothing_near(fltX: float, fltZ: float) -> bool:
+	if not _bolView:
+		return false
+	var vc2iSquare := RailRoute.near_square(fltX, fltZ)
+	if vc2iSquare != _vc2iLast:
+		_vc2iLast = vc2iSquare
+		_bolLast = true
+		for dicSquares: Dictionary in _arrNear:
+			if dicSquares.has(vc2iSquare):
+				_bolLast = false
+				break
+	return _bolLast
 
 
 func _routes() -> Array:
@@ -49,6 +87,8 @@ func _side_near(arrSides: Array, fltX: float, fltZ: float) -> Array:
 
 ## Metres to the nearest track of any route (INF when none is within RailRoute.FLT_REACH).
 func track_distance(fltX: float, fltZ: float) -> float:
+	if _nothing_near(fltX, fltZ):
+		return INF
 	var arrNow := _routes()
 	var fltD := (arrNow[0] as RailRoute).track_query(fltX, fltZ).x
 	var arrSide := _side_near(arrNow[1], fltX, fltZ)
@@ -57,6 +97,8 @@ func track_distance(fltX: float, fltZ: float) -> float:
 
 ## The ground once every track bed is levelled in (RailRoute.shape_ground()).
 func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
+	if _nothing_near(fltX, fltZ):
+		return fltH
 	var arrNow := _routes()
 	var objMain: RailRoute = arrNow[0]
 	var arrSide := _side_near(arrNow[1], fltX, fltZ)
@@ -71,6 +113,8 @@ func shape_ground(fltX: float, fltZ: float, fltH: float) -> float:
 
 
 func near_flat(fltX: float, fltZ: float, fltExtra: float) -> bool:
+	if _nothing_near(fltX, fltZ):
+		return false
 	var arrNow := _routes()
 	if (arrNow[0] as RailRoute).near_flat(fltX, fltZ, fltExtra):
 		return true
@@ -79,6 +123,8 @@ func near_flat(fltX: float, fltZ: float, fltExtra: float) -> bool:
 
 
 func trodden(fltX: float, fltZ: float) -> float:
+	if _nothing_near(fltX, fltZ):
+		return 0.0
 	var arrNow := _routes()
 	var fltMain := (arrNow[0] as RailRoute).trodden(fltX, fltZ)
 	var arrSide := _side_near(arrNow[1], fltX, fltZ)
@@ -86,6 +132,8 @@ func trodden(fltX: float, fltZ: float) -> float:
 
 
 func keeps_trees_off(fltX: float, fltZ: float) -> bool:
+	if _nothing_near(fltX, fltZ):
+		return false
 	var arrNow := _routes()
 	if (arrNow[0] as RailRoute).keeps_trees_off(fltX, fltZ):
 		return true
