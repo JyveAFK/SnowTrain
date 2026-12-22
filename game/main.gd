@@ -163,6 +163,7 @@ func _start_time_of_day() -> void:
 	if not bolUseChoices or not bolUseTimeOfDay:
 		return
 	_fltHour = GameSettings.start_hour()
+	GameSettings.fltHourShown = _fltHour
 	_fltTimeWait = 0.0
 	if GameSettings.bolRealTime:
 		_show_hour()
@@ -171,6 +172,7 @@ func _start_time_of_day() -> void:
 
 
 func _show_hour() -> void:
+	GameSettings.fltHourShown = _fltHour
 	GameSettings.apply_time(GameSettings.time_at_hour(_fltHour), nodSun, nodEnvironment.environment if nodEnvironment != null else null)
 
 

@@ -54,7 +54,7 @@ func _run() -> void:
 				intSteep += 1
 			if NoiseTerrain.forest_cover(resSettings, resSettings.tree_moisture(fltX, fltZ), fltH, fltNormalY) > 0.5:
 				intTrees += 1
-			if resSettings.ground_extra(fltX, fltZ) > 0.5:
+			if SnowMountainSettings.ice_from_extra(resSettings.ground_extra(fltX, fltZ)) > 0.5:
 				intIce += 1
 			if resSettings.valley_side(fltX, fltZ) < 0.05:
 				intFloor += 1

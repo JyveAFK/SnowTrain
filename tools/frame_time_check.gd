@@ -105,6 +105,8 @@ func _check_scene(intSeed: int, intType: int, fltSeconds: float, fltSpeedUp: flo
 	# Let the first chunks and stations round the start go up before timing.
 	for intI: int in 120:
 		await process_frame
+	var nodBuildings: Buildings = nodMain.get_node("Buildings")
+	nodBuildings.fltWorstMs = 0.0
 	nodTrain.objDrive.fltLever = 1.0
 	Engine.time_scale = fltSpeedUp
 	var fltStart := nodTrain.get_distance()
@@ -131,6 +133,8 @@ func _check_scene(intSeed: int, intType: int, fltSeconds: float, fltSpeedUp: flo
 	print("[frame_time_check] scene: %.1f km driven in %.0f s (x%.0f), %d frames; Railway._process average %.2f ms, worst %.1f ms at %.1f km, %d frames over %.0f ms" % [
 		fltMoved / 1000.0, fltSeconds, fltSpeedUp, intCount, fltSum / float(maxi(intCount, 1)), fltWorst, fltWorstAt / 1000.0, intOver, fltBudgetMs])
 	print("[frame_time_check] scene: worst whole-frame process time %.1f ms (everything on the main thread, for comparison)" % fltWorstAll)
+	print("[frame_time_check] scene: Buildings._process worst %.1f ms, %d buildings up" % [nodBuildings.fltWorstMs, nodBuildings.get_building_count()])
+	_expect(nodBuildings.fltWorstMs < fltBudgetMs, "Buildings._process under %.0f ms every frame" % fltBudgetMs)
 	_expect(fltMoved > 2000.0, "train drove over 2 km")
 	_expect(nodRailway.objRoute.get_length() >= nodTrain.get_distance() + 3000.0, "line kept planned ahead")
 	_expect(fltWorst < fltBudgetMs, "Railway._process under %.0f ms every frame" % fltBudgetMs)

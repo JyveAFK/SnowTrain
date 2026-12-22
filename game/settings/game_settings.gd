@@ -66,30 +66,30 @@ const INT_TIME_CLOCK := 4
 const ARR_TIME_HOURS: Array[float] = [8.5, 12.5, 17.0, 19.0]
 ## Sun angle (pitch, yaw in degrees), colour and energy; fog colour; ambient energy and
 ## exposure; sky colours (the sky_clouds shader's zenith, horizon, ground, lit and shaded
-## cloud colours).
+## cloud colours); how lit the windows of buildings are ("lights", 0 by day to 1 at night).
 const ARR_TIMES: Array[Dictionary] = [
 	{"sun": Vector3(-26.0, 105.0, 0.0), "colour": Color(1.0, 0.88, 0.72), "energy": 1.25,
 		"fog": Color(0.88, 0.88, 0.92), "ambient": 1.0, "exposure": 1.05,
 		"zenith": Color(0.34, 0.5, 0.74), "horizon": Color(0.95, 0.88, 0.84), "ground": Color(0.58, 0.6, 0.66),
-		"cloud_lit": Color(1.0, 0.9, 0.84), "cloud_shade": Color(0.56, 0.56, 0.68)},
+		"cloud_lit": Color(1.0, 0.9, 0.84), "cloud_shade": Color(0.56, 0.56, 0.68), "lights": 0.0},
 	{"sun": Vector3(-52.0, 40.0, 0.0), "colour": Color(1.0, 0.97, 0.92), "energy": 1.3,
 		"fog": Color(0.76, 0.84, 0.93), "ambient": 1.0, "exposure": 1.0,
 		"zenith": Color(0.25, 0.44, 0.74), "horizon": Color(0.74, 0.82, 0.9), "ground": Color(0.55, 0.6, 0.66),
-		"cloud_lit": Color(1.0, 0.99, 0.97), "cloud_shade": Color(0.55, 0.6, 0.7)},
+		"cloud_lit": Color(1.0, 0.99, 0.97), "cloud_shade": Color(0.55, 0.6, 0.7), "lights": 0.0},
 	{"sun": Vector3(-9.0, -110.0, 0.0), "colour": Color(1.0, 0.66, 0.38), "energy": 1.15,
 		"fog": Color(0.95, 0.78, 0.64), "ambient": 0.85, "exposure": 1.0,
 		"zenith": Color(0.3, 0.4, 0.66), "horizon": Color(1.0, 0.76, 0.55), "ground": Color(0.5, 0.46, 0.46),
-		"cloud_lit": Color(1.0, 0.78, 0.55), "cloud_shade": Color(0.5, 0.45, 0.55)},
+		"cloud_lit": Color(1.0, 0.78, 0.55), "cloud_shade": Color(0.5, 0.45, 0.55), "lights": 0.35},
 	{"sun": Vector3(-5.0, -140.0, 0.0), "colour": Color(0.85, 0.62, 0.78), "energy": 0.45,
 		"fog": Color(0.36, 0.4, 0.55), "ambient": 0.6, "exposure": 1.15,
 		"zenith": Color(0.08, 0.12, 0.3), "horizon": Color(0.55, 0.46, 0.62), "ground": Color(0.18, 0.2, 0.28),
-		"cloud_lit": Color(0.8, 0.62, 0.72), "cloud_shade": Color(0.2, 0.22, 0.34)},
+		"cloud_lit": Color(0.8, 0.62, 0.72), "cloud_shade": Color(0.2, 0.22, 0.34), "lights": 1.0},
 ]
 ## Night (for the clock and time passing): a cool moonlit light from high up, dark blue sky.
 const DIC_NIGHT: Dictionary = {"sun": Vector3(-35.0, 160.0, 0.0), "colour": Color(0.62, 0.7, 0.95), "energy": 0.22,
 		"fog": Color(0.12, 0.15, 0.24), "ambient": 0.4, "exposure": 1.3,
 		"zenith": Color(0.02, 0.035, 0.09), "horizon": Color(0.1, 0.13, 0.24), "ground": Color(0.05, 0.06, 0.1),
-		"cloud_lit": Color(0.28, 0.31, 0.43), "cloud_shade": Color(0.08, 0.09, 0.15)}
+		"cloud_lit": Color(0.28, 0.31, 0.43), "cloud_shade": Color(0.08, 0.09, 0.15), "lights": 1.0}
 ## Before sunrise: the dusk colours with the sun low in the east.
 const DIC_DAWN_SUN := Vector3(-5.0, 120.0, 0.0)
 
@@ -128,6 +128,12 @@ static var bolArrivalScene: bool = true
 ## Set by the title screen's Continue (and R in the ride): the main scene carries on from
 ## the saved journey (SaveGame) instead of starting a new one. Not saved; cleared when used.
 static var bolContinue: bool = false
+
+## How lit the windows are now, 0 by day to 1 at night (set by apply_time(), which also sets
+## the shaders' global night_lights), and the hour of the day shown (set by the main scene;
+## the clock towers show it).
+static var fltNightLights: float = 0.0
+static var fltHourShown: float = 12.5
 
 static var _bolSetUp := false
 
@@ -293,10 +299,12 @@ static func blend_times(dicA: Dictionary, dicB: Dictionary, fltF: float) -> Dict
 	return dicOut
 
 
-## Sets the sun's angle, colour and energy, and the Environment's fog colour, ambient
+## Sets the windows' night lights, the sun's angle, colour and energy, and the Environment's fog colour, ambient
 ## energy, exposure and sky colours for time_values(). Everything else on them stays as set
 ## in the editor. Either may be null.
 static func apply_time(dicTime: Dictionary, nodSun: DirectionalLight3D, envWorld: Environment) -> void:
+	fltNightLights = float(dicTime.get("lights", 0.0))
+	RenderingServer.global_shader_parameter_set("night_lights", fltNightLights)
 	if nodSun != null:
 		nodSun.rotation_degrees = dicTime.sun
 		nodSun.light_color = dicTime.colour

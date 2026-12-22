@@ -41,8 +41,17 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, lined up by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
 - `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
 
+## `game/scenery/`: farmland and buildings
+
+- `farmland.gd` (`Farmland`): the field grid, what grows in each field, hedges, and the season's colours. Mirrored in `snow_terrain.gdshader` (`farm_field()`); change both together.
+- `building_sites.gd` (`BuildingSites`): where the buildings stand, picked from the seed on the natural ground (thread-safe, trees keep off them), and the village round a big station (`RailStation.is_big()`).
+- `buildings.gd` (`Buildings`): the scene node that draws those near the camera: plinths, paint, roof snow, lit windows, clock hands. The title screen uses it too.
+- `placeholders/`: the models, made by `tools/build_buildings.gd`.
+- `SnowMountainSettings.prepare()` makes the first two; `ground_extra()` puts ice and farmland in COLOR.b.
+
 ## Shaders, addons, tools
 
+- `shaders/night_windows.gdshader`, `window_glow.gdshader` (your own models' windows): lit by the global `night_lights`, which `GameSettings.apply_time()` sets. `roof_snow.gdshader`: snow laid over the roofs.
 - `shaders/snow_terrain.gdshader`: the ground. Its thaw pattern mirrors `SnowMountainSettings.thaw()`; change both together. `tunnel_cutout.gdshaderinc`: the tunnel mouths.
 - `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied unchanged from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there.
 - `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
@@ -65,5 +74,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
+| Fields, seasons | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
+| Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |
 | Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |
-| Stutter during the ride | `railway.gd` | `frame_time_check` |
+| Stutter during the ride | `railway.gd`, `buildings.gd` | `frame_time_check` |

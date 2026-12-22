@@ -20,6 +20,8 @@ extends Node3D
 ## drawn with the game's snow shader; trees are scattered within `fltTreeRadius`.
 
 const STR_MAIN_SCENE := "res://game/main.tscn"
+## Buildings are put up within this distance of the train (m).
+const FLT_BUILDINGS := 2500.0
 
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -70,6 +72,7 @@ var _mmiTrees: MultiMeshInstance3D
 var _matGround: ShaderMaterial
 var _arrCars: Array[TrainCar] = []
 var _nodStation: Station
+var _nodBuildings: Buildings
 var _fltFront := 60.0 # Where the front of the loco stands in the built view.
 
 var _resWorld: SnowMountainSettings # The built world's settings (read for camera clearance).
@@ -116,6 +119,9 @@ func _ready() -> void:
 	_mmiTrees = MultiMeshInstance3D.new()
 	_mmiTrees.name = "Trees"
 	add_child(_mmiTrees)
+	_nodBuildings = Buildings.new()
+	_nodBuildings.name = "Buildings"
+	add_child(_nodBuildings)
 	var nodLayer := CanvasLayer.new()
 	add_child(nodLayer)
 	_nodTitle = TitleMenu.new()
@@ -298,6 +304,8 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_matGround.set_shader_parameter("world_origin", _vc2Centre)
 	_matGround.set_shader_parameter("snow_line", _resWorld.snow_line)
 	_resWorld.apply_thaw(_matGround)
+	_resWorld.apply_farmland(_matGround)
+	_nodBuildings.show_around(_resWorld, _objRoute, _vc2Centre, FLT_BUILDINGS)
 	_mshTrack.mesh = TrackMesh.build(_objRoute, 0.0, _objRoute.get_length() - 20.0, _vc2Centre, matBallast, matSleeper, matRail, true)
 	if _nodStation != null:
 		_nodStation.queue_free()

@@ -3,10 +3,14 @@ extends SceneTree
 ## godot --path . -s tools/screenshot.gd
 ## "-- --view=name:x:y:z:pitch:yaw" renders your own views (world position, degrees;
 ## repeatable; a negative y means "this many metres above the ground").
+## "--no-hud" leaves the HUD out (views from the fly camera never have it).
 ## "--quick" builds less detail, for a fast look.
+## "--seed=N", "--mountains=N" and "--time=N" set the world and time of day (GameSettings'
+## indexes; not saved).
 ## "--train" renders the train shots instead: "--shot=name:distance:view" for your own, where
 ## distance is metres along the line and view is chase, side, front, above, rails, station
 ## (from across the line, the train at a platform), platform (standing on the platform) or
+## town (the whole station from above, across the line) or
 ## crossing (from beside the nearest bridge or level crossing, looking at where the two
 ## tracks meet).
 
@@ -31,15 +35,25 @@ func _init() -> void:
 
 
 func _run() -> void:
+	GameSettings.setup()
+	for strArg: String in OS.get_cmdline_user_args():
+		if strArg.begins_with("--seed="):
+			GameSettings.intWorldSeed = int(strArg.trim_prefix("--seed="))
+		if strArg.begins_with("--mountains="):
+			GameSettings.intMountainType = int(strArg.trim_prefix("--mountains="))
+		if strArg.begins_with("--time="):
+			GameSettings.intTimeOfDay = int(strArg.trim_prefix("--time="))
 	var nodScene: Node = load("res://game/main.tscn").instantiate()
 	var nodLoading := nodScene.get_node_or_null("Loading") as LoadingScreen
 	if nodLoading != null:
 		nodLoading.bolShow = false # Shots of the world, not the loading screen.
 	root.add_child(nodScene)
 	var nodTerrain: NoiseTerrain = nodScene.get_node("NoiseTerrain")
+	var nodBuildings: Buildings = nodScene.get_node("Buildings")
 	var nodCamera: Camera3D = nodScene.get_node("FlyCamera")
 	nodCamera.set_process(false)
 	nodCamera.set_process_unhandled_input(false)
+	var nodHud: CanvasLayer = nodScene.get_node("HUD")
 	var bolTrain := false
 	var arrCustomTrain: Array = []
 	var strOut := "user://shots"
@@ -56,6 +70,8 @@ func _run() -> void:
 			var arrT := strArg.trim_prefix("--shot=").split(":")
 			arrCustomTrain.append([arrT[0], float(arrT[1]), arrT[2]])
 			bolTrain = true
+		if strArg == "--no-hud":
+			nodHud.visible = false
 		if strArg == "--quick":
 			nodTerrain.view_cells = 3
 			nodTerrain.max_lod = 4
@@ -63,12 +79,18 @@ func _run() -> void:
 	if not arrCustom.is_empty():
 		arrShots = arrCustom
 	DirAccess.make_dir_recursive_absolute(strOut)
+	root.disable_3d = true
 	for intI: int in 5:
 		await process_frame
 	if bolTrain:
 		await _train_shots(nodScene, arrCustomTrain if not arrCustomTrain.is_empty() else arrTrainShots, strOut)
 		quit()
 		return
+	# The ride starts in the chase view once the train is placed: then take the fly camera.
+	while not (nodScene.get_node("Train") as Train).visible:
+		await process_frame
+	nodCamera.make_current()
+	nodHud.visible = false
 	for arrShot: Array in arrShots:
 		var vc3P: Vector3 = arrShot[1]
 		var vc2O := nodTerrain.get_origin()
@@ -82,9 +104,12 @@ func _run() -> void:
 		var intStart := Time.get_ticks_msec()
 		for intI: int in 4:
 			await process_frame
-		while nodTerrain.is_loading():
+		# Nothing is drawn while the ground is built: much faster on a slow machine.
+		root.disable_3d = true
+		while nodTerrain.is_loading() or nodBuildings.is_building():
 			await process_frame
-		for intI: int in 30:
+		root.disable_3d = false
+		for intI: int in 8:
 			await process_frame
 		var imgShot := root.get_texture().get_image()
 		var strPath := "%s/%s.png" % [strOut, arrShot[0]]
@@ -97,6 +122,7 @@ func _run() -> void:
 ## camera placed round the train.
 func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 	var nodTerrain: NoiseTerrain = nodScene.get_node("NoiseTerrain")
+	var nodBuildings: Buildings = nodScene.get_node("Buildings")
 	var nodRailway: Railway = nodScene.get_node("Railway")
 	var nodTrain: Train = nodScene.get_node("Train")
 	var camChase: ChaseCamera = nodScene.get_node("ChaseCamera")
@@ -110,7 +136,9 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 		nodRailway.fltFocus = fltAt # The Railway plans ahead of this.
 		while nodRailway.objRoute.get_length() < fltAt + 3000.0:
 			await process_frame
-		nodTrain.objDrive.fltDistance = fltAt
+		while not nodTrain.visible:
+			await process_frame
+		nodTrain.place_at(-1, fltAt)
 		nodTrain.objDrive.fltSpeed = 0.0
 		nodTrain.objDrive.fltLever = 0.0
 		nodRailway.fltFocus = fltAt
@@ -146,6 +174,11 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 					else:
 						camFly.global_position = vc3Train + vc3Flat * 14.0 + vc3Out * 4.6 + Vector3.UP * 2.6
 						camFly.look_at(vc3Mid + vc3Out * 1.5 + Vector3.UP * 1.8)
+				"town":
+					var objStation := nodRailway.objRoute.station_holding(nodTrain.get_back_distance(), nodTrain.get_distance())
+					var vc3Out := vc3Side * (float(objStation.intSide) if objStation != null else 1.0)
+					camFly.global_position = vc3Mid - vc3Out * 95.0 - vc3Flat * 90.0 + Vector3.UP * 48.0
+					camFly.look_at(vc3Mid + vc3Out * 25.0 + vc3Flat * 15.0)
 				"crossing":
 					var objCross: RailCrossing = null
 					for intC: int in nodRailway.objRoute.get_crossing_count():
@@ -168,9 +201,12 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 		var intStart := Time.get_ticks_msec()
 		for intI: int in 4:
 			await process_frame
-		while nodTerrain.is_loading():
+		# Nothing is drawn while the ground is built: much faster on a slow machine.
+		root.disable_3d = true
+		while nodTerrain.is_loading() or nodBuildings.is_building():
 			await process_frame
-		for intI: int in 30:
+		root.disable_3d = false
+		for intI: int in 8:
 			await process_frame
 		var imgShot := root.get_texture().get_image()
 		var strPath := "%s/%s.png" % [strOut, arrShot[0]]

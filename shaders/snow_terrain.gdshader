@@ -5,7 +5,8 @@ shader_type spatial;
 //
 // Per-vertex values from NoiseTerrain / SnowMountainSettings:
 // COLOR.r = moisture (wind-packed to fresh powder), COLOR.g = forest cover,
-// COLOR.b = ice (frozen ponds).
+// COLOR.b = ice above 0.5 (frozen ponds), farmland below it (0.5 is
+// neither, 0.25 the farmland's outer edge, 0 well inside).
 // Rock shows on steep faces (by slope), with snow caught on its flatter ledges. Under trees
 // the snow is shaded and littered (the grass goes to dark forest floor). Ice is glassy
 // blue-grey with frost streaks. Cloud shadows and the edge stitching work as in the
@@ -18,6 +19,11 @@ shader_type spatial;
 //
 // Beside the railway, COLOR.r (moisture) drops below 0.43 (SnowMountainSettings.moisture()):
 // that band is drawn as trodden, grey snow (dirt and gravel below the snow line).
+//
+// Farmland (Farmland, game/scenery/farmland.gd): COLOR.b says which ground is farmed; the
+// fields, their crops, furrows and hedges are worked out here from the same grid and hashes
+// (farm_field() mirrors Farmland.sample(); keep the two in step), with the season's colours.
+// Above the snow line they lie under thin snow, the furrows and stubble showing through.
 //
 // Over tunnel portals the ground is cut away (tunnel_cutout.gdshaderinc, from TerrainTunnel).
 //
@@ -98,6 +104,26 @@ uniform float ice_roughness : hint_range(0.0, 1.0) = 0.22;
 uniform float forest_floor_strength : hint_range(0.0, 1.0) = 0.6;
 group_uniforms;
 
+group_uniforms farmland; // Set by Farmland.apply().
+uniform float farm_angle = 0.0;
+uniform int farm_seed_mix = 0;
+uniform float farm_warp = 28.0;
+uniform vec4 farm_warp_phase = vec4(0.0);
+uniform vec4 farm_warp_freq = vec4(0.0011, 0.0023, 0.0013, 0.0019);
+uniform vec4 farm_grid = vec4(170.0, 95.0, 200.0, 0.35); // Column width, row min, row max, split share.
+uniform vec4 farm_shares = vec4(0.3, 0.5, 0.07, 4.0); // Tree-lined edges, hedges, woods, tree strip half-width.
+uniform vec3 farm_pasture_a : source_color = vec3(0.43, 0.45, 0.28);
+uniform vec3 farm_pasture_b : source_color = vec3(0.53, 0.52, 0.34);
+uniform vec3 farm_roots : source_color = vec3(0.27, 0.36, 0.2);
+uniform vec3 farm_stubble : source_color = vec3(0.66, 0.57, 0.36);
+uniform vec3 farm_ploughed : source_color = vec3(0.35, 0.26, 0.19);
+uniform vec3 farm_young_crop : source_color = vec3(0.38, 0.48, 0.24);
+uniform vec3 farm_hedge : source_color = vec3(0.2, 0.17, 0.13);
+uniform float farm_edge_reach = 8.0; // Metres from the outer edge that COLOR.b covers.
+// How much of a ploughed or stubble field shows through the snow.
+uniform float farm_show_through : hint_range(0.0, 1.0) = 0.85;
+group_uniforms;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float sun_shade;
@@ -144,6 +170,101 @@ float thaw_amount(vec2 world_xz) {
 	return smoothstep(thaw_start, thaw_start + 0.08, n);
 }
 
+// 0 to 1 from three integers and the seed, as Farmland._h01().
+float farm_h01(int a, int b, int c) {
+	uint h = uint(a) * 374761393u + uint(b) * 668265263u + uint(c) * 1274126177u + uint(farm_seed_mix);
+	h = (h ^ (h >> 13u)) * 1103515245u;
+	h = (h ^ (h >> 16u)) * 1540483477u;
+	h ^= h >> 15u;
+	return float(h >> 8u) / 16777216.0;
+}
+
+vec2 farm_to_grid(vec2 w) {
+	float c = cos(farm_angle);
+	float s = sin(farm_angle);
+	return vec2(
+		w.x * c + w.y * s + farm_warp * (sin(w.y * farm_warp_freq.x + farm_warp_phase.x) + 0.4 * sin(w.x * farm_warp_freq.y + farm_warp_phase.y)),
+		-w.x * s + w.y * c + farm_warp * (sin(w.x * farm_warp_freq.z + farm_warp_phase.z) + 0.4 * sin(w.y * farm_warp_freq.w + farm_warp_phase.w)));
+}
+
+float farm_column_edge(int i) {
+	return (float(i) + (farm_h01(i, 0, 1) - 0.5) * 0.5) * farm_grid.x;
+}
+
+float farm_row_edge(int i, int j, float row, float off) {
+	return (float(j) + off + (farm_h01(i, j, 4) - 0.5) * 0.5) * row;
+}
+
+// As Farmland.sample(), for ground known to be farmed: (field kind, metres to the nearest
+// edge, what stands on it: 0 nothing, 1 hedge, 2 trees; the field's shade).
+vec4 farm_field(vec2 p) {
+	int i = int(floor(p.x / farm_grid.x));
+	if (p.x < farm_column_edge(i)) {
+		i -= 1;
+	} else if (p.x >= farm_column_edge(i + 1)) {
+		i += 1;
+	}
+	float left = farm_column_edge(i);
+	float right = farm_column_edge(i + 1);
+	float row = mix(farm_grid.y, farm_grid.z, farm_h01(i, 0, 2));
+	float off = farm_h01(i, 0, 3);
+	int j = int(floor(p.y / row - off));
+	if (p.y < farm_row_edge(i, j, row, off)) {
+		j -= 1;
+	} else if (p.y >= farm_row_edge(i, j + 1, row, off)) {
+		j += 1;
+	}
+	float left_hash = farm_h01(i, 0, 7);
+	float right_hash = farm_h01(i + 1, 0, 7);
+	int k = 0;
+	if (farm_h01(i, j, 5) < farm_grid.w) {
+		float mid = mix(left, right, 0.4 + 0.2 * farm_h01(i, j, 6));
+		if (p.x >= mid) {
+			k = 1;
+			left = mid;
+			left_hash = farm_h01(i, j, 9);
+		} else {
+			right = mid;
+			right_hash = farm_h01(i, j, 9);
+		}
+	}
+	float r = farm_h01(i, j * 2 + k, 10);
+	float kind = 6.0;
+	if (r >= farm_shares.z) {
+		float t = (r - farm_shares.z) / (1.0 - farm_shares.z);
+		kind = t < 0.4 ? 0.0 : (t < 0.47 ? 1.0 : (t < 0.64 ? 2.0 : (t < 0.82 ? 3.0 : (t < 0.94 ? 4.0 : 5.0))));
+	}
+	float e = p.x - left;
+	float edge_hash = left_hash;
+	if (right - p.x < e) {
+		e = right - p.x;
+		edge_hash = right_hash;
+	}
+	float to_row = p.y - farm_row_edge(i, j, row, off);
+	if (to_row < e) {
+		e = to_row;
+		edge_hash = farm_h01(i, j, 8);
+	}
+	to_row = farm_row_edge(i, j + 1, row, off) - p.y;
+	if (to_row < e) {
+		e = to_row;
+		edge_hash = farm_h01(i, j + 1, 8);
+	}
+	float edge = edge_hash < farm_shares.x ? 2.0 : (edge_hash < farm_shares.x + farm_shares.y ? 1.0 : 0.0);
+	return vec4(kind, e, edge, farm_h01(i, j * 2 + k, 11));
+}
+
+// Share of a pixel `pw` metres across, `e` metres from an edge, covered by a strip reaching
+// `halfw` either side of it.
+float farm_strip(float e, float halfw, float pw) {
+	return clamp((min(e + pw * 0.5, halfw) - max(e - pw * 0.5, -halfw)) / pw, 0.0, 1.0);
+}
+
+// Rows `period` metres apart, 0 to 1, evening out before they shimmer (`pw`: a pixel, m).
+float farm_rows(float x, float period, float pw) {
+	return mix(0.5 + 0.5 * sin(x * TAU / period), 0.5, smoothstep(0.2, 0.5, pw / period));
+}
+
 // Noise read from three sides and blended by the normal, so steep faces are not streaked.
 float tri_noise(vec3 p, vec3 n, float scale) {
 	vec3 w = pow(abs(n), vec3(4.0));
@@ -177,7 +298,13 @@ void fragment() {
 	float trodden = (1.0 - smoothstep(trodden_moisture, 0.43, COLOR.r)) * smoothstep(trodden_fade_distance, trodden_fade_distance * 0.6, dist);
 	float moist = max(COLOR.r, 0.45) + (n_big - 0.5) * 0.12;
 	float forest = COLOR.g;
-	float ice = clamp(COLOR.b, 0.0, 1.0);
+	float ice = clamp(COLOR.b * 2.0 - 1.0, 0.0, 1.0);
+	// Metres into the farmland from its outer edge (negative outside), and the share of the
+	// pixel inside it.
+	float farm_in = (0.25 - COLOR.b) * 4.0 * farm_edge_reach;
+	vec2 farm_w = fwidth(world_pos.xz);
+	float farm_pw = max(max(farm_w.x, farm_w.y), 0.01);
+	float farmed = clamp(farm_in / farm_pw + 0.5, 0.0, 1.0);
 	float h = world_pos.y;
 	float slope = 1.0 - n.y;
 
@@ -204,7 +331,7 @@ void fragment() {
 	grass = mix(grass, stones, smoothstep(0.62, 0.72, n_fine * 0.5 + n_mid * 0.5 + (grass_rockiness - 0.5) * 0.3));
 
 	// Forest: shaded snow or dark floor under the trees, the canopy colour as trees thin out.
-	float trees_here = pow(clamp(forest, 0.0, 1.0), 0.6);
+	float trees_here = pow(clamp(forest, 0.0, 1.0), 0.6) * (1.0 - farmed);
 	float canopy = trees_here * (1.0 - tree_drawn_share(tree_metric(world_pos)));
 	snow = mix(snow, snow_forest_floor_color * (0.85 + 0.3 * n_mid), trees_here * forest_floor_strength);
 	snow = mix(snow, snow_canopy_color * (0.75 + 0.5 * n_mid), canopy * 0.85);
@@ -212,6 +339,51 @@ void fragment() {
 	grass = mix(grass, grass_canopy_color * (0.7 + 0.6 * n_mid), canopy * 0.9);
 
 	vec3 colour = mix(grass, snow, snowy);
+	// Farmland: the crop, and how much of it shows through the snow. A hedge on the outer edge
+	// reaches a little outside.
+	if (farm_in > -3.0) {
+		vec2 farm_p = farm_to_grid(world_pos.xz + world_origin);
+		vec4 f = farm_field(farm_p);
+		vec3 crop = mix(farm_pasture_a, farm_pasture_b, f.w);
+		float through = 0.05; // Pasture and mown grass: white over.
+		if (f.x > 5.5) { // A little wood: its floor, or its canopy where the trees thin out.
+			float drawn = tree_drawn_share(tree_metric(world_pos));
+			crop = mix(grass_canopy_color, grass_forest_floor_color, drawn);
+			through = 0.75;
+		} else if (f.x > 4.5) {
+			crop *= 0.9 + 0.2 * farm_rows(farm_p.x, 12.0, farm_pw);
+		} else if (f.x > 3.5) {
+			float rows = farm_rows(farm_p.x, 1.2, farm_pw);
+			crop = farm_young_crop * (0.8 + 0.3 * rows);
+			through = farm_show_through * (0.1 + 0.6 * rows);
+		} else if (f.x > 2.5) {
+			float rows = farm_rows(farm_p.x, 1.6, farm_pw);
+			crop = farm_ploughed * (0.75 + 0.4 * rows);
+			through = farm_show_through * smoothstep(0.1, 0.9, rows);
+		} else if (f.x > 1.5) {
+			float rows = farm_rows(farm_p.x, 0.9, farm_pw);
+			crop = farm_stubble * (0.85 + 0.25 * rows);
+			through = farm_show_through * (0.25 + 0.6 * rows);
+		} else if (f.x > 0.5) {
+			crop = farm_roots * (0.75 + 0.5 * n_fine);
+			through = farm_show_through * 0.8 * smoothstep(0.35, 0.65, n_fine);
+		}
+		crop *= (0.85 + 0.3 * n_mid) * (0.92 + 0.16 * f.w);
+		// Deeper drifts here and there hide the rows.
+		through *= mix(0.35, 1.0, smoothstep(0.7, 0.4, n_mid));
+		vec3 field = mix(crop, mix(snow, crop, through), snowy);
+		colour = mix(colour, field, farmed);
+		if (f.z > 0.5) {
+			// The hedge, or the bare hedge bank under a line of trees, with snow along its top.
+			vec3 hedge = farm_hedge * (0.7 + 0.6 * n_fine);
+			hedge = mix(hedge, snow, snowy * 0.3 * smoothstep(0.3, 0.75, n_fine));
+			colour = mix(colour, hedge, farm_strip(f.y, 1.1 + n_fine * 0.6, farm_pw) * smoothstep(-3.0, -2.0, farm_in) * (1.0 - trodden));
+		}
+		if (f.z > 1.5) {
+			vec3 under = mix(mix(grass_canopy_color, snow_canopy_color, snowy), colour, tree_drawn_share(tree_metric(world_pos)));
+			colour = mix(colour, under, farm_strip(f.y, farm_shares.w, farm_pw) * farmed);
+		}
+	}
 	vec3 trod = mix(trodden_ground_color, trodden_snow_color, snowy) * (0.86 + 0.18 * n_fine + 0.08 * n_mid);
 	colour = mix(colour, trod, trodden * trodden_strength);
 

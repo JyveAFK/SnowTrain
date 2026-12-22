@@ -174,6 +174,28 @@ From the first build (the world on its own):
 ![Below the snow line: patchy grass, tree clumps, a frozen pond](docs/below_up.jpg)
 ![From above](docs/overview.jpg)
 
+## Farmland and buildings (`game/scenery/`)
+
+![A village station at blue dusk](docs/village_dusk.jpg)
+![A farm beside the line](docs/farm_from_train.jpg)
+![Winter fields from above](docs/winter_fields.jpg)
+
+**Farmland** lies on the flat valley floors, on about three seeds in four and only where the
+land suits: ploughed earth, stubble, young crops, roots, pasture and little woods, with
+hedges and lines of trees between. Above the snow line the furrows show through thin snow.
+`enmSeason` in `mountains.tres` sets the look (winter, or summer to try); `bolFarmland` and
+`bolBuildings` turn them off.
+
+**Buildings**: cottages, farmsteads and the odd hamlet, mostly well away from the line and
+now and then close to it. The same seed always has the same ones. Roofs are white above the
+snow line, and windows light up at dusk and at night. About one station in seven is a **big
+station**, with a clock tower that tells the game's time and, where there is room, houses
+and a chapel. Each stands on a stone plinth; the ground isn't changed for it.
+
+Your own models replace them through ModelOverride: `building/cottage`, `house`, `farmhouse`,
+`barn`, `shed`, `silo`, `chapel` and `clock_tower` (all `building/...`). Sizes, windows that
+glow and clock hands are described at the top of `tools/build_buildings.gd`.
+
 ## The choices (`game/settings/game_settings.gd`)
 
 `GameSettings` holds the choices (static values, no autoload) and the tables behind them:
@@ -219,6 +241,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `NoiseTerrain` | The streamed ground and trees (the NoiseTerrain addon). `settings` is `game/mountains.tres`, `terrain_material` uses `shaders/snow_terrain.gdshader`, `tree_mesh` is the snowy conifer, water is off. |
 | `NoiseTerrainSky` | Cloud height (4200 m, above the peaks), coverage and cloud shadows. Points at the WorldEnvironment; never creates or changes the Environment. |
 | `Railway` | The line (`game/railway.gd`): plans it, has the ground levelled under it, lays the track. Route settings (seed, steepest grade, tightest curve, how far ahead to plan) and the ballast, sleeper and rail materials are on it. |
+| `Buildings` | Draws the buildings near the camera (`game/scenery/buildings.gd`), a little each frame; how far away they show is on it. |
 | `Train` | The train (`game/train.gd`): driving settings (top speed, weight, pull, power, brakes, where it starts). Its children are the cars, loco first: `Loco` (`game/loco.tscn`) and `Carriage1` to `3` (`game/carriage.tscn`). Add or remove carriages here. The loco's `Smoke` node (`game/engine_smoke.gd`) has the puff size, life, colours, breeze and how it answers the lever. |
 | `ChaseCamera` | The Camera3D you start with (`game/chase_camera.gd`): distance, height, how tightly it follows. |
 | `FlyCamera` | The free camera (`game/fly_camera.gd`), for looking round; C swaps to it. |
@@ -404,6 +427,10 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   decks, never running close beside earlier line), and drives a train along it
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
   --verbose --every=500` for a profile along the line.
+- `scenery_check.gd`: farmland and buildings for several seeds: same seed, same sites; trees keep
+  off fields and buildings; nothing on the track; big stations have their clock tower; every
+  building id has a model (`-- --km=12 --seeds=1,2,3 --mountains=1`).
+- `build_buildings.gd`: rebuilds the building placeholders in `game/scenery/placeholders/`.
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned
   before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails.
 - `camera_check.gd`: C cycles chase -> front -> rear -> fly -> chase; the chase view swung right
@@ -413,7 +440,7 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   backs out, drives on, and through a passing loop (`-- --seed=3 --km=40 --route-only`).
 - `frame_time_check.gd`: how long the line planning and building take per frame: the route
   part times the planner's look-ahead and commit and each track chunk; the scene part drives
-  at 8x speed and fails if `Railway._process` goes over the budget (`-- --seed=3 --km=60
+  at 8x speed and fails if `Railway._process` or `Buildings._process` goes over the budget (`-- --seed=3 --km=60
   --budget-ms=8 --seconds=90 --speed-up=8 --route-only`).
 - `arrival_check.gd`: the arrival scene in the main scene, with its own save file: plays at
   the first call (platform camera, HUD hidden, levers held, people walk, all aboard, saved,
@@ -450,7 +477,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `screenshot.gd` (needs a display, not headless): test shots to `user://shots`;
   `-- --view=name:x:y:z:pitch:yaw` for your own (negative y = metres above the ground),
   `--quick` for less detail, `--train` for the train shots above, `--shot=name:metres:view`
-  for your own (view: chase, side, front, above, rails, station, platform, crossing).
+  for your own (view: chase, side, front, above, rails, station, platform, town,
+  crossing), `--seed=N --mountains=N --time=N` for the world, `--no-hud`.
 - The checks that load the main scene never write your saved journey.
 
 ## Credits
