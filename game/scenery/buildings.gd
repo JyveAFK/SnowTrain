@@ -63,6 +63,7 @@ var vc2Origin := Vector2.ZERO
 var _dicShown := {} # Vector2i square, or int station index -> Node3D of the site
 var _arrTodo: Array[Array] = [] # [site Node3D, item Dictionary] still to put up, nearest site first.
 var _intStations := 0 # Stations already looked at for a village.
+var _objVillageRoute: RailRoute # The route they are on.
 var _fltWait := 0.0
 var _bolAllSeen := false # The last look round got through every square in reach.
 ## Longest main-thread time spent in one frame (ms), for the frame-time check.
@@ -160,6 +161,18 @@ func is_building() -> bool:
 ## Picks the villages of big stations as the line past them is laid (km ahead of the train, so
 ## their trees are cleared before that ground is drawn close up).
 func _find_villages() -> void:
+	if objRoute != _objVillageRoute:
+		# The other side of a fork: other stations from its points on.
+		var intSame := 0
+		while _objVillageRoute != null and intSame < _intStations and intSame < objRoute.get_station_count() \
+				and _objVillageRoute.get_station(intSame) == objRoute.get_station(intSame):
+			intSame += 1
+		for intStation: int in range(intSame, _intStations):
+			resWorld.objSites.drop_village(intStation)
+			if _dicShown.has(intStation):
+				_take_down(intStation)
+		_intStations = intSame
+		_objVillageRoute = objRoute
 	while _intStations < objRoute.get_station_count():
 		var objStation := objRoute.get_station(_intStations)
 		if objRoute.get_length() < BuildingSites.village_ready_at(objStation):
@@ -227,7 +240,7 @@ func _clear_of_line(varKey: Variant, dicSite: Dictionary) -> bool:
 	if varKey is int:
 		return true
 	var vc2At: Vector2 = dicSite.at
-	var fltLine := objRoute.track_query(vc2At.x, vc2At.y).x
+	var fltLine := _track_distance(vc2At)
 	if fltLine < float(dicSite.radius) + BuildingSites.FLT_TRACK_ROOM:
 		return false
 	if fltLine < FLT_NEAR_LINE and float(dicSite.near) > FLT_NEAR_KEEP:
@@ -237,6 +250,13 @@ func _clear_of_line(varKey: Variant, dicSite: Dictionary) -> bool:
 		if not dicVillage.is_empty() and vc2At.distance_to(dicVillage.at) < float(dicVillage.radius) + float(dicSite.radius):
 			return false
 	return true
+
+
+## Metres to the nearest track, on either side of a fork.
+func _track_distance(vc2At: Vector2) -> float:
+	if resWorld.objGround != null:
+		return resWorld.objGround.track_distance(vc2At.x, vc2At.y)
+	return objRoute.track_query(vc2At.x, vc2At.y).x
 
 
 func _take_down(varKey: Variant) -> void:
@@ -280,7 +300,7 @@ func _build(nodSite: Node3D, dicItem: Dictionary) -> void:
 			var vc3Local := aabbFoot.position + aabbFoot.size * Vector3(float(intX) * 0.5, 0.0, float(intZ) * 0.5)
 			var vc3P := basTurn * (vc3Local * fltScale)
 			var vc2P := vc2At + Vector2(vc3P.x, vc3P.z)
-			if objRoute.track_query(vc2P.x, vc2P.y).x < BuildingSites.FLT_TRACK_ROOM * 0.8:
+			if _track_distance(vc2P) < BuildingSites.FLT_TRACK_ROOM * 0.8:
 				return
 			var fltH := resWorld.height(vc2P.x, vc2P.y)
 			fltLow = minf(fltLow, fltH)

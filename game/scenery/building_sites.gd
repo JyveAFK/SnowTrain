@@ -264,6 +264,12 @@ func add_village(objRoute: RailRoute, objStation: RailStation) -> void:
 	print("[BuildingSites] %s is a big station: clock tower and %d buildings" % [objStation.strName, arrItems.size() - 1])
 
 
+## Forgets a village not to be there after all (the train took the other side of a fork): its
+## station is somewhere else now. Trees stay off where it was.
+func drop_village(intStation: int) -> void:
+	_dicVillages.erase(intStation)
+
+
 ## How far the line must be laid before add_village() (the ground beside the station is
 ## shaped by the line up to RailRoute.FLT_REACH past it).
 static func village_ready_at(objStation: RailStation) -> float:
@@ -283,7 +289,7 @@ func _village_spot_ok(resWorld: SnowMountainSettings, objRoute: RailRoute, vc2At
 	for dicOther: Dictionary in arrItems:
 		if vc2At.distance_to(dicOther.at) < fltHalf + (15.0 if dicOther.id == STR_CHAPEL else 10.5):
 			return false
-	if objRoute.track_query(vc2At.x, vc2At.y).x < fltHalf + FLT_TRACK_ROOM:
+	if (resWorld.objGround.track_distance(vc2At.x, vc2At.y) if resWorld.objGround != null else objRoute.track_query(vc2At.x, vc2At.y).x) < fltHalf + FLT_TRACK_ROOM:
 		return false
 	if resWorld.pond_amount(vc2At.x, vc2At.y, resWorld.valley_side(vc2At.x, vc2At.y)) > 0.0:
 		return false

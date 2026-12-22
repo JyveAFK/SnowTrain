@@ -86,9 +86,13 @@ func _gui_input(evtInput: InputEvent) -> void:
 func side_name(intSide: int) -> String:
 	if _dicPoints.is_empty():
 		return ""
+	var objBranch: RailBranch = _dicPoints.branch
+	if objBranch.is_open():
+		return "Left valley" if intSide < 0 else "Right valley"
 	if intSide != int(_dicPoints.branch_side):
 		return "Straight on"
-	var objBranch: RailBranch = _dicPoints.branch
+	if objBranch.enmKind == RailBranch.Kind.SPUR:
+		return "Spur to %s" % objBranch.objSpurStation.strName
 	if objBranch.intStation >= 0:
 		var strName := RailStation.make_name(nodTrain.nodRailway.objRoute.intSeed, objBranch.intStation)
 		return ("Loop through %s" if objBranch.enmKind == RailBranch.Kind.LOOP else "Siding to %s") % strName

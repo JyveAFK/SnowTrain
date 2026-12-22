@@ -37,6 +37,7 @@ var bolInRide := false
 ## The ride's seed and type of mountains (bolInRide), to tell whether they were changed.
 var intRideSeed := 0
 var intRideMountains := 0
+var enmRideShape := RailLine.Shape.ENDLESS
 ## In the ride: the name of the last station called at (the Back to button).
 var strBackTo := "the last station"
 
@@ -48,6 +49,7 @@ var _optTime: OptionButton
 var _btnDrive: Button
 var _btnContinue: Button
 var _chkRealTime: CheckBox
+var _lblLine: Label
 var _bolSureRestart := false
 var _dicSave := {}
 var _bolSureNew := false
@@ -61,7 +63,7 @@ func _ready() -> void:
 	_pnlMenu = Ui.card(self, 0.78)
 	var vbxMenu := _pnlMenu.get_child(0) as VBoxContainer
 	vbxMenu.add_child(Ui.title("Paused" if bolInRide else "SnowTrain", 54))
-	var lblSub := Ui.text("A little train, an endless line, snowy mountains all round.", 20)
+	var lblSub := Ui.text("A little train, a long line, snowy mountains all round.", 20)
 	lblSub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbxMenu.add_child(lblSub)
 
@@ -96,6 +98,9 @@ func _ready() -> void:
 	hbxSeed.add_child(_spnSeed)
 	hbxSeed.add_child(Ui.button("Random", func() -> void: _spnSeed.value = randi() % 100000))
 	vbxMenu.add_child(Ui.row("Seed", hbxSeed, 160.0))
+	_lblLine = Ui.text("", 17)
+	vbxMenu.add_child(Ui.row("Line", _lblLine, 160.0))
+	_show_line()
 	_optMountains = Ui.options(GameSettings.ARR_MOUNTAIN_NAMES, GameSettings.intMountainType,
 			func(intI: int) -> void:
 				GameSettings.intMountainType = intI
@@ -168,7 +173,17 @@ func world_changed() -> bool:
 	return bolInRide and (GameSettings.intWorldSeed != intRideSeed or GameSettings.intMountainType != intRideMountains)
 
 
+## Says what kind of line the seed gives.
+func _show_line() -> void:
+	# (In the ride, the ride's own: an old journey can be on an endless line whatever its seed gives now.)
+	var enmShape := GameSettings.line_shape()
+	if bolInRide and not world_changed():
+		enmShape = enmRideShape
+	_lblLine.text = RailLine.ARR_SHAPE_NAMES[enmShape]
+
+
 func _world_changed() -> void:
+	_show_line()
 	if not bolInRide:
 		return
 	_bolSureRestart = false
@@ -211,6 +226,7 @@ func _describe_save() -> String:
 ## Shows the current GameSettings choices (after they were changed from code).
 func refresh() -> void:
 	_spnSeed.set_value_no_signal(GameSettings.intWorldSeed)
+	_show_line()
 	_optMountains.selected = GameSettings.intMountainType
 	_optTime.selected = GameSettings.intTimeOfDay
 	_chkRealTime.set_pressed_no_signal(GameSettings.bolRealTime)

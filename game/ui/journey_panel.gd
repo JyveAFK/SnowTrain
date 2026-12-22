@@ -147,6 +147,8 @@ func describe() -> Array[String]:
 func _no_station_hint(objTrain: Train) -> String:
 	if objTrain.get_lead_track() >= 0 and objTrain.get_direction() > 0:
 		return "Buffer stop ahead: stop, press F and back out to the main line"
+	if nodJourney.nodRailway.objRoute.is_finished():
+		return "The line ends here: stop and press F to go back the other way"
 	return "Stop and press F to change direction"
 
 
@@ -161,10 +163,9 @@ func _fit_hint(objTrain: Train) -> Array[String]:
 	var fltBack: float = arrSpan[1]
 	var fltFront: float = arrSpan[2]
 	var objRoute := nodJourney.nodRailway.objRoute
-	for intI: int in objRoute.get_station_count():
-		var objStation := objRoute.get_station(intI)
+	for objStation: RailStation in objRoute.get_all_stations():
 		if objStation.fltStart > fltFront:
-			break
+			continue
 		if objStation.fltEnd < fltBack or objStation.intBranch != intTrack:
 			continue
 		var intDirection := objTrain.get_direction()
@@ -192,6 +193,8 @@ func _next_stop(objTrain: Train, intDirection: int) -> String:
 	if dicNext.is_empty():
 		if objTrain.get_lead_track() >= 0 and intDirection > 0:
 			return "Journey saved   ·   press F and back out to the main line"
+		if nodJourney.nodRailway.objRoute.is_finished():
+			return "The line ends here: press F to go back the other way   ·   journey saved"
 		return "No more stations this way: press F to change direction" if intDirection < 0 else "Journey saved"
 	var objNext: RailStation = dicNext.station
 	return "Next stop: %s, %s %s (%s platform)   ·   journey saved" % [objNext.strName, _distance(dicNext.distance),

@@ -66,6 +66,26 @@ func cover(fltLow: float, fltHigh: float) -> void:
 	while arrPieces.size() > 1 and arrPieces[-1].p0 > fltHigh + FLT_KEEP:
 		arrPieces.pop_back()
 		bolDeadHigh = false
+	_end_at_points(fltLow, fltHigh)
+
+
+## A piece laid in one go past points it only meets from the far side (backing over a siding's,
+## say) has no end there: gives it one once the train is wholly before them again, so they can be
+## picked.
+func _end_at_points(fltLow: float, fltHigh: float) -> void:
+	var dicTop := arrPieces[-1]
+	if fltHigh > float(dicTop.p0) and fltHigh < float(dicTop.p1):
+		var fltEnd := fltHigh + objRoute.piece_extent(dicTop.track, _s_at(dicTop, fltHigh), dicTop.dir)
+		if fltEnd < float(dicTop.p1) - 0.01:
+			dicTop.p1 = fltEnd
+			bolDeadHigh = false
+	var dicBottom := arrPieces[0]
+	if fltLow > float(dicBottom.p0) and fltLow < float(dicBottom.p1):
+		var fltStart := fltLow - objRoute.piece_extent(dicBottom.track, _s_at(dicBottom, fltLow), -int(dicBottom.dir))
+		if fltStart > float(dicBottom.p0) + 0.01:
+			dicBottom.s0 = _s_at(dicBottom, fltStart)
+			dicBottom.p0 = fltStart
+			bolDeadLow = false
 
 
 ## Drops the pieces wholly outside fltLow to fltHigh (the train itself), so the path is laid
@@ -118,6 +138,11 @@ func main_distance(fltP: float) -> float:
 	return objRoute.main_distance(dicPiece.track, _s_at(dicPiece, fltP))
 
 
+## The way the track at p runs: 1 when its distance grows with p.
+func track_dir(fltP: float) -> int:
+	return int(_piece_at(fltP).dir)
+
+
 ## When fltLow to fltHigh is all on one track: [track, lower, higher] in main-line distances
 ## (beside the main line on a branch). Else [].
 func span(fltLow: float, fltHigh: float) -> Array:
@@ -126,9 +151,16 @@ func span(fltLow: float, fltHigh: float) -> Array:
 	if int(dicA.track) != int(dicB.track):
 		return []
 	# Same track: it must also not have left it in between (a loop and back).
+	var fltEnds := INF
 	for dicPiece: Dictionary in arrPieces:
-		if dicPiece.p1 > fltLow and dicPiece.p0 < fltHigh and int(dicPiece.track) != int(dicA.track):
+		if dicPiece.p1 <= fltLow or dicPiece.p0 >= fltHigh:
+			continue
+		if int(dicPiece.track) != int(dicA.track):
 			return []
+		# Nor be across the place where a closed line's distances start again.
+		if fltEnds != INF and absf(float(dicPiece.s0) - fltEnds) > 1.0:
+			return []
+		fltEnds = _s_at(dicPiece, dicPiece.p1)
 	var fltA := objRoute.main_distance(dicA.track, _s_at(dicA, fltLow))
 	var fltB := objRoute.main_distance(dicB.track, _s_at(dicB, fltHigh))
 	return [int(dicA.track), minf(fltA, fltB), maxf(fltA, fltB)]

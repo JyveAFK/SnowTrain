@@ -212,7 +212,7 @@ func get_next_stop(fltReach: float = 15000.0, objSkip: RailStation = null) -> Di
 		# Passed points for a siding station without taking them: it's still the next stop
 		# if nothing nearer comes first.
 		# (Going backwards, a station loop's points are where it comes back in.)
-		if vc2iKey.x >= 0 and intTrack < 0:
+		if vc2iKey.x >= 0 and vc2iKey.x < RailBranch.INT_SPUR_BASE and intTrack < 0:
 			var objSide := objRoute.get_branch(vc2iKey.x)
 			var objThere := objRoute.get_station(objSide.intStation)
 			if objThere != null and objThere != objSkip:
@@ -324,6 +324,7 @@ func _physics_process(fltDelta: float) -> void:
 	var fltMoved := objDrive.fltDistance - fltBefore
 	_lay_path()
 	_reset_points_behind()
+	_follow_fork()
 	nodRailway.fltFocus = get_main_distance()
 	_place_cars(fltMoved)
 
@@ -348,6 +349,28 @@ func _reset_points_behind() -> void:
 		# Forget the way back in behind the train: from here on it goes as the points are set.
 		objPath.trim_to(get_back_distance(), objDrive.fltDistance)
 		_lay_path()
+
+
+## Valley forks: once the whole train is on the other side of one not decided yet, that side is
+## the line; and once it has passed the first station there, the side it left is cut.
+func _follow_fork() -> void:
+	var objFork := nodRailway.objLine.get_open_fork()
+	if objFork == null:
+		return
+	var arrSpan := get_track_span()
+	if arrSpan.is_empty():
+		return
+	if int(arrSpan[0]) == objFork.get_number():
+		var fltFront := objPath.main_distance(objDrive.fltDistance)
+		var intDir := objPath.track_dir(objDrive.fltDistance)
+		nodRailway.change_side()
+		objPath.objRoute = nodRailway.objRoute
+		objPath.reset(-1, fltFront, intDir, objDrive.fltDistance)
+		_intLastBranch = -1
+		_lay_path()
+		points_set.emit(Vector2i(objFork.get_number(), 0), false)
+	elif int(arrSpan[0]) < 0:
+		nodRailway.settle_fork(arrSpan[1])
 
 
 ## Lays the path round the train (further ahead of whichever end leads) and sets the drive's

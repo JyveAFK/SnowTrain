@@ -91,15 +91,20 @@ func _enter_tree() -> void:
 		if nodRailway != null:
 			nodRailway.intPlanToStation = intStation
 			nodRailway.dicLine = dicSave.get("line", {}) as Dictionary
+			# (Journeys from before there were other kinds of line are on endless ones.)
+			nodRailway.enmShape = clampi(int(dicSave.get("shape", 0)), 0, RailLine.Shape.size() - 1) as RailLine.Shape
 		if nodTrain != null:
 			nodTrain.intStartStation = intStation
 			nodTrain.intStartDirection = -1 if int(dicSave.get("direction", 1)) < 0 else 1
 		print("[SnowTrain] carrying on from station %d" % intStation)
+	elif nodRailway != null:
+		nodRailway.enmShape = GameSettings.line_shape()
 	if nodJourney != null:
 		nodJourney.dicStart = dicSave
 	if nodTerrain != null and nodTerrain.settings is SnowMountainSettings:
 		var resWorld := (nodTerrain.settings as SnowMountainSettings).duplicate(true) as SnowMountainSettings
 		GameSettings.configure_world(resWorld)
+		resWorld.bolLake = nodRailway != null and nodRailway.enmShape == RailLine.Shape.LAKE_LOOP
 		nodTerrain.settings = resWorld
 		resWorld.apply_thaw(nodTerrain.terrain_material as ShaderMaterial)
 		nodTerrain.view_cells = GameSettings.ARR_DETAIL_VIEW_CELLS[GameSettings.intDetail]
@@ -109,7 +114,7 @@ func _enter_tree() -> void:
 	_intRideMountains = GameSettings.intMountainType
 	_start_time_of_day()
 	_apply_options()
-	print("[SnowTrain] seed %d, %s, %s%s" % [GameSettings.intWorldSeed,
+	print("[SnowTrain] %s, seed %d, %s, %s%s" % [RailLine.ARR_SHAPE_NAMES[nodRailway.enmShape] if nodRailway != null else "no line", GameSettings.intWorldSeed,
 		GameSettings.ARR_MOUNTAIN_NAMES[GameSettings.intMountainType].get_slice(":", 0),
 		GameSettings.ARR_TIME_NAMES[GameSettings.intTimeOfDay].get_slice(":", 0), ", real time" if GameSettings.bolRealTime else ""])
 
@@ -260,6 +265,8 @@ func _open_menu() -> void:
 	nodMenu.bolInRide = true
 	nodMenu.intRideSeed = _intRideSeed
 	nodMenu.intRideMountains = _intRideMountains
+	if nodRailway != null:
+		nodMenu.enmRideShape = nodRailway.enmShape
 	nodMenu.strBackTo = _last_station_name()
 	nodLayer.add_child(nodMenu)
 	var pnlScore := ScoreCard.make(nodJourney, nodTrain)

@@ -11,6 +11,9 @@ extends RefCounted
 ## Now and then a station is a big one (is_big()): it has a clock tower in its yard and houses
 ## round it (BuildingSites.add_village()).
 ##
+## A valley spur's station (is_cargo_only()) only has parcels waiting. Which side of a fork is the
+## spur can change until the fork is decided: put_on_line() and put_on_spur() renumber it.
+##
 ## Drop it in: you don't; RailRoute makes them (get_station(), station_ahead()). The Station
 ## node draws one, the Journey node stops at them.
 
@@ -43,6 +46,11 @@ var fltTrackOffset := 0.0
 var intLengthKind := 0
 
 
+## The numbers of the stations parcels waiting here go to, when it isn't simply the next ones
+## along the line (a spur's station: the ones around the fork).
+var arrCargoTo: Array[int] = []
+
+
 ## Where the front of the train should stop (the stop board), travelling in intDirection
 ## (1 forwards, -1 backwards). Backwards, the front is the end of the train furthest back.
 func stop_at(intDirection: int) -> float:
@@ -70,10 +78,34 @@ func is_siding() -> bool:
 	return intBranch >= 0
 
 
+## True for the one station on a valley spur: parcels only, never passengers.
+func is_cargo_only() -> bool:
+	return intIndex >= RailBranch.INT_SPUR_BASE
+
+
+## Makes it station intNumber on the main line of its route.
+func put_on_line(intSeed: int, intNumber: int) -> void:
+	intIndex = intNumber
+	strName = make_name(intSeed, intNumber)
+	intBranch = -1
+	fltTrackOffset = 0.0
+	arrCargoTo = []
+
+
+## Makes it the cargo station of the spur intSpur, which leaves the main line at fltJoinAt
+## after station intAfter.
+func put_on_spur(intSeed: int, intSpur: int, fltJoinAt: float, intAfter: int) -> void:
+	intIndex = intSpur
+	strName = make_name(intSeed, intSpur)
+	intBranch = intSpur
+	fltTrackOffset = fltJoinAt
+	arrCargoTo = [intAfter, intAfter + 1, intAfter + 1, intAfter + 2]
+
+
 ## True for the rare station with a clock tower and houses round it; seeded, so always the
 ## same ones on a seed. (It doesn't change the line, so it is not one of the planner's settings.)
 static func is_big(intSeed: int, intStationIndex: int) -> bool:
-	if intStationIndex <= 0:
+	if intStationIndex <= 0 or intStationIndex >= RailBranch.INT_SPUR_BASE:
 		return false
 	var rngBig := RandomNumberGenerator.new()
 	rngBig.seed = hash(Vector3i(intSeed, intStationIndex, 7717))

@@ -36,6 +36,8 @@ enum Phase { TRAVELLING, CALLING, READY }
 
 const INT_SEATS := 72 # Three carriages of 24.
 const INT_PARCEL_ROOM := 12
+## Fewest and most parcels waiting at a valley spur's station.
+const INT_SPUR_PARCELS := Vector2i(3, 6)
 ## Seconds per passenger or parcel getting on or off.
 const FLT_STEP_TIME := 0.5
 const FLT_STILL := 0.05 # m/s: slower than this counts as stopped.
@@ -86,6 +88,7 @@ var _dicPassing := {} # Station index -> true while the train is passing it with
 func _ready() -> void:
 	if nodRailway != null:
 		nodRailway.station_shown.connect(_on_station_shown)
+		nodRailway.sides_changed.connect(_on_sides_changed)
 
 
 func _physics_process(fltDelta: float) -> void:
@@ -273,6 +276,7 @@ func _save() -> void:
 		"distance": fltDistanceDriven,
 		"visits": dicVisits.duplicate(),
 		"missed": intMissedStations,
+		"shape": nodRailway.enmShape,
 		"line": nodRailway.get_line(),
 	})
 
@@ -312,24 +316,57 @@ func waiting_at(intIndex: int) -> Dictionary:
 		var rngWho := RandomNumberGenerator.new()
 		rngWho.seed = hash(Vector3i(_intSeed, intIndex, int(dicVisits.get(intIndex, 0))))
 		var arrWho: Array[Dictionary] = []
+		var objRoute := nodRailway.objRoute
+		var objStation := objRoute.get_station(intIndex)
+		if objStation != null and objStation.is_cargo_only():
+			# A spur's station: parcels for the stations round the fork, never passengers.
+			var arrCargo: Array[Dictionary] = []
+			for intI: int in rngWho.randi_range(INT_SPUR_PARCELS.x, INT_SPUR_PARCELS.y):
+				arrCargo.append(_parcel(rngWho, intIndex, objStation.arrCargoTo[rngWho.randi() % objStation.arrCargoTo.size()]))
+			_dicWaiting[intIndex] = {"passengers": arrWho, "parcels": arrCargo}
+			return _dicWaiting[intIndex]
+		# A short line only has so many stations.
+		var intStations := objRoute.get_station_count() if objRoute.is_finished() else 0
 		for intI: int in rngWho.randi_range(2, 7):
-			arrWho.append({"from": intIndex, "to": pick_destination(rngWho, intIndex, fltBackShare), "name": Folk.first_name(rngWho),
+			arrWho.append({"from": intIndex, "to": pick_destination(rngWho, intIndex, fltBackShare, intStations, objRoute.bolLoop), "name": Folk.first_name(rngWho),
 				"coat": rngWho.randi() % Folk.INT_COATS, "why": Folk.reason(rngWho), "met": rngWho.randf() < 0.6})
 		var arrWhat: Array[Dictionary] = []
 		for intI: int in rngWho.randi_range(0, 2):
-			arrWhat.append({"from": intIndex, "to": pick_destination(rngWho, intIndex, 0.0),
-				"kind": ARR_PARCEL_KINDS[rngWho.randi() % ARR_PARCEL_KINDS.size()], "for": Folk.addressee(rngWho)})
+			arrWhat.append(_parcel(rngWho, intIndex, pick_destination(rngWho, intIndex, 0.0, intStations, objRoute.bolLoop)))
 		_dicWaiting[intIndex] = {"passengers": arrWho, "parcels": arrWhat}
 	return _dicWaiting[intIndex]
 
 
 ## Where someone (or something) from station intFrom is going: one station on (60%) or two
 ## (40%), or now and then (fltBack of the time) one back, if there is one.
-static func pick_destination(rngWho: RandomNumberGenerator, intFrom: int, fltBack: float) -> int:
+## On a line of intStations stations (0: endless) they stay on it: round and round on a closed
+## one, else either way as long as there are stations that way.
+static func pick_destination(rngWho: RandomNumberGenerator, intFrom: int, fltBack: float, intStations: int = 0, bolClosed: bool = false) -> int:
 	var fltPick := rngWho.randf()
-	if fltPick < fltBack and intFrom > 0:
-		return intFrom - 1
-	return intFrom + (1 if rngWho.randf() < 0.6 else 2)
+	if intStations > 1 and not bolClosed:
+		var intHops := 1 if rngWho.randf() < 0.6 else 2
+		var bolOn := fltPick < 0.5 if intFrom > 0 and intFrom < intStations - 1 else intFrom <= 0
+		return mini(intFrom + intHops, intStations - 1) if bolOn else maxi(intFrom - intHops, 0)
+	if fltPick < fltBack and (intFrom > 0 or intStations > 1):
+		return posmod(intFrom - 1, intStations) if intStations > 1 else intFrom - 1
+	var intTo := intFrom + (1 if rngWho.randf() < 0.6 else 2)
+	return intTo % intStations if intStations > 1 else intTo
+
+
+static func _parcel(rngWho: RandomNumberGenerator, intFrom: int, intTo: int) -> Dictionary:
+	return {"from": intFrom, "to": intTo, "kind": ARR_PARCEL_KINDS[rngWho.randi() % ARR_PARCEL_KINDS.size()], "for": Folk.addressee(rngWho)}
+
+
+## The train took the other side of a fork: the first stations past
+## its points swapped numbers, so other people wait there now.
+func _on_sides_changed(objFork: RailFork) -> void:
+	for intKey: int in [objFork.get_number(), objFork.intStation]:
+		_dicPassing.erase(intKey)
+		if objHere != null and objHere.intIndex == intKey:
+			continue
+		_dicWaiting.erase(intKey)
+		if _bolStarted:
+			_show_waiting(intKey)
 
 
 func _on_station_shown(nodStation: Station) -> void:

@@ -50,6 +50,11 @@ const ARR_MOUNTAINS: Array[Dictionary] = [
 	},
 ]
 
+## Share of seeds whose line goes round a lake, and that are a short valley line; the rest are
+## endless.
+const FLT_LAKE_SHARE := 0.1
+const FLT_SHUTTLE_SHARE := 0.15
+
 # ------------------------------------------------------------------ time of day
 
 const ARR_TIME_NAMES: Array[String] = [
@@ -235,6 +240,18 @@ static func configure_world(resSettings: SnowMountainSettings, intSeed: int = in
 	for strKey: String in dicPreset:
 		if strKey in resSettings:
 			resSettings.set(strKey, dicPreset[strKey])
+
+
+## The kind of line a seed gives: mostly endless, some short valley lines, a few round a lake.
+static func line_shape(intSeed: int = intWorldSeed) -> RailLine.Shape:
+	var rngShape := RandomNumberGenerator.new()
+	rngShape.seed = hash(Vector2i(intSeed, 9901))
+	var fltPick := rngShape.randf()
+	if fltPick < FLT_LAKE_SHARE:
+		return RailLine.Shape.LAKE_LOOP
+	if fltPick < FLT_LAKE_SHARE + FLT_SHUTTLE_SHARE:
+		return RailLine.Shape.SHUTTLE
+	return RailLine.Shape.ENDLESS
 
 
 ## How hard the route planner keeps to the valley floors for a type of mountains.
