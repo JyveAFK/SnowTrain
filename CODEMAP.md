@@ -8,7 +8,8 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 - `game/title.tscn` (the start scene) sets the choices in `GameSettings`, then loads `game/main.tscn`. There `game/main.gd` hands them to the terrain, railway, sun and options before those start.
 - **One seed makes everything.** `SnowMountainSettings` gives the natural ground height; `RailRoute` plans the line from that height alone; then `SnowMountainSettings.height()` asks the route back, so the ground is levelled under the track.
-- **Data and drawing are separate.** `RailRoute` makes plain data (`RailStation`, `RailBranch`, `RailTunnel`, `RailCrossing`); `Railway` draws what is near the train (`TrackMesh` chunks, `Station`, `Tunnel`, `Crossing` nodes).
+- **A line is one route, or several where valleys fork.** `RailLine` keeps a whole `RailRoute` for either side of each fork (`RailFork`); the train is always on `RailLine.objRoute`, and the other side hangs on it as a spur (`RailBranch.Kind.SPUR`, numbered from 10000, as is its station). The seed also picks the kind of line (`RailLine.Shape`: endless, there and back, round a lake).
+- **Data and drawing are separate.** `RailRoute` makes plain data (`RailStation`, `RailBranch`, `RailTunnel`, `RailCrossing`); a `LineView` for each route, under `Railway`, draws what is near the train (`TrackMesh` chunks, `Station`, `Tunnel`, `Crossing` nodes).
 - `Train` runs along a `TrainPath` over those tracks. `Journey` watches it for station calls, `ArrivalScene` plays them, `SaveGame` keeps them. The HUD reads `Train` and `Journey`.
 - The world has a floating origin: the route works in world positions, nodes are placed in scene space (`Railway.to_scene()`).
 - The line search runs on a worker thread and the terrain reads the route from its own threads, so take care with shared state in `rail_route.gd`.
@@ -16,8 +17,11 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 ## `game/`: the line
 
 - `rail_route.gd` (`RailRoute`): the planner, by far the biggest script. Curves, bed heights, where stations, branches, tunnels and crossings go, and the levelled ground (`shape_ground()`).
-- `rail_track.gd` (`RailTrack`): base for anything the train can run on; `RailRoute` and `rail_branch.gd` (`RailBranch`: sidings, station loops, passing loops) extend it.
-- `railway.gd` (`Railway`): the scene node. Runs the planning, streams the drawn pieces and signals, holds the points settings (`dicPoints`), darkens tunnels.
+- `rail_line.gd` (`RailLine`): the whole line: plans every route ahead, finds and tries out valley forks, swaps and cuts their sides, packs the line for the save (`get_line()`, `lay()`). `rail_fork.gd` (`RailFork`): one fork's data.
+- `line_ground.gd` (`LineGround`): the levelled ground, trodden snow and tree-free strip over all routes together; what the terrain threads ask.
+- `rail_track.gd` (`RailTrack`): base for anything the train can run on; `RailRoute` and `rail_branch.gd` (`RailBranch`: sidings, station loops, passing loops, valley spurs) extend it.
+- `railway.gd` (`Railway`): the scene node. Makes the `RailLine` and runs its planning, holds the points settings (`dicPoints`), tells the views what to draw, darkens tunnels.
+- `line_view.gd` (`LineView`): streams one route's chunks, stations, crossings, branches with their signals, and tunnels.
 - `track_mesh.gd` (`TrackMesh`): ballast, sleepers and rails for one chunk.
 - `rail_crossing.gd` (data) and `crossing/crossing.gd` (drawn): bridges and level crossings where the line meets itself.
 - `tunnel/`: `rail_tunnel.gd` (data), `tunnel.gd` (lining), `tunnel_portal.gd` (mouth, and the hole cut in the ground shader).
@@ -34,7 +38,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 ## `game/`: world, choices, screens, sound
 
 - `main.gd` (`SnowTrainMain`): start-up, pause menu, HUD cycling, passing of time, what drives the music.
-- `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer.
+- `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws, the lake of a lake line. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer.
 - `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg`). Both static, no autoloads.
 - `title/title_scene.gd`: the title view, with its own small ground, trees and track.
 - `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card), `train_dials.gd`, `route_map_card.gd`, `hud_buttons.gd`, `ui.gd` (shared look). `hud.gd`: the small read-out and snow line keys.
@@ -67,7 +71,9 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Sidings, loops, points | `rail_branch.gd`, `train_path.gd`, `railway.gd` | `junction_check` |
 | How the train drives | `train_drive.gd`, `train.gd` | `scene_check` |
 | Passengers, parcels, saving | `journey.gd`, `folk.gd`, `save_game.gd` | `journey_check` |
-| How Continue lays the line again | `RailRoute.replay()`, `Railway.dicLine` | `continue_check` |
+| Valley forks: how often, what suits, spurs | `rail_line.gd` (constants at the top) | `fork_check` |
+| Short valley lines, lake lines, their share of seeds | `RailLine.make()`, `RailRoute.start_loop()`, `GameSettings.line_shape()` | `fork_check` |
+| How Continue lays the line again | `RailLine.lay()`, `RailRoute.replay()`, `Railway.dicLine` | `continue_check`, `fork_check` |
 | Something made from code is missing in an export | `model_placeholders.cfg`, `export_files.gd` | the exported game |
 | Station cutscene | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
 | Cameras | `chase_camera.gd` | `camera_check` |
@@ -77,4 +83,4 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Fields, seasons | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
 | Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |
 | Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |
-| Stutter during the ride | `railway.gd`, `buildings.gd` | `frame_time_check` |
+| Stutter during the ride | `railway.gd`, `line_view.gd`, `buildings.gd` | `frame_time_check` |

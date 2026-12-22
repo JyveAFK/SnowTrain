@@ -1,7 +1,8 @@
 # SnowTrain
 
 A cozy train game in endless snowy mountains (Godot 4.8, GDScript and shaders).
-Drive a little steam train along an endless line that winds through the valleys.
+Drive a little steam train along an endless line that winds through the valleys, or, on some
+seeds, up and down a short valley line or round a frozen lake.
 
 Run the project: it opens on the title screen (`game/title.tscn`). **Continue from <station>**
 (at the top, picked by default) carries on your journey from the last station you called
@@ -87,7 +88,8 @@ your model.
 stations (with how many are waiting and how many aboard are for each), branches and tunnels,
 and the train. A ring marks each set of points (green: set for the branch; grey: locked);
 click a ring to change it, or click a station's name to set every set of points on the way
-for it. The jobs aboard are listed under it.
+for it. The jobs aboard are listed under it. The other side of a valley fork is drawn further
+out, with the parcels waiting there.
 
 ![The route map](docs/route_map.jpg)
 
@@ -95,6 +97,25 @@ for it. The jobs aboard are listed under it.
 ![On the platform](docs/station_platform.jpg)
 ![Calling at a station](docs/station_chase.jpg)
 ![Coming into the next station, the card says how far to the STOP board](docs/station_ahead.jpg)
+
+**Kinds of line:** the seed picks one, and the title screen says which ("Line").
+
+- **Endless line** (three seeds in four): goes on for ever, now and then with a **valley fork**.
+  They are rare; many seeds have none for a long way. The points lever then reads "Left
+  valley" and "Right valley". Take either; you can still back out and take the other, until you
+  have passed the first station on your side. Then the valley you left is cut short: a long
+  siding to its first station, which has 3 to 6 parcels waiting and never passengers, with a
+  buffer stop just past it. Rolling fells fork most; try seed 7 there (at 10.5 km).
+- **Valley line, there and back** (about one in seven, seeds 2 and 5 for example): 4 or 5
+  stations between two buffer stops. Change direction (F) at the end and drive back.
+- **Round the lake** (about one in ten, seeds 8 and 47 for example): a closed line of 4 stations
+  round a frozen lake, 10 to 15 km a lap.
+
+![A valley fork](docs/valley_fork.jpg)
+![Round the lake](docs/lake_line.jpg)
+
+A journey saved before there were forks carries on along the same line, with forks only past
+what was already laid.
 
 **Saving:** the journey (seed, type of mountains, the last station, which way the train
 faced, passengers and parcels aboard, what's been delivered, how often each station has been
@@ -455,6 +476,10 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   journey saved 6 stations along (facing backwards) carries on from there (`-- --seed=7 --far=6`).
 - `continue_check.gd`: plans a line, saves its choices and lays it again from them: the same
   line, much faster; other settings or damaged choices are noticed (`-- --km=40 --seed=1`).
+- `fork_check.gd`: valley forks and the other kinds of line, in four parts that can run side by
+  side (`-- --part=plan`, `fork`, `shuttle` or `lake`): the line alone, saved and laid again;
+  taking either side of a fork, the spur and its parcels; to the end of a valley line and back;
+  round a lake line past where its distances start again.
 - `station_stats.gd`: plans the line for 12 seeds and prints how much is in big earthworks,
   the gaps between stations and the cutting at each platform (`-- --km=20 --seeds=1-12 --mountains=1`).
 - `build_station.gd`: rebuilds the station placeholders in `game/station/placeholders/`.

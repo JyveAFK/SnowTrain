@@ -49,6 +49,8 @@ var objStation: RailStation
 var vc2At := Vector2.ZERO
 
 var _objTrack: RailTrack # The main line, or the siding a siding station's platform is beside.
+var _fltTrackOffset := 0.0 # Where that track's own distances start.
+var _arrBoards: Array[Node3D] = []
 var _nodWaiting: Node3D
 var _arrShownWho: Array[Dictionary] = []
 var _arrShownWhat: Array[Dictionary] = []
@@ -77,6 +79,7 @@ static var _dicCoats := {}
 func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 	objStation = objNewStation
 	_objTrack = objRoute.get_track(objStation.intBranch)
+	_fltTrackOffset = objStation.fltTrackOffset # (A fork's station can be renumbered later.)
 	name = "Station%d" % objStation.intIndex
 	var vc3Mid := _point(objStation.get_middle())
 	vc2At = Vector2(vc3Mid.x, vc3Mid.z)
@@ -91,6 +94,7 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 		_arrTodo.append(func() -> void:
 			var nodBoard := _place(STR_NAME_BOARD, fltMid + fltAlong, FLT_BACK - 1.1, 0.0)
 			if nodBoard != null:
+				_arrBoards.append(nodBoard)
 				_set_name_text(nodBoard))
 	var fltS := objStation.fltStart + 9.0
 	while fltS <= objStation.fltEnd - 9.0:
@@ -232,16 +236,22 @@ func _place(strId: String, fltS: float, fltOff: float, fltFacing: float, nodPare
 
 ## The bed's centre line beside main-line distance fltS (on the siding, for a siding station).
 func _point(fltS: float) -> Vector3:
-	return _objTrack.sample_point(fltS - objStation.fltTrackOffset)
+	return _objTrack.sample_point(fltS - _fltTrackOffset)
 
 
 func _forward(fltS: float) -> Vector3:
-	return _objTrack.sample_forward(fltS - objStation.fltTrackOffset)
+	return _objTrack.sample_forward(fltS - _fltTrackOffset)
 
 
 ## Away from the track on the platform side.
 func _out(vc3Flat: Vector3) -> Vector3:
 	return Vector3(-vc3Flat.z, 0.0, vc3Flat.x) * float(objStation.intSide)
+
+
+## Puts the station's name on its boards again (a fork's stations swap names with the sides).
+func show_name() -> void:
+	for nodBoard: Node3D in _arrBoards:
+		_set_name_text(nodBoard)
 
 
 func _set_name_text(nodBoard: Node3D) -> void:

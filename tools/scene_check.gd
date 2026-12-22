@@ -37,10 +37,13 @@ func _run() -> void:
 	for intI: int in intSteps:
 		await physics_frame
 	var fltMoved := nodTrain.get_distance() - fltStart
+	var intLaid := 0 # Pieces drawn by the line's views (chunks, stations, signals).
+	for nodView: Node in nodRailway.get_children():
+		intLaid += nodView.get_child_count()
 	print("[scene_check] after %.0f s: %.0f m travelled, %.0f km/h, %d track chunks, line planned to %.1f km, %d ground cells built" % [
-		fltSeconds, fltMoved, nodTrain.get_speed() * 3.6, nodRailway.get_child_count(), nodRailway.objRoute.get_length() / 1000.0, nodTerrain.get_build_count()])
+		fltSeconds, fltMoved, nodTrain.get_speed() * 3.6, intLaid, nodRailway.objRoute.get_length() / 1000.0, nodTerrain.get_build_count()])
 	_expect(fltMoved > fltSeconds * 1.5, "train moves under power")
-	_expect(nodRailway.get_child_count() >= 10, "track chunks laid round the train")
+	_expect(intLaid >= 10, "track chunks laid round the train")
 	_expect(nodRailway.objRoute.get_length() >= nodTrain.get_distance() + nodRailway.fltPlanAhead - 100.0, "line kept planned ahead")
 	var vc3Loco := nodTerrain.to_world(nodTrain.arrCars[0].global_position)
 	var fltLocoMid := nodTrain.get_distance() - nodTrain.arrCars[0].fltLength * 0.5

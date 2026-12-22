@@ -24,12 +24,22 @@ extends NoiseTerrainSettings
 ## to 1; below 0.43 the trodden band beside the railway, see moisture()), COLOR.g = forest
 ## cover, COLOR.b = ice above 0.5, farmland below it (see ground_extra()).
 ##
+## A lake valley (bolLake, for a line that goes round it: RailLine.Shape.LAKE_LOOP): one big frozen
+## lake round vc2Lake with a flat shore (shore_radius()), the valley round it open out to
+## FLT_SHORE_FLAT metres, then the mountains as anywhere.
+##
 ## Scenery: prepare() also makes the farmland (Farmland, objFarmland) and picks where the
 ## buildings stand (BuildingSites, objSites); trees keep off both. apply_farmland() gives the
 ## terrain shader the fields.
 
 ## COLOR.r on the trodden band right beside the line (the shader's trodden_moisture).
 const FLT_TRODDEN_MOISTURE := 0.1
+
+## A lake valley: metres from the shore to the railway, to where the ground starts to rise, and
+## to where the mountains are at full height.
+const FLT_SHORE_LINE := 170.0
+const FLT_SHORE_FLAT := 420.0
+const FLT_SHORE_RISE := 1900.0
 
 @export_group("Valley floors")
 ## Average height of the valley floors (m). Keep it a little above snow_line so the line is
@@ -69,6 +79,13 @@ const FLT_TRODDEN_MOISTURE := 0.1
 ## How far the pond ice sits below the floor around it (m).
 @export var fltPondDepth: float = 1.5
 
+@export_group("Lake valley")
+## One big frozen lake with a flat shore round vc2Lake (for a line round it).
+@export var bolLake: bool = false
+@export var vc2Lake: Vector2 = Vector2.ZERO
+## Smallest and largest lake, metres from the middle to the shore on average (the seed picks).
+@export var vc2LakeSize: Vector2 = Vector2(1300.0, 2150.0)
+
 @export_group("Snow and trees")
 ## Metres across one region of fresh powder or wind-packed snow.
 @export var fltSnowMoistureScale: float = 5000.0
@@ -100,7 +117,12 @@ var objSites: BuildingSites
 ## The railway line, set by the Railway node before the ground is built: the ground is
 ## levelled under it and trees keep off it. Null = no railway (plain mountains).
 var objRoute: RailRoute
+## The same for every route of the line (RailLine makes it); asked instead of objRoute when set.
+var objGround: LineGround
 
+var _fltLakeSize := 0.0
+var _fltLakeFloor := 0.0
+var _vc3LakeTurn := Vector3.ZERO
 var _nseFloor := FastNoiseLite.new()
 var _nseValley := FastNoiseLite.new()
 var _nseWarpX := FastNoiseLite.new()
@@ -122,6 +144,12 @@ func prepare() -> void:
 	_setup(_nsePond, 26, 1.0 / fltPondScale, 2, FastNoiseLite.FRACTAL_FBM)
 	_setup(_nseSnow, 27, 1.0 / fltSnowMoistureScale, 3, FastNoiseLite.FRACTAL_FBM)
 	_setup(_nseClump, 28, 1.0 / fltTreeClumpScale, 3, FastNoiseLite.FRACTAL_FBM)
+	if bolLake:
+		var rngLake := RandomNumberGenerator.new()
+		rngLake.seed = hash(Vector2i(seed, 6607))
+		_fltLakeSize = rngLake.randf_range(vc2LakeSize.x, vc2LakeSize.y)
+		_vc3LakeTurn = Vector3(rngLake.randf(), rngLake.randf(), rngLake.randf()) * TAU
+		_fltLakeFloor = maxf(fltFloorHeight + _nseFloor.get_noise_2d(vc2Lake.x, vc2Lake.y) * 2.0 * fltFloorVariation, snow_line + 40.0)
 	objFarmland = Farmland.new(self)
 	objFarmland.enmSeason = enmSeason
 	objFarmland.bolEnabled = objFarmland.bolEnabled and bolFarmland
@@ -135,7 +163,22 @@ func valley_side(fltX: float, fltZ: float) -> float:
 	var fltWx := fltX + _nseWarpX.get_noise_2d(fltX, fltZ) * fltValleyWind
 	var fltWz := fltZ + _nseWarpZ.get_noise_2d(fltX, fltZ) * fltValleyWind
 	var fltV := absf(_nseValley.get_noise_2d(fltWx, fltWz))
-	return smoothstep(fltValleyFloorWidth, fltValleyFloorWidth + fltValleySideWidth, fltV)
+	var fltSide := smoothstep(fltValleyFloorWidth, fltValleyFloorWidth + fltValleySideWidth, fltV)
+	if bolLake:
+		fltSide *= smoothstep(FLT_SHORE_FLAT, FLT_SHORE_RISE, shore_distance(fltX, fltZ))
+	return fltSide
+
+
+## Metres from the middle of the lake to its shore, that way (radians). Safe on any thread.
+func shore_radius(fltAngle: float) -> float:
+	return _fltLakeSize * (1.0 + 0.1 * cos(2.0 * fltAngle + _vc3LakeTurn.x) + 0.05 * cos(3.0 * fltAngle + _vc3LakeTurn.y) \
+			+ 0.02 * cos(5.0 * fltAngle + _vc3LakeTurn.z))
+
+
+## Metres from the lake's shore (along the line from its middle), negative on the ice.
+func shore_distance(fltX: float, fltZ: float) -> float:
+	var vc2Off := Vector2(fltX, fltZ) - vc2Lake
+	return vc2Off.length() - shore_radius(vc2Off.angle())
 
 
 ## Ground height without the railway's levelling (what the route planner reads).
@@ -147,6 +190,8 @@ func natural_height(fltX: float, fltZ: float) -> float:
 ## Ground height with the railway bed levelled in. Safe on any thread after prepare().
 func height(fltX: float, fltZ: float) -> float:
 	var fltH := super.height(fltX, fltZ)
+	if objGround != null:
+		return objGround.shape_ground(fltX, fltZ, fltH)
 	if objRoute == null:
 		return fltH
 	return objRoute.shape_ground(fltX, fltZ, fltH)
@@ -155,11 +200,18 @@ func height(fltX: float, fltZ: float) -> float:
 ## Height of the valley floor under a point (m), as if the mountains were not there.
 ## Safe on any thread after prepare().
 func floor_height(fltX: float, fltZ: float) -> float:
-	return fltFloorHeight + _nseFloor.get_noise_2d(fltX, fltZ) * 2.0 * fltFloorVariation
+	var fltFloor := fltFloorHeight + _nseFloor.get_noise_2d(fltX, fltZ) * 2.0 * fltFloorVariation
+	if bolLake:
+		return lerpf(_fltLakeFloor, fltFloor, smoothstep(FLT_SHORE_FLAT, FLT_SHORE_RISE * 2.0, shore_distance(fltX, fltZ)))
+	return fltFloor
 
 
 ## How much of a point is frozen pond, 0 to 1. Safe on any thread after prepare().
 func pond_amount(fltX: float, fltZ: float, fltSide: float) -> float:
+	if bolLake:
+		var fltShore := shore_distance(fltX, fltZ)
+		if fltShore < FLT_SHORE_FLAT:
+			return smoothstep(18.0, -18.0, fltShore)
 	if fltPondCover <= 0.0:
 		return 0.0
 	var fltP := _nsePond.get_noise_2d(fltX, fltZ) * 0.9 + 0.5
@@ -176,9 +228,14 @@ func _noise_height(fltX: float, fltZ: float) -> float:
 	# Sides ease out of the floor and steepen towards the peaks (the power keeps the floor
 	# wide); the shape noise makes peaks and saddles, so the tops are never flat.
 	var fltRise := pow(fltSide, 1.7) * (0.15 + 1.0 * fltShape)
-	var fltH := fltFloor + fltRise * fltMountainHeight + _nseHills.get_noise_2d(fltX * 6.0, fltZ * 6.0) * fltFloorBumps
+	var fltBumps := fltFloorBumps
+	if bolLake: # A low shore, not a bank all round the ice.
+		fltBumps *= lerpf(0.3, 1.0, smoothstep(FLT_SHORE_LINE, FLT_SHORE_FLAT, shore_distance(fltX, fltZ)))
+	var fltH := fltFloor + fltRise * fltMountainHeight + _nseHills.get_noise_2d(fltX * 6.0, fltZ * 6.0) * fltBumps
 	var fltPond := pond_amount(fltX, fltZ, fltSide)
-	if fltPond > 0.0:
+	if fltPond > 0.0 and bolLake and shore_distance(fltX, fltZ) < FLT_SHORE_FLAT:
+		fltH = lerpf(fltH, fltFloor - fltPondDepth, smoothstep(0.0, 0.5, fltPond))
+	elif fltPond > 0.0:
 		fltH = lerpf(fltH, minf(fltH, fltFloor - fltPondDepth), smoothstep(0.0, 0.5, fltPond))
 	return fltH
 
@@ -190,7 +247,11 @@ func _noise_height(fltX: float, fltZ: float) -> float:
 ## in the yards round buildings.
 func moisture(fltX: float, fltZ: float) -> float:
 	var fltMoist := clampf(_nseSnow.get_noise_2d(fltX, fltZ) * 0.9 + 0.72, 0.45, 1.0)
-	var fltTrod := objRoute.trodden(fltX, fltZ) if objRoute != null else 0.0
+	var fltTrod := 0.0
+	if objGround != null:
+		fltTrod = objGround.trodden(fltX, fltZ)
+	elif objRoute != null:
+		fltTrod = objRoute.trodden(fltX, fltZ)
 	if objSites != null:
 		fltTrod = maxf(fltTrod, objSites.trodden(fltX, fltZ))
 	return lerpf(fltMoist, FLT_TRODDEN_MOISTURE, fltTrod)
@@ -199,9 +260,11 @@ func moisture(fltX: float, fltZ: float) -> float:
 ## Clumps of trees: forest grows where this is above about 0.46 (full at 0.6). None close
 ## to the railway or a building; on farmland only its little woods and tree-lined edges.
 func tree_moisture(fltX: float, fltZ: float) -> float:
-	if objRoute != null and objRoute.keeps_trees_off(fltX, fltZ):
+	if objGround.keeps_trees_off(fltX, fltZ) if objGround != null else (objRoute != null and objRoute.keeps_trees_off(fltX, fltZ)):
 		return 0.0
 	if objSites != null and objSites.trees_off(fltX, fltZ):
+		return 0.0
+	if bolLake and shore_distance(fltX, fltZ) < 8.0:
 		return 0.0
 	if objFarmland != null:
 		var vc4Field := objFarmland.sample(fltX, fltZ)
@@ -221,7 +284,7 @@ func ground_extra(fltX: float, fltZ: float) -> float:
 		if objFarmland == null:
 			return 0.5
 		return 0.25 - 0.25 * objFarmland.inside_by(fltX, fltZ) / Farmland.FLT_EDGE_REACH
-	if objRoute != null and objRoute.near_flat(fltX, fltZ, 3.0):
+	if objGround.near_flat(fltX, fltZ, 3.0) if objGround != null else (objRoute != null and objRoute.near_flat(fltX, fltZ, 3.0)):
 		return 0.5
 	return 0.5 + fltIce * 0.5
 

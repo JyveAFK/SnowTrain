@@ -28,17 +28,20 @@ extends Node3D
 ## terrain's material). While the camera is inside a tunnel the WorldEnvironment's ambient
 ## light is turned down (fltTunnelDark), so it's dark in there.
 ##
+## Valley forks: the line (RailLine) keeps a route for either side of a fork; objRoute is the one
+## the train is on (it changes when the train takes the other side: change_side()). Each route
+## is drawn by a LineView child, which does all the drawing named above.
+##
 ## Chunks are built from world positions and placed in scene space, so they follow the
 ## terrain's floating origin.
-
-const STR_SIGNAL := "junction/signal"
-## Metres from the main line's centre line to a junction signal.
-const FLT_SIGNAL_OUT := 3.6
 
 ## Sent once the first stretch of line is planned and the train can be placed.
 signal route_ready
 ## Sent when a station near the train has been laid out (and will be drawn).
 signal station_shown(nodStation: Station)
+## Sent when the train took the other side of a valley fork: the first stations past its points
+## have swapped numbers.
+signal sides_changed(objFork: RailFork)
 
 @export var nodTerrain: NoiseTerrain
 ## Optional: dimmed while the camera is inside a tunnel.
@@ -61,6 +64,12 @@ signal station_shown(nodStation: Station)
 ## Milliseconds a frame that may also be spent planning on the main thread (0: none, the
 ## look-ahead runs on a worker thread). The screenshot tool raises it to plan far ahead fast.
 @export var fltPlanBudgetMs: float = 0.0
+
+## What kind of line to lay (the main scene sets it from the seed). Round the lake needs world
+## settings with bolLake on.
+@export var enmShape: RailLine.Shape = RailLine.Shape.ENDLESS
+## Valley forks now and then on an endless line.
+@export var bolForks: bool = true
 
 @export_group("Stations")
 ## Metres from one platform to where the next one may start; the planner then picks the
@@ -105,7 +114,9 @@ signal station_shown(nodStation: Station)
 @export var matSleeper: Material
 @export var matRail: Material
 
-## The line (null until the terrain settings are ready).
+## The line with its forks, and the route of it the train is on (null until the terrain settings
+## are ready).
+var objLine: RailLine
 var objRoute: RailRoute
 ## True once the first stretch is planned.
 var bolReady := false
@@ -129,28 +140,27 @@ var dicPoints := {}
 ## Milliseconds the last _process() took (the frame-time check reads it).
 var fltProcessMs := 0.0
 
-var _dicStations := {} # int station index -> Station
-var _dicCrossings := {} # int crossing index -> Crossing
-var _dicBranches := {} # int branch index -> Node3D (its track and signals)
-var _dicTunnels := {} # int tunnel index -> Tunnel
+var _arrViews: Array[LineView] = [] # One for each route of the line.
 var _fltAmbientBase := -1.0 # The environment's own ambient light energy.
 var _fltAmbientSet := -1.0 # What this node last set it to (anything else changed the base: the time of day).
 var _fltDark := 0.0 # 0 outside, 1 deep in a tunnel (eased).
-var _dicBranchAt := {} # int branch index -> Vector2 world x, z of its node's origin
-var _dicBranchBuilt := {} # int branch index -> metres of its track built so far (one chunk a frame)
 var _intPlanTask := -1 # WorkerThreadPool task planning the first stretch.
-var _bolBuilt := false # Something heavy (a chunk, station, crossing, branch or tunnel) was built this frame.
+## Something heavy (a chunk, station, crossing, branch or tunnel) was built this frame.
+var bolBuilt := false
 var _intSearchTask := -1 # WorkerThreadPool task running the next look-ahead during the ride.
-var _fltSearchK := 0.0 # Its answer (RailRoute.choose_curve()).
-
-var _dicChunks := {} # int chunk index -> MeshInstance3D
-var _dicChunkAt := {} # int chunk index -> Vector2 world x, z of the chunk's own origin
 var _vc2LastOrigin := Vector2(INF, INF)
 
 
 ## Makes and starts a RailRoute on these settings (shared with the headless tools).
 ## Pass objNew to set more of its values first (they are kept).
+## A plain endless route with no forks; make_line() for the whole thing.
 static func make_route(resSettings: SnowMountainSettings, intRouteSeed: int, vc2Near: Vector2, fltGrade: float = 0.035, fltRadius: float = 280.0, fltValley: float = 4.0, objNew: RailRoute = null) -> RailRoute:
+	return make_line(resSettings, RailLine.Shape.ENDLESS, intRouteSeed, vc2Near, fltGrade, fltRadius, fltValley, objNew, false).objRoute
+
+
+## Makes and starts a whole line of any kind on these settings (RailLine.make()).
+static func make_line(resSettings: SnowMountainSettings, enmKind: RailLine.Shape, intRouteSeed: int, vc2Near: Vector2, fltGrade: float = 0.035, fltRadius: float = 280.0,
+		fltValley: float = 4.0, objNew: RailRoute = null, bolWithForks: bool = true) -> RailLine:
 	if objNew == null:
 		objNew = RailRoute.new()
 	objNew.intSeed = intRouteSeed
@@ -160,9 +170,7 @@ static func make_route(resSettings: SnowMountainSettings, intRouteSeed: int, vc2
 	objNew.fltSnowLine = resSettings.snow_line
 	objNew.cbGround = resSettings.natural_height
 	objNew.cbValleySide = resSettings.valley_side
-	resSettings.objRoute = objNew
-	objNew.start(vc2Near)
-	return objNew
+	return RailLine.make(resSettings, enmKind, vc2Near, objNew, bolWithForks)
 
 
 func _ready() -> void:
@@ -202,16 +210,16 @@ func _begin() -> void:
 		push_warning("Railway: the ground is already being built; the first cells will not be levelled.")
 	# The settings are prepared by now: the ground shader can have their fields.
 	resSettings.apply_farmland(nodTerrain.terrain_material as ShaderMaterial)
-	_new_route(resSettings)
+	_new_line(resSettings, bolForks)
 	fltStartTarget = fltPlanAhead
-	if intPlanToStation > 0:
+	if intPlanToStation > 0 and intPlanToStation < RailBranch.INT_SPUR_BASE:
 		# Roughly where that station is, for the read-out (2.5 km a station on average).
 		fltStartTarget = float(intPlanToStation) * 3800.0 + fltPlanAhead
 	_intPlanTask = WorkerThreadPool.add_task(_plan_first_stretch, false, "SnowTrain first stretch of line")
 
 
-## Makes and starts objRoute on this node's settings.
-func _new_route(resSettings: SnowMountainSettings) -> void:
+## Makes and starts the line on this node's settings.
+func _new_line(resSettings: SnowMountainSettings, bolWithForks: bool) -> void:
 	objRoute = RailRoute.new()
 	objRoute.fltShoulderWidth = fltShoulderWidth
 	objRoute.fltFormationDrop = fltFormationDrop
@@ -225,13 +233,13 @@ func _new_route(resSettings: SnowMountainSettings) -> void:
 	objRoute.fltShortShare = fltShortShare
 	objRoute.fltLongShare = fltLongShare
 	objRoute.fltYardWidth = fltYardWidth
-	objRoute = make_route(resSettings, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost, objRoute)
+	objLine = make_line(resSettings, enmShape, intSeed, vc2Start, fltMaxGrade, fltMinRadius, fltValleyCost, objRoute, bolWithForks)
 
 
-## The line as laid so far, small enough to save with the journey: the planner's choices and
-## a number to check them by (dicLine takes it back).
+## The line as laid so far, small enough to save with the journey (RailLine.get_line();
+## dicLine takes it back).
 func get_line() -> Dictionary:
-	return {"choices": objRoute.get_choices(), "check": objRoute.get_line_check()}
+	return objLine.get_line()
 
 
 ## Lays the line from dicLine. False, with a fresh route to plan on, when there is none or it
@@ -240,10 +248,14 @@ func _replay_line() -> bool:
 	if not (dicLine.get("choices") is PackedByteArray):
 		return false
 	var intStart := Time.get_ticks_msec()
-	objRoute.replay(dicLine.choices)
-	if objRoute.get_line_check() != int(dicLine.get("check", 0)):
+	var bolLaid := objLine.lay(dicLine)
+	objRoute = objLine.objRoute
+	if not bolLaid:
 		print("[Railway] the saved line is from another version or other settings: planning it again")
-		_new_route(nodTerrain.settings as SnowMountainSettings)
+		_new_line(nodTerrain.settings as SnowMountainSettings, bolForks and dicLine.has("scan"))
+		# The same sides of its forks again.
+		for dicFork: Dictionary in dicLine.get("forks", []):
+			objLine.arrSidesTaken.append(bool(dicFork.on_b))
 		return false
 	print("[Railway] %.1f km of saved line laid in %.1f s" % [objRoute.get_length() / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0])
 	return true
@@ -257,15 +269,20 @@ func _plan_first_stretch() -> void:
 	fltStartPlanned = objRoute.get_length()
 	var intNextKm := (floori(fltStartPlanned / 5000.0) + 1) * 5
 	while true:
+		objRoute = objLine.objRoute
 		var objStation := objRoute.get_station(intPlanToStation)
-		if objStation != null and objRoute.get_length() >= objStation.fltEnd + fltPlanAhead:
+		var fltTo := objStation.fltEnd + fltPlanAhead if objStation != null else INF
+		if not objLine.needs_step(fltTo) or (objRoute.is_finished() and objStation == null):
 			break
-		objRoute.plan_step()
+		objLine.plan_step(fltTo)
 		fltStartPlanned = objRoute.get_length()
 		if fltStartPlanned >= float(intNextKm) * 1000.0:
 			print("[Railway] planning the line: %d km" % intNextKm)
 			intNextKm += 5
 	objRoute.measure_spans()
+	if bolForks and enmShape == RailLine.Shape.ENDLESS and objLine.fltScanAt == INF:
+		# A journey from before there were forks: only past what it had.
+		objLine.fltScanAt = objRoute.get_planned_length()
 	print("[Railway] first %.1f km of line planned in %.1f s (%d stations)" % [objRoute.get_length() / 1000.0, (Time.get_ticks_msec() - intStart) / 1000.0, objRoute.get_station_count()])
 
 
@@ -278,35 +295,23 @@ func _process(fltDelta: float) -> void:
 	if _intPlanTask >= 0 and WorkerThreadPool.is_task_completed(_intPlanTask):
 		WorkerThreadPool.wait_for_task_completion(_intPlanTask)
 		_intPlanTask = -1
+		objLine.forks_changed.connect(_on_forks_changed)
+		_on_forks_changed()
 		bolReady = true
 		nodTerrain.set_process(true)
 		route_ready.emit()
 	if not bolReady:
 		return
 	var intStart := Time.get_ticks_usec()
-	_bolBuilt = false
 	_plan_ahead()
-	_stream_chunks()
-	_stream_stations()
-	_stream_crossings()
-	_stream_branches()
-	_show_points()
-	_stream_tunnels()
+	_stream()
 	_tunnel_light(fltDelta)
 	fltProcessMs = float(Time.get_ticks_usec() - intStart) / 1000.0
 	var vc2Origin := nodTerrain.get_origin()
 	if vc2Origin != _vc2LastOrigin:
 		_vc2LastOrigin = vc2Origin
-		for intKey: int in _dicChunks:
-			_place(intKey)
-		for intKey: int in _dicStations:
-			_place_station(_dicStations[intKey])
-		for intKey: int in _dicCrossings:
-			_place_crossing(_dicCrossings[intKey])
-		for intKey: int in _dicBranches:
-			_place_branch(intKey)
-		for intKey: int in _dicTunnels:
-			_place_tunnel(_dicTunnels[intKey])
+		for nodView: LineView in _arrViews:
+			nodView.place_all()
 
 
 ## Keeps the line planned fltPlanAhead past the train. The look-ahead (the slow part, 2 to
@@ -317,234 +322,99 @@ func _plan_ahead() -> void:
 	if _intSearchTask >= 0:
 		if not WorkerThreadPool.is_task_completed(_intSearchTask):
 			return
+		_finish_search()
+	var fltTo := fltFocus + fltPlanAhead
+	var intStart := Time.get_ticks_usec()
+	while objLine.needs_step(fltTo) and float(Time.get_ticks_usec() - intStart) < fltPlanBudgetMs * 1000.0:
+		objLine.plan_step(fltTo)
+	if objLine.needs_step(fltTo):
+		_intSearchTask = WorkerThreadPool.add_task(objLine.search.bind(fltTo), false, "SnowTrain line look-ahead")
+
+
+## Waits for a look-ahead that's running, if there is one, and lays what it chose.
+func _finish_search() -> void:
+	if _intSearchTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(_intSearchTask)
 		_intSearchTask = -1
-		objRoute.commit_step(_fltSearchK)
-	var intStart := Time.get_ticks_usec()
-	while objRoute.get_length() < fltFocus + fltPlanAhead and float(Time.get_ticks_usec() - intStart) < fltPlanBudgetMs * 1000.0:
-		objRoute.plan_step()
-	if objRoute.get_length() < fltFocus + fltPlanAhead:
-		_intSearchTask = WorkerThreadPool.add_task(_search, false, "SnowTrain line look-ahead")
+		objLine.commit()
 
 
 ## Plans one more step right now, on the main thread (tools use it to plan far ahead):
 ## waits for a look-ahead that's running and lays it first.
 func plan_step_now() -> void:
-	if _intSearchTask >= 0:
-		WorkerThreadPool.wait_for_task_completion(_intSearchTask)
-		_intSearchTask = -1
-		objRoute.commit_step(_fltSearchK)
-	objRoute.plan_step()
-
-
-func _search() -> void:
-	_fltSearchK = objRoute.choose_curve()
+	_finish_search()
+	objLine.plan_step()
 
 
 ## The Station node for a station index, or null when it isn't drawn now.
 func get_station_node(intIndex: int) -> Station:
-	return _dicStations.get(intIndex, null)
+	for nodView: LineView in _arrViews:
+		var nodStation := nodView.get_station_node(intIndex)
+		if nodStation != null:
+			return nodStation
+	return null
 
 
-## Lays out stations near the train and drops ones far behind or ahead (one a frame, and
-## only when nothing else heavy was built this frame).
-func _stream_stations() -> void:
-	for intKey: int in _dicStations.keys():
-		var objStation := objRoute.get_station(intKey)
-		if absf(objStation.get_middle() - fltFocus) > fltStationDrawAhead + 500.0:
-			_dicStations[intKey].queue_free()
-			_dicStations.erase(intKey)
-	for intI: int in objRoute.get_station_count():
-		var objStation := objRoute.get_station(intI)
-		if objStation.fltStart > fltFocus + fltStationDrawAhead:
-			break
-		if _dicStations.has(intI) or absf(objStation.get_middle() - fltFocus) > fltStationDrawAhead \
-				or objStation.fltEnd + Station.FLT_RAMP > objRoute.get_length():
-			continue
-		if _bolBuilt:
-			return
-		_bolBuilt = true
-		var nodStation := Station.new()
-		nodStation.build(objRoute, objStation)
-		add_child(nodStation)
-		_dicStations[intI] = nodStation
-		_place_station(nodStation)
-		station_shown.emit(nodStation)
-		return
+## A LineView has laid out a station.
+func tell_station_shown(nodStation: Station) -> void:
+	station_shown.emit(nodStation)
 
 
-func _place_station(nodStation: Station) -> void:
-	var vc2Origin := nodTerrain.get_origin()
-	nodStation.global_position = Vector3(nodStation.vc2At.x - vc2Origin.x, 0.0, nodStation.vc2At.y - vc2Origin.y)
-
-
-## Lays out bridges and level crossings near the train (on either track through them) and
-## drops ones far away (one a frame).
-func _stream_crossings() -> void:
-	for intKey: int in _dicCrossings.keys():
-		if objRoute.get_crossing(intKey).distance_from(fltFocus) > fltStationDrawAhead + 500.0:
-			_dicCrossings[intKey].queue_free()
-			_dicCrossings.erase(intKey)
-	for intI: int in objRoute.get_crossing_count():
-		var objCross := objRoute.get_crossing(intI)
-		if _dicCrossings.has(intI) or objCross.distance_from(fltFocus) > fltStationDrawAhead:
-			continue
-		if not objCross.bolMeasured:
-			continue
-		if _bolBuilt:
-			return
-		_bolBuilt = true
-		var nodCrossing := Crossing.new()
-		nodCrossing.build(objRoute, objCross, nodTerrain.settings.height)
-		add_child(nodCrossing)
-		_dicCrossings[intI] = nodCrossing
-		_place_crossing(nodCrossing)
-		return
-
-
-func _place_crossing(nodCrossing: Crossing) -> void:
-	var vc2Origin := nodTerrain.get_origin()
-	nodCrossing.global_position = Vector3(nodCrossing.vc2At.x - vc2Origin.x, 0.0, nodCrossing.vc2At.y - vc2Origin.y)
-
-
-## Lays out sidings and loops near the train (track, buffer stop, signals) and drops ones far
-## away (one a frame).
-func _stream_branches() -> void:
-	for intKey: int in _dicBranches.keys():
-		var objOld := objRoute.get_branch(intKey)
-		if objOld.get_main_end() < fltFocus - fltDrawBehind - 500.0 or objOld.fltJoinAt > fltFocus + fltDrawAhead + 500.0:
-			_dicBranches[intKey].queue_free()
-			_dicBranches.erase(intKey)
-			_dicBranchAt.erase(intKey)
-			_dicBranchBuilt.erase(intKey)
-	if _bolBuilt:
-		return
-	# Finish the track of a branch already started, one chunk a frame.
-	for intKey: int in _dicBranchBuilt:
-		_bolBuilt = true
-		_build_branch_chunk(intKey)
-		return
-	for intI: int in objRoute.get_branch_count():
-		var objBranch := objRoute.get_branch(intI)
-		if objBranch.fltJoinAt > fltFocus + fltDrawAhead:
-			break
-		if _dicBranches.has(intI) or objBranch.get_main_end() < fltFocus - fltDrawBehind or not objBranch.is_ready():
-			continue
-		_bolBuilt = true
-		_build_branch(objBranch)
-		return
-
-
-func _build_branch(objBranch: RailBranch) -> void:
-	var vc3At := objBranch.sample_point(objBranch.fltLength * 0.5)
-	var vc2At := Vector2(vc3At.x, vc3At.z)
-	var nodBranch := Node3D.new()
-	nodBranch.name = "Branch%d" % objBranch.intIndex
-	var bolSiding := objBranch.enmKind == RailBranch.Kind.SIDING
-	# Signals: before the points where the branch leaves (facing trains going forwards), and
-	# for a loop past where it comes back in (facing trains going backwards). On the side away
-	# from the branch.
-	_add_signal(nodBranch, vc2At, objBranch.fltJoinAt - 25.0, -objBranch.intSide, 1, Vector2i(objBranch.intIndex, 0))
-	if not bolSiding:
-		_add_signal(nodBranch, vc2At, objBranch.get_rejoin_at() + 25.0, -objBranch.intSide, -1, Vector2i(objBranch.intIndex, 1))
-	add_child(nodBranch)
-	_dicBranches[objBranch.intIndex] = nodBranch
-	_dicBranchAt[objBranch.intIndex] = vc2At
-	_dicBranchBuilt[objBranch.intIndex] = 0.0
-	_place_branch(objBranch.intIndex)
-
-
-## Adds the next chunk of a branch's track (its signals are already up).
-func _build_branch_chunk(intKey: int) -> void:
-	var objBranch := objRoute.get_branch(intKey)
-	var fltS: float = _dicBranchBuilt[intKey]
-	var fltTo := minf(fltS + fltChunkLength, objBranch.fltLength)
-	var bolLast := fltTo >= objBranch.fltLength - 0.01
-	var mshChunk := MeshInstance3D.new()
-	mshChunk.mesh = TrackMesh.build(objBranch, fltS, fltTo, _dicBranchAt[intKey], matBallast, matSleeper, matRail, false,
-			bolLast and objBranch.enmKind == RailBranch.Kind.SIDING)
-	(_dicBranches[intKey] as Node3D).add_child(mshChunk)
-	if bolLast:
-		_dicBranchBuilt.erase(intKey)
-	else:
-		_dicBranchBuilt[intKey] = fltTo
-
-
-## A signal at main-line distance fltS, on intOnSide of the main line, facing trains coming
-## along it going intFacing (1 forwards).
-func _add_signal(nodBranch: Node3D, vc2At: Vector2, fltS: float, intOnSide: int, intFacing: int, vc2iPoints: Vector2i) -> void:
-	var nodSignal := ModelOverride.instantiate(STR_SIGNAL)
-	if nodSignal == null:
-		return
-	var vc3Fwd := objRoute.sample_forward(fltS)
-	var vc3Flat := Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized()
-	var vc3Right := Vector3(-vc3Flat.z, 0.0, vc3Flat.x)
-	var vc3Pos := objRoute.sample_point(fltS) + vc3Right * (FLT_SIGNAL_OUT * float(intOnSide)) - Vector3(vc2At.x, 0.0, vc2At.y)
-	# -Z faces the train coming towards it.
-	nodSignal.transform = Transform3D(Basis.looking_at(-vc3Flat * float(intFacing), Vector3.UP), vc3Pos) * nodSignal.transform
-	nodSignal.set_meta("points", vc2iPoints)
-	# The branch is on the train's left or right as it comes up to the points.
-	nodSignal.set_meta("branch_side", -intOnSide * intFacing)
-	nodBranch.add_child(nodSignal)
-
-
-## Shows each drawn signal's lamp for the way its points are set.
-func _show_points() -> void:
-	for intKey: int in _dicBranches:
-		for nodChild: Node in (_dicBranches[intKey] as Node3D).get_children():
-			if not nodChild.has_meta("points"):
-				continue
-			var bolBranch := bool(dicPoints.get(nodChild.get_meta("points"), false))
-			var intSide := int(nodChild.get_meta("branch_side"))
-			_show_lamp(nodChild, "Straight", not bolBranch)
-			_show_lamp(nodChild, "BranchLeft", bolBranch and intSide < 0)
-			_show_lamp(nodChild, "BranchRight", bolBranch and intSide > 0)
-
-
-static func _show_lamp(nodSignal: Node, strName: String, bolOn: bool) -> void:
-	var nodLamp := nodSignal.find_child(strName, true, false) as Node3D
-	if nodLamp != null and nodLamp.visible != bolOn:
-		nodLamp.visible = bolOn
-
-
-func _place_branch(intKey: int) -> void:
-	var vc2At: Vector2 = _dicBranchAt[intKey]
-	var vc2Origin := nodTerrain.get_origin()
-	(_dicBranches[intKey] as Node3D).global_position = Vector3(vc2At.x - vc2Origin.x, 0.0, vc2At.y - vc2Origin.y)
-
-
-## Lays out tunnels near the train and drops ones far away (one a frame), and keeps the
-## ground cut away over the nearest portals.
-func _stream_tunnels() -> void:
-	for intKey: int in _dicTunnels.keys():
-		var objOld := objRoute.get_tunnel(intKey)
-		if objOld.fltTo < fltFocus - fltDrawBehind - 500.0 or objOld.fltFrom > fltFocus + fltDrawAhead + 500.0:
-			_dicTunnels[intKey].queue_free()
-			_dicTunnels.erase(intKey)
-	for intI: int in objRoute.get_tunnel_count():
-		var objTunnel := objRoute.get_tunnel(intI)
-		if objTunnel.fltFrom > fltFocus + fltDrawAhead:
-			break
-		if _dicTunnels.has(intI) or objTunnel.fltTo < fltFocus - fltDrawBehind or objTunnel.fltTo + 20.0 > objRoute.get_length():
-			continue
-		if _bolBuilt:
-			break
-		_bolBuilt = true
-		var nodTunnel := Tunnel.new()
-		nodTunnel.build(objRoute, objTunnel)
-		add_child(nodTunnel)
-		_dicTunnels[intI] = nodTunnel
-		_place_tunnel(nodTunnel)
-		break
+## Draws each route of the line near the train: the one the train is on in full, the other side
+## of each fork from its points to where it ends (or would). One heavy piece a frame in all.
+func _stream() -> void:
+	bolBuilt = false
+	for nodView: LineView in _arrViews:
+		nodView.stream(fltFocus)
 	var matGround := nodTerrain.terrain_material as ShaderMaterial
 	var camNow := get_viewport().get_camera_3d()
 	if matGround != null:
 		TunnelPortal.push_cutouts([matGround] as Array[ShaderMaterial], camNow.global_position if camNow != null else Vector3.ZERO)
 
 
-func _place_tunnel(nodTunnel: Tunnel) -> void:
-	var vc2Origin := nodTerrain.get_origin()
-	nodTunnel.global_position = Vector3(nodTunnel.vc2At.x - vc2Origin.x, 0.0, nodTunnel.vc2At.y - vc2Origin.y)
+## Matches the views to the line's routes after a fork was added or decided or the train changed
+## sides. What was drawn stays; the stretch before the points goes to the train's side.
+func _on_forks_changed() -> void:
+	objRoute = objLine.objRoute
+	var nodMain := _view_of(objRoute)
+	for objFork: RailFork in objLine.arrForks:
+		var nodOther := _view_of(objFork.get_other())
+		if objFork == objLine.arrForks[-1] and nodOther.fltFrom < objFork.fltAt:
+			nodMain.take_before(nodOther, objFork.fltAt)
+		nodOther.set_range(objFork.fltAt, objFork.get_other_end())
+	nodMain.set_range(0.0, INF)
+
+
+func _view_of(objWanted: RailRoute) -> LineView:
+	for nodView: LineView in _arrViews:
+		if nodView.objRoute == objWanted:
+			return nodView
+	var nodNew := LineView.new()
+	nodNew.nodRailway = self
+	nodNew.objRoute = objWanted
+	nodNew.name = "Line%d" % _arrViews.size()
+	add_child(nodNew)
+	_arrViews.append(nodNew)
+	return nodNew
+
+
+## The train is wholly on the other side of a fork not decided yet: that side is the line now.
+## The Train calls it, and starts its path again on the new route.
+func change_side() -> void:
+	_finish_search()
+	var intNumber := objLine.get_open_fork().get_number()
+	dicPoints[Vector2i(intNumber, 0)] = false
+	objLine.change_side()
+	sides_changed.emit(objLine.get_open_fork())
+
+
+## Settles the fork once the train (its back at fltBack along the line) has passed the first station
+## on its side.
+func settle_fork(fltBack: float) -> void:
+	if objLine.is_past_choice(fltBack):
+		_finish_search()
+		dicPoints[Vector2i(objLine.get_open_fork().get_number(), 0)] = false
+		objLine.decide()
 
 
 ## How deep inside a tunnel the camera is: 0 outside or near a portal, up to 1 well inside.
@@ -553,10 +423,12 @@ func camera_in_tunnel() -> float:
 	if camNow == null or objRoute == null:
 		return 0.0
 	var vc3World := nodTerrain.to_world(camNow.global_position)
-	var vc4Q := objRoute.track_query(vc3World.x, vc3World.z)
-	if vc4Q.x > Tunnel.FLT_HALF_WIDTH + 1.0 or vc3World.y > vc4Q.y + Tunnel.FLT_WALL_TOP + Tunnel.FLT_HALF_WIDTH + 1.0:
-		return 0.0
-	return smoothstep(2.0, 40.0, objRoute.tunnel_inside(vc4Q.z))
+	var fltDeepest := 0.0
+	for nodView: LineView in _arrViews:
+		var vc4Q := nodView.objRoute.track_query(vc3World.x, vc3World.z)
+		if vc4Q.x <= Tunnel.FLT_HALF_WIDTH + 1.0 and vc3World.y <= vc4Q.y + Tunnel.FLT_WALL_TOP + Tunnel.FLT_HALF_WIDTH + 1.0:
+			fltDeepest = maxf(fltDeepest, smoothstep(2.0, 40.0, nodView.objRoute.tunnel_inside(vc4Q.z)))
+	return fltDeepest
 
 
 ## Dims the ambient light while the camera is in a tunnel.
@@ -575,45 +447,3 @@ func _tunnel_light(fltDelta: float) -> void:
 func to_scene(vc3World: Vector3) -> Vector3:
 	var vc2Origin := nodTerrain.get_origin()
 	return vc3World - Vector3(vc2Origin.x, 0.0, vc2Origin.y)
-
-
-func _stream_chunks() -> void:
-	var intFirst := maxi(floori((fltFocus - fltDrawBehind) / fltChunkLength), 0)
-	var intLast := floori((fltFocus + fltDrawAhead) / fltChunkLength)
-	for intKey: int in _dicChunks.keys():
-		if intKey < intFirst or intKey > intLast:
-			_dicChunks[intKey].queue_free()
-			_dicChunks.erase(intKey)
-			_dicChunkAt.erase(intKey)
-	# Build one chunk per frame, nearest the train first.
-	var intBest := -1
-	var fltBest := INF
-	for intKey: int in range(intFirst, intLast + 1):
-		if _dicChunks.has(intKey) or float(intKey + 1) * fltChunkLength > objRoute.get_length():
-			continue
-		var fltD := absf((float(intKey) + 0.5) * fltChunkLength - fltFocus)
-		if fltD < fltBest:
-			fltBest = fltD
-			intBest = intKey
-	if intBest >= 0:
-		_bolBuilt = true
-		_build_chunk(intBest)
-
-
-func _build_chunk(intKey: int) -> void:
-	var fltS0 := float(intKey) * fltChunkLength
-	var vc3At := objRoute.sample_point(fltS0)
-	var vc2At := Vector2(vc3At.x, vc3At.z)
-	var nodChunk := MeshInstance3D.new()
-	nodChunk.name = "Track%d" % intKey
-	nodChunk.mesh = TrackMesh.build(objRoute, fltS0, fltS0 + fltChunkLength, vc2At, matBallast, matSleeper, matRail, intKey == 0)
-	add_child(nodChunk)
-	_dicChunks[intKey] = nodChunk
-	_dicChunkAt[intKey] = vc2At
-	_place(intKey)
-
-
-func _place(intKey: int) -> void:
-	var vc2At: Vector2 = _dicChunkAt[intKey]
-	var vc2Origin := nodTerrain.get_origin()
-	(_dicChunks[intKey] as Node3D).global_position = Vector3(vc2At.x - vc2Origin.x, 0.0, vc2At.y - vc2Origin.y)

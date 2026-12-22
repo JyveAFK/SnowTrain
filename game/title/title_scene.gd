@@ -172,8 +172,10 @@ func _start_build() -> void:
 		nodMusic.play_seed(_intBuiltSeed) # A new seed, its own tune.
 	var resNew := resMountains.duplicate(true) as SnowMountainSettings
 	GameSettings.configure_world(resNew, _intBuiltSeed, _intBuiltType)
+	var enmShape := GameSettings.line_shape(_intBuiltSeed)
+	resNew.bolLake = enmShape == RailLine.Shape.LAKE_LOOP
 	await resNew.prepare()
-	var dicJob := {"settings": resNew, "seed": _intBuiltSeed, "valley_cost": GameSettings.planner_valley_cost(_intBuiltType)}
+	var dicJob := {"settings": resNew, "seed": _intBuiltSeed, "shape": enmShape, "valley_cost": GameSettings.planner_valley_cost(_intBuiltType)}
 	_dicResult = {}
 	_intTask = WorkerThreadPool.add_task(_build_job.bind(dicJob), false, "SnowTrain title view")
 
@@ -183,9 +185,9 @@ func _start_build() -> void:
 func _build_job(dicJob: Dictionary) -> void:
 	var intStart := Time.get_ticks_msec()
 	var resWorld: SnowMountainSettings = dicJob.settings
-	var objRoute := Railway.make_route(resWorld, dicJob.seed, Vector2.ZERO, 0.035, 280.0, dicJob.valley_cost)
+	var objRoute := Railway.make_line(resWorld, dicJob.shape, dicJob.seed, Vector2.ZERO, 0.035, 280.0, dicJob.valley_cost).objRoute
 	var fltFront := fltTrainAt if fltTrainAt >= 0.0 else objRoute.get_station(0).stop_at(1)
-	while objRoute.get_length() < fltFront + 450.0:
+	while objRoute.get_length() < fltFront + 450.0 and not objRoute.is_finished():
 		objRoute.plan_step()
 	var vc3Mid := objRoute.sample_point(fltFront - 20.0)
 	var vc2Centre := Vector2(vc3Mid.x, vc3Mid.z)
@@ -306,7 +308,8 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_resWorld.apply_thaw(_matGround)
 	_resWorld.apply_farmland(_matGround)
 	_nodBuildings.show_around(_resWorld, _objRoute, _vc2Centre, FLT_BUILDINGS)
-	_mshTrack.mesh = TrackMesh.build(_objRoute, 0.0, _objRoute.get_length() - 20.0, _vc2Centre, matBallast, matSleeper, matRail, true)
+	_mshTrack.mesh = TrackMesh.build(_objRoute, -500.0 if _objRoute.bolLoop else 0.0, minf(_objRoute.get_length() - 20.0, _fltFront + 700.0), _vc2Centre,
+			matBallast, matSleeper, matRail, not _objRoute.bolLoop)
 	if _nodStation != null:
 		_nodStation.queue_free()
 	_nodStation = Station.new()

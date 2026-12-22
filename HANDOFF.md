@@ -337,6 +337,39 @@ Compromises:
 - Terrain threads do more work per point (tree cover about 12 us against 3 before), so the
   ground loads slightly slower.
 
+## Done (valley forks, valley lines, lake lines, 22 Dec 2026)
+
+- **Two whole routes.** A fork (`RailFork`) keeps a complete `RailRoute` for each side, the same
+  up to the points. objA is the line as it would have been, objB a `copy()` steered off by
+  `branch_off()`. The train is always on `RailLine.objRoute`; the other side hangs on it as one long
+  `RailBranch` (`Kind.SPUR`). Driving onto it swaps the two (`change_side()`), so nothing
+  else has to know about forks. Passing the first station on a side decides it (`decide()`,
+  `finish_at()` cuts the other).
+- **Finding them:** from 5 to 15 km on, a cheap look every 100 m (`fork_side_here()`); a
+  promising place is tried in full out of sight, 9 km ahead, and dropped if a side has no
+  station within 7 km, too much earthwork, or stays too close. In a survey of 32 worlds (seeds 1 to
+  8 as endless lines, every type, 50 km) 11 had a fork, mostly the fells and gorges. The knobs are at the top
+  of `rail_line.gd`.
+- **Numbers:** a spur and its station are 10000 + the fork's index; the first station past the points
+  has the same number on either side, so jobs and saves swap with it.
+- **Saves:** the line's bytes as before, plus the other side's bytes for each fork ("forks"), and
+  where the next one is looked for ("scan"). The planner itself is unchanged: `INT_PLANNER_VERSION`
+  stays 1. 12 lines saved by the version before (3 seeds, 4 types, 25 km) were laid and passed
+  their check. A save without "shape" is an endless line whatever its seed gives now.
+- **Valley lines** end at their 4th or 5th station (`intEndStation`). **Lake lines** are laid whole
+  at once (`start_loop()`) round a lake the world settings make (`bolLake`).
+- **Drawing** moved from `railway.gd` to `line_view.gd`, one per route.
+- Fixed on the way: after backing past a siding's points from the far side, they couldn't be
+  picked until the train had gone a good way off (`TrainPath._end_at_points()`).
+
+Checks: `fork_check` (new). `scene_check` counts the pieces in the views now.
+
+Compromises:
+
+- The ground levelled past a spur's end stays (agreed).
+- A valley line in big mountains can be over 20 km for its 5 stations.
+- Changing the shares in `GameSettings` changes what new journeys on a seed get, not saved ones.
+
 ## Done (bridges and level crossings, 17 Dec 2026)
 
 22. Planner: `RailRoute._old_track_cost()` replaces the flat +60 near old track: still +60
@@ -461,4 +494,5 @@ every ground, crossing and station check passes.
 4. Passenger jobs, arrival scene, route map, lag fix, station loops: done (above).
 5. Cozy polish: cleaner HUD, scoreboard, music, door markers, thaws: done (above).
    Refuelling was dropped. Still open: train sounds, lights, real models.
-6. Farmland and buildings: done (above). Next: valley forks, then progression.
+6. Farmland and buildings: done (above).
+7. Valley forks, valley lines, lake lines: done (above). Next: progression.

@@ -134,7 +134,7 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 		var fltAt: float = arrShot[1]
 		nodTrain.set_physics_process(false) # Hold it still while the ground loads.
 		nodRailway.fltFocus = fltAt # The Railway plans ahead of this.
-		while nodRailway.objRoute.get_length() < fltAt + 3000.0:
+		while nodRailway.objRoute.get_length() < fltAt + 3000.0 and not nodRailway.objRoute.is_finished():
 			await process_frame
 		while not nodTrain.visible:
 			await process_frame
