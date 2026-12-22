@@ -160,12 +160,15 @@ puffs fade out after about a fifth of their life, so the trail doesn't hide the 
 
 ![Working hard (puffs from a standing loco, for the shot)](docs/smoke_working.jpg)
 
-**HUD and buttons:** round buttons in the top corners, each with its key under it, so it all
-works with a mouse or a finger (web, mobile): top left **pause** (Esc); top right **HUD**
+**HUD and buttons:** round buttons in the top corners, each with its key under it until you
+have used it once, so it all works
+with a mouse or a finger (web, mobile): top left **pause** (Esc); top right **HUD**
 (Tab), **camera** (C) and **route map** (M). Tab (or the HUD button) cycles the HUD: both
-parts, the lower part only (card, dials, levers), the top part only (read-out, route map),
-none, then both again; the keys work whatever shows. The read-out at the top is just the
-frame rate and the view; the line being laid and the mountains being built go to the output.
+parts, the lower part only (card, dials, levers), the top part only (route map),
+none, then both again; the keys work whatever shows. The key hints on the
+levers and the points box go the same way once used; Options brings them back. The frame rate
+and camera only show with the read-out option ticked (off to begin with). The line being laid
+and the mountains being built go to the output.
 The pause screen has a **scoreboard** on the right: km along the line, the track's height and
 the snow line, passengers carried, parcels delivered, distance driven, stations called at
 and missed, and what's aboard.
@@ -191,8 +194,16 @@ move the camera: it stays where it is and keeps looking at the train inside.
 `SnowMountainSettings` Thaws group, mirrored in the terrain shader), so the line now and then
 runs out of the snow into rocky, patchy grass with the mountains still white above.
 
-**Dials:** beside the card at the bottom, a speed dial (0 to 100 km/h, a red mark at the
-train's top speed, the lever's power or braking as a coloured arc) and a slope gauge (the
+**The card at the bottom** opens for a few seconds when there is something new (all aboard, a
+missed station), and whenever it is helping you stop or find a way on; between stations it is one
+slim line with the next stop. The route map names who is aboard for where only while standing.
+
+**Version:** the title screen shows it, bottom right of the card: the number of the pull request
+the game was built from (`config/version` in `project.godot`; each pull request sets its own).
+
+**Dials:** over the two levers in the bottom corners, on the throttle a speed dial (0 to 100
+km/h, a red mark at the train's top speed, the lever's power or braking as a coloured arc) and
+on the reverser a slope gauge (the
 ground tilted ten times over under a little train, with "uphill 2.1%" or "downhill" below).
 
 **Junctions:** some stations stand on a **siding** beside the main line: most of these
@@ -295,14 +306,14 @@ Every node is its own node in the scene, to adjust in the editor:
 | `ChaseCamera` | The Camera3D you start with (`game/chase_camera.gd`): distance, height, how tightly it follows. |
 | `FlyCamera` | The free camera (`game/fly_camera.gd`), for looking round; C swaps to it. |
 | `Journey` | Calling at stations and the saved journey (`game/journey.gd`): who is aboard, who is waiting where, seats and parcel room. |
-| `HUD/Top/Info` | Read-out (frame rate, view) and the snow line keys (`game/hud.gd`). |
+| `HUD/Top/Info` | Read-out (fly camera keys; frame rate and view if the option is on) and the snow line keys (`game/hud.gd`). |
 | `HUD/Lower` | The lower HUD, hidden with Tab: `JourneyPanel` (the card at the bottom: next stop and its platform, stopping help, who's getting on and off, what's aboard, `game/ui/journey_panel.gd`), `Dials`, `Throttle` and `Reverser` (`game/cab/`). |
 | `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
 | `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera, route map. |
 | `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
 | `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
-| `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in down the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
+| `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in above the reverser, stacked up the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
 | `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
 
 The NoiseTerrain's `target` is left empty, so the ground follows whichever camera is in use.

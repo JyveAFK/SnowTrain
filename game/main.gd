@@ -47,8 +47,8 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 ## Station brakes and the driver's mate, and the driver's coffee (upgrades, Career).
 @export var nodMate: DriversMate
 @export var nodCafe: CafeBreak
-## The read-out (HUD label); the Read-out option shows or hides it.
-@export var nodReadout: CanvasItem
+## The read-out (HUD label); the Read-out option adds the frame rate and camera to it.
+@export var nodReadout: ViewHud
 ## The lower HUD (journey card, dials, cab levers) and the top HUD (read-out, route map):
 ## Tab cycles them.
 @export var nodLowerHud: CanvasItem
@@ -189,7 +189,7 @@ func _apply_options() -> void:
 	if nodChaseCamera != null:
 		nodChaseCamera.fltDistance = GameSettings.ARR_CAMERA_DISTANCE[GameSettings.intCameraDistance]
 	if nodReadout != null:
-		nodReadout.visible = GameSettings.bolShowReadout
+		nodReadout.bolShowStats = GameSettings.bolShowReadout
 
 
 ## Sets the sun and sky for the time of day picked (again after a change in the menu).

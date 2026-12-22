@@ -122,7 +122,7 @@ static var bolRealTime: bool = false
 static var intSmoke: int = 2
 static var intCameraDistance: int = 1
 static var intDetail: int = 1
-static var bolShowReadout: bool = true
+static var bolShowReadout: bool = false
 static var bolFullscreen: bool = false
 ## Volume of each bus, 0 to 1 (0 mutes it).
 static var dicVolume: Dictionary = {"Master": 0.9, "Music": 0.6}
@@ -181,7 +181,7 @@ static func save_settings() -> void:
 	cfgFile.set_value("options", "smoke", intSmoke)
 	cfgFile.set_value("options", "camera_distance", intCameraDistance)
 	cfgFile.set_value("options", "detail", intDetail)
-	cfgFile.set_value("options", "show_readout", bolShowReadout)
+	cfgFile.set_value("options", "show_frame_rate", bolShowReadout)
 	cfgFile.set_value("options", "fullscreen", bolFullscreen)
 	cfgFile.set_value("options", "arrival_scene", bolArrivalScene)
 	for strBus: String in dicVolume:
@@ -204,7 +204,8 @@ static func load_settings() -> void:
 	intSmoke = clampi(int(cfgFile.get_value("options", "smoke", intSmoke)), 0, ARR_SMOKE_NAMES.size() - 1)
 	intCameraDistance = clampi(int(cfgFile.get_value("options", "camera_distance", intCameraDistance)), 0, ARR_CAMERA_NAMES.size() - 1)
 	intDetail = clampi(int(cfgFile.get_value("options", "detail", intDetail)), 0, ARR_DETAIL_NAMES.size() - 1)
-	bolShowReadout = bool(cfgFile.get_value("options", "show_readout", bolShowReadout))
+	# (Was "show_readout", on to begin with: a new name, so older settings start with it off too.)
+	bolShowReadout = bool(cfgFile.get_value("options", "show_frame_rate", bolShowReadout))
 	bolFullscreen = bool(cfgFile.get_value("options", "fullscreen", bolFullscreen))
 	bolArrivalScene = bool(cfgFile.get_value("options", "arrival_scene", bolArrivalScene))
 	for strBus: String in dicVolume:

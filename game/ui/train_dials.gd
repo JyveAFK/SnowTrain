@@ -1,27 +1,26 @@
 class_name TrainDials
 extends Control
-## Two round dials either side of the journey card at the bottom of the screen, drawn in
-## code: a speedometer (km/h, with the train's top speed marked and the lever's power or
-## brake shown as an arc inside), and a slope gauge (the grade under the train, uphill or
+## Two round dials laid over the lower part of the cab levers' cards, the levers standing out
+## above them, drawn in code: on the throttle a speedometer (km/h, with the train's top speed marked and the lever's power or
+## brake shown as an arc inside), and on the reverser a slope gauge (the grade under the train, uphill or
 ## downhill the way you are going: the ground in the dial tilts with it, ten times steeper
 ## than it really is so you can see it, and the needle reads the grade in percent).
 ## Adapted from SolarPunk Glider's instrument panel (FlightInstruments) for now.
-## Above the slope gauge, a small altitude read-out: the track's height and how far above
-## (or below) the snow line it is there (Train.get_height_above_snow_line(), thaws included).
-## It hides with the dials.
+## The track's height and the snow line are on the pause screen's scoreboard (ScoreCard).
 ##
 ## Drop it in: a Control under the HUD's CanvasLayer with this script; point `nodTrain` at
-## the Train and `nodPanel` at the JourneyPanel (the dials sit either side of its card; with
-## no card, at the bottom corners of the middle third).
+## the Train, and `nodThrottle` and `nodReverser` at the levers. Put it after them in the tree,
+## so it draws on top; it ignores the mouse, so the levers still take the clicks.
 
 @export var nodTrain: Train
-@export var nodPanel: JourneyPanel
+@export var nodThrottle: ThrottleControl
+@export var nodReverser: ReverserControl
 
 @export_group("Dials")
 ## Diameter of each dial (pixels at 1600 x 900; scaled with the screen height).
 @export var fltDiameter: float = 150.0
-## Gap between a dial and the card (pixels).
-@export var fltGap: float = 16.0
+## Gap between a dial and the bottom of its card (pixels, scaled the same).
+@export var fltGap: float = 9.0
 ## Top of the speed dial (km/h).
 @export var fltSpeedTop: float = 100.0
 ## Grade at the ends of the slope gauge's scale (percent).
@@ -63,34 +62,17 @@ func _process(fltDelta: float) -> void:
 
 
 func _draw() -> void:
-	if nodTrain == null:
+	if nodTrain == null or nodThrottle == null or nodReverser == null:
 		return
-	var fltScale := size.y / 900.0
+	var fltScale := nodThrottle.get_ui_scale()
 	var fltR := fltDiameter * 0.5 * fltScale
-	var rctCard := nodPanel.get_card_rect() if nodPanel != null else Rect2()
-	var fltY := size.y - 18.0 * fltScale - fltR - 16.0 * fltScale
-	var fltLeft := size.x / 3.0
-	var fltRight := size.x * 2.0 / 3.0
-	if rctCard.size.x > 0.0:
-		fltLeft = rctCard.position.x - fltGap * fltScale - fltR
-		fltRight = rctCard.end.x + fltGap * fltScale + fltR
-		fltY = rctCard.end.y - fltR - 16.0 * fltScale
-	_speed_dial(Vector2(fltLeft, fltY), fltR)
-	_slope_dial(Vector2(fltRight, fltY), fltR)
-	_altitude(Vector2(fltRight, fltY - fltR - 10.0 * fltScale), fltR)
+	_speed_dial(_on_card(nodThrottle, fltR, fltScale), fltR)
+	_slope_dial(_on_card(nodReverser, fltR, fltScale), fltR)
 
 
-## The altitude read-out over the slope gauge: height up, then height against the snow line.
-func _altitude(vc2Bottom: Vector2, fltR: float) -> void:
-	if nodTrain.objPath == null:
-		return
-	var fltHeight := nodTrain.get_world_point(nodTrain.get_train_length() * 0.5).y
-	var fltAbove := nodTrain.get_height_above_snow_line()
-	var intBig := int(fltR * 0.17)
-	var intSmall := int(fltR * 0.13)
-	var strSnow := "at the snow line" if absf(fltAbove) < 5.0 else "%.0f m %s snow line" % [absf(fltAbove), "above" if fltAbove > 0.0 else "below"]
-	_outlined(vc2Bottom - Vector2(0.0, intSmall * 1.1 + intBig * 1.05), "%.0f m up" % fltHeight, intBig)
-	_outlined(vc2Bottom - Vector2(0.0, intSmall * 0.6), strSnow, intSmall)
+## The middle of a dial on a lever's card: centred, near the bottom.
+func _on_card(ctlCard: Control, fltR: float, fltScale: float) -> Vector2:
+	return ctlCard.position + Vector2(ctlCard.size.x * 0.5, ctlCard.size.y - fltGap * fltScale - fltR)
 
 
 # ---------------------------------------------------------------- the dials

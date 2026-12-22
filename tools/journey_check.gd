@@ -63,9 +63,21 @@ func _run() -> void:
 	# ---- Off to the next station: stopped with the loco past the platform first.
 	var objNext := objRoute.get_station(1)
 	_expect(objNext != null, "a second station planned (%s at %.1f km)" % [objNext.strName if objNext != null else "-", objNext.fltStart / 1000.0 if objNext != null else 0.0])
-	await _move_to(nodMain, objNext.fltStart - 500.0)
-	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING, "travelling between stations")
 	var nodPanel := nodMain.get_node("HUD/Lower/JourneyPanel") as JourneyPanel
+	var strReady := nodPanel.describe()[-1]
+	_expect(strReady == "Journey saved", "the card ends with the journey saved")
+	nodPanel.fltOpenTime = 0.1
+	await _move_to(nodMain, objNext.fltStart - 2000.0)
+	var intFrames := 0
+	while intFrames < 600 and not nodPanel.is_slim():
+		await physics_frame
+		intFrames += 1
+	_expect(nodPanel.is_slim(), "the card is one slim line between stations")
+	await _move_to(nodMain, objNext.fltStart - 500.0)
+	await process_frame
+	await process_frame
+	_expect(not nodPanel.is_slim(), "it opens again near the next stop")
+	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING, "travelling between stations")
 	var strPanel := "\n".join(nodPanel.describe())
 	_expect(strPanel.contains(objNext.strName) and strPanel.contains("%s platform" % objNext.length_name()), "panel names the next stop and its platform (%s, %.0f m)" % [objNext.length_name(), objNext.fltEnd - objNext.fltStart])
 	await _move_to(nodMain, objNext.fltEnd + 15.0)

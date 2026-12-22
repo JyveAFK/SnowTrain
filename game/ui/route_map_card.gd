@@ -2,8 +2,8 @@ class_name RouteMapCard
 extends Control
 ## The route map: a strip along the top of the screen showing the line ahead of the train
 ## (to the right) and a little behind, drawn straight like a signal box diagram. Stations
-## with their platform, how many passengers and parcels aboard are for each (and the people
-## going there, under the strip), sidings, station loops and passing loops, tunnels, and
+## with their platform, how many passengers and parcels aboard are for each (and, only
+## while the train stands still, the people going there, under the strip), sidings, station loops and passing loops, tunnels, and
 ## every set of points with the way it is set (green). The other side of a valley fork is drawn
 ## further out: open ended until the fork is decided, then a spur with the parcels waiting at its
 ## station. A line round a lake simply carries on past its start. Click a set of points to change it,
@@ -18,11 +18,9 @@ extends Control
 ## Metres of line shown ahead of the train and behind it.
 @export var fltAhead: float = 7000.0
 @export var fltBehind: float = 1800.0
-## Optional: the read-out at the top; the map sits under it while it shows.
-@export var ctlAbove: Control
-## Size on a 900-pixel-high screen, and the gap from the top (or the read-out).
-@export var vc2BaseSize: Vector2 = Vector2(980.0, 168.0)
-@export var fltTop: float = 10.0
+## Size on a 900-pixel-high screen (without the line of names), and the gap from the top.
+@export var vc2BaseSize: Vector2 = Vector2(980.0, 108.0)
+@export var fltTop: float = 4.0
 @export var bolShown: bool = true
 
 const COL_LINE := Color(0.86, 0.88, 0.93)
@@ -35,9 +33,12 @@ const COL_TRAIN := Color(0.95, 0.35, 0.25)
 const FLT_BRANCH_GAP := 15.0 # Base pixels between the main line and a branch.
 const FLT_SPUR_GAP := 30.0 # And the other side of a valley fork.
 const FLT_SPUR_ROOM := 30.0 # The card is this much taller while one shows.
+const FLT_LINE_AT := 58.0 # The main line, from the card's top (two lines of text above it).
+const FLT_NAMES_ROOM := 20.0 # And this much taller with the names, while standing.
 
 var _arrHits: Array[Dictionary] = [] # Click targets this frame: {"rect": Rect2, "points": Vector2i, "station": int}
 var _fltScale := 1.0
+var _fltNames := 1.0 # 1 while the names show (standing), 0 on the move, eased between.
 
 
 func _ready() -> void:
@@ -52,15 +53,14 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 		bolShown = not bolShown
 
 
-func _process(_fltDelta: float) -> void:
+func _process(fltDelta: float) -> void:
 	var ctlParent := get_parent() as Control
 	var vc2Screen := ctlParent.size if ctlParent != null else get_viewport_rect().size
 	_fltScale = maxf(vc2Screen.y / 900.0, 0.3)
-	size = Vector2(minf(vc2BaseSize.x * _fltScale, vc2Screen.x * 0.62), (vc2BaseSize.y + (FLT_SPUR_ROOM if _spur_side() != 0.0 else 0.0)) * _fltScale)
-	var fltY := fltTop * _fltScale
-	if ctlAbove != null and ctlAbove.is_visible_in_tree():
-		fltY += ctlAbove.position.y + ctlAbove.size.y
-	position = Vector2((vc2Screen.x - size.x) * 0.5, fltY)
+	var bolStanding := nodTrain != null and nodTrain.get_speed() < Journey.FLT_STILL
+	_fltNames = move_toward(_fltNames, 1.0 if bolStanding else 0.0, fltDelta * 2.5)
+	size = Vector2(minf(vc2BaseSize.x * _fltScale, vc2Screen.x * 0.62), (vc2BaseSize.y + (FLT_SPUR_ROOM if _spur_side() != 0.0 else 0.0) + FLT_NAMES_ROOM * _fltNames) * _fltScale)
+	position = Vector2((vc2Screen.x - size.x) * 0.5, fltTop * _fltScale)
 	visible = bolShown and nodTrain != null and nodTrain.visible and nodTrain.objPath != null and nodJourney != null \
 			and nodTrain.nodRailway.objRoute != null
 	if visible:
@@ -157,7 +157,7 @@ func _draw() -> void:
 	var intDir := nodTrain.get_direction()
 	var fltHere := nodTrain.get_main_distance()
 	var fltSpurSide := _spur_side()
-	var fltY := vc2BaseSize.y * _fltScale * 0.38 + (FLT_SPUR_ROOM * _fltScale if fltSpurSide < 0.0 else 0.0)
+	var fltY := FLT_LINE_AT * _fltScale + (FLT_SPUR_ROOM * _fltScale if fltSpurSide < 0.0 else 0.0)
 	var fltW := maxf(2.0 * _fltScale, 1.5)
 	var fltFrom := fltHere - (fltBehind if intDir > 0 else fltAhead)
 	var fltTo := fltHere + (fltAhead if intDir > 0 else fltBehind)
@@ -257,8 +257,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(minf(fltTB, fltTX) - 3.0 * _fltScale, fltOnY - 4.0 * _fltScale), Vector2(absf(fltTX - fltTB) + 6.0 * _fltScale, 8.0 * _fltScale)), COL_TRAIN)
 	var fltTip := maxf(fltTX, fltTB) + 3.0 * _fltScale
 	draw_colored_polygon(PackedVector2Array([Vector2(fltTip, fltOnY - 6.0 * _fltScale), Vector2(fltTip + 7.0 * _fltScale, fltOnY), Vector2(fltTip, fltOnY + 6.0 * _fltScale)]), COL_TRAIN)
-	# Who is aboard for the next few stations.
-	CabControl.draw_label(self, Vector2(size.x * 0.5, size.y - 16.0 * _fltScale), jobs_line(), roundi(13.0 * _fltScale), COL_DIM)
+	# Who is aboard for the next few stations, while there's time to read it.
+	if _fltNames >= 1.0:
+		CabControl.draw_label(self, Vector2(size.x * 0.5, size.y - 14.0 * _fltScale), jobs_line(), roundi(13.0 * _fltScale), COL_DIM)
 
 
 ## The other side of a valley fork, as much of it as the strip shows: up to its buffer stop, or

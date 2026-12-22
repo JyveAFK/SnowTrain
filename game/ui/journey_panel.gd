@@ -3,7 +3,10 @@ extends Control
 ## A small card at the bottom of the screen for the journey: the next stop and how far,
 ## help stopping by the platform, who is getting on and off while calling at a station,
 ## "All aboard!" when done, and what is aboard, the next platform's length (short, normal or
-## long) and a note for a while after running past a station without calling. Tab hides it
+## long) and a note for a while after running past a station without calling. To keep the
+## track in view it opens in full only for a few seconds when there is something new, and
+## whenever it is helping (calling, stopping, nowhere to go); in between it is one slim line
+## with the next stop. Tab hides it
 ## with the rest of the lower HUD (game/main.gd). Uses the menus' look (Ui).
 ##
 ## Drop it in: a Control under a CanvasLayer in the main scene with this script; point
@@ -12,9 +15,11 @@ extends Control
 @export var nodJourney: Journey
 ## Optional: says when the station brakes or the driver's mate are at work.
 @export var nodMate: DriversMate
-## Room kept clear at each side of the card for the dial beside it and the cab lever in the
+## Room kept clear at each side of the card for the cab lever and its dial in the
 ## corner (pixels on a 900-pixel-high screen); longer lines wrap instead.
-@export var fltSideRoom: float = 470.0
+@export var fltSideRoom: float = 290.0
+## Seconds the whole card stays open when there is something new on it.
+@export var fltOpenTime: float = 7.0
 
 var _lblHead: Label
 var _lblBody: Label
@@ -22,6 +27,18 @@ var _pnlCard: PanelContainer
 var _fltMissedShown := 0.0 # Seconds left showing the "missed" note.
 ## Seconds the "missed a station" note stays on the card.
 const FLT_MISSED_TIME := 8.0
+## Metres from the next stop where the card opens to help you stop.
+const FLT_STOP_HELP := 700.0
+const FLT_FADE_RATE := 2.5 # Of the card, per second, as it turns into the slim line.
+
+var _strSlim := "" # The slim line ("" when there is none), set by describe().
+var _bolHelping := false # The whole card is needed now, set by describe().
+var _intNextStop := -1 # The next stop's number, set by describe().
+var _strNews := "" # What the card was about last frame.
+var _fltOpenLeft := 0.0
+var _bolSlim := false # Drawn as the slim line now.
+var _sbxFull: StyleBoxFlat
+var _sbxSlim: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -33,6 +50,13 @@ func _ready() -> void:
 	sbxCard.set_content_margin_all(14)
 	sbxCard.content_margin_left = 26
 	sbxCard.content_margin_right = 26
+	_sbxFull = sbxCard
+	_sbxSlim = Ui.card_style(0.5)
+	_sbxSlim.border_width_top = 2
+	_sbxSlim.set_corner_radius_all(12)
+	_sbxSlim.set_content_margin_all(5)
+	_sbxSlim.content_margin_left = 20
+	_sbxSlim.content_margin_right = 20
 	_pnlCard.add_theme_stylebox_override("panel", sbxCard)
 	_pnlCard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_pnlCard)
@@ -56,6 +80,7 @@ func _process(fltDelta: float) -> void:
 		_pnlCard.visible = false
 		return
 	var arrLines: Array[String] = []
+	var bolWantSlim := false
 	if not nodJourney.nodTrain.visible:
 		var nodRailway := nodJourney.nodRailway
 		if nodRailway == null or not nodRailway.is_planning_start():
@@ -65,12 +90,52 @@ func _process(fltDelta: float) -> void:
 		arrLines.append("%.0f km of %.0f" % [nodRailway.fltStartPlanned / 1000.0, maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0])
 	else:
 		arrLines = describe()
-	_lblHead.text = arrLines[0]
+		bolWantSlim = _wants_slim(fltDelta)
+	_step_slim(bolWantSlim, fltDelta)
+	_lblHead.text = _strSlim if _bolSlim else arrLines[0]
 	_lblBody.text = "\n".join(arrLines.slice(1))
 	_pnlCard.visible = true
-	# Bottom centre, clear of the read-out.
+	# Bottom centre.
 	_fit_width()
-	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, size.y - _pnlCard.size.y - 18.0)
+	_pnlCard.position = Vector2((size.x - _pnlCard.size.x) * 0.5, size.y - _pnlCard.size.y - (8.0 if _bolSlim else 18.0))
+
+
+## Counts down how long the whole card stays open, starting again when what it is about
+## changes (a call, the next stop, a missed station, the driver's mate). True: slim will do.
+func _wants_slim(fltDelta: float) -> bool:
+	var strNews := "%s|%d|%s|%s" % [nodJourney.enmPhase == Journey.Phase.CALLING, _intNextStop, _fltMissedShown > 0.0,
+		nodMate.describe() if nodMate != null else ""]
+	if strNews != _strNews or _bolHelping:
+		_strNews = strNews
+		_fltOpenLeft = fltOpenTime
+	_fltOpenLeft = maxf(_fltOpenLeft - fltDelta, 0.0)
+	return _strSlim != "" and _fltOpenLeft <= 0.0
+
+
+## Fades the whole card out and the slim line in; the other way it opens at once.
+func _step_slim(bolWant: bool, fltDelta: float) -> void:
+	var fltFade := _pnlCard.modulate.a
+	if bolWant and not _bolSlim:
+		fltFade = move_toward(fltFade, 0.0, FLT_FADE_RATE * fltDelta)
+		if fltFade <= 0.0:
+			_set_slim(true)
+	else:
+		if _bolSlim and not bolWant:
+			_set_slim(false)
+		fltFade = move_toward(fltFade, 1.0, FLT_FADE_RATE * fltDelta)
+	_pnlCard.modulate.a = fltFade
+
+
+func _set_slim(bolSlim: bool) -> void:
+	_bolSlim = bolSlim
+	_lblBody.visible = not bolSlim
+	_lblHead.add_theme_font_size_override("font_size", 17 if bolSlim else 26)
+	_pnlCard.add_theme_stylebox_override("panel", _sbxSlim if bolSlim else _sbxFull)
+
+
+## True while the card is down to its slim line.
+func is_slim() -> bool:
+	return _bolSlim
 
 
 ## Sizes the card to its text, wrapping the lines if it would reach into the side room.
@@ -80,6 +145,8 @@ func _fit_width() -> void:
 	var fltInside := fltMax - (sbxCard.get_margin(SIDE_LEFT) + sbxCard.get_margin(SIDE_RIGHT) if sbxCard != null else 0.0)
 	var fltWidest := 0.0
 	for lblLine: Label in [_lblHead, _lblBody]:
+		if not lblLine.visible:
+			continue
 		var fntLine := lblLine.get_theme_font("font")
 		var intSize := lblLine.get_theme_font_size("font_size")
 		for strLine: String in lblLine.text.split("\n"):
@@ -90,20 +157,17 @@ func _fit_width() -> void:
 	_pnlCard.reset_size()
 
 
-## The card's rectangle on screen (empty while it is hidden), for the dials beside it.
-func get_card_rect() -> Rect2:
-	if _pnlCard == null or not _pnlCard.visible:
-		return Rect2()
-	return Rect2(_pnlCard.position, _pnlCard.size)
-
-
-## The card's lines: a heading, then the rest.
+## The card's lines: a heading, then the rest. Also notes the slim line and whether the whole
+## card is needed.
 func describe() -> Array[String]:
 	var objTrain := nodJourney.nodTrain
 	var intDirection := objTrain.get_direction()
 	var arrLines: Array[String] = []
+	_strSlim = ""
+	_bolHelping = false
 	match nodJourney.enmPhase:
 		Journey.Phase.CALLING:
+			_bolHelping = true
 			var arrLeft := nodJourney.steps_left()
 			arrLines.append(nodJourney.objHere.strName)
 			var arrBits: Array[String] = []
@@ -116,13 +180,17 @@ func describe() -> Array[String]:
 			arrLines.append(", ".join(arrBits) + "…" if not arrBits.is_empty() else "Just a moment…")
 		Journey.Phase.READY:
 			arrLines.append("All aboard at %s!" % nodJourney.objHere.strName if nodJourney.objHere != null else "All aboard!")
-			arrLines.append(_next_stop(objTrain, intDirection))
+			var strNext := _next_stop(objTrain, intDirection)
+			if strNext != "":
+				arrLines.append(strNext)
 		_:
 			var arrFit := _fit_hint(objTrain)
 			if not arrFit.is_empty():
+				_bolHelping = true
 				arrLines.append_array(arrFit)
 			else:
 				var dicNext := objTrain.get_next_stop()
+				_note_next(dicNext)
 				if dicNext.is_empty():
 					arrLines.append("No more stations this way")
 					arrLines.append(_no_station_hint(objTrain))
@@ -132,7 +200,7 @@ func describe() -> Array[String]:
 					arrLines.append("Next stop: %s, %s%s   ·   %s platform" % [objNext.strName, _distance(fltTo), " (in a siding)" if objNext.is_siding() else "", objNext.length_name()])
 					var intOff := nodJourney.passengers_for(objNext.intIndex)
 					var intParcels := nodJourney.parcels_for(objNext.intIndex)
-					if fltTo < 700.0:
+					if fltTo < FLT_STOP_HELP:
 						arrLines.append("Ease to a stop by the STOP board (%s), all the train beside the platform" % _distance(fltTo))
 					elif intOff + intParcels > 0:
 						arrLines.append("%s for there" % _aboard(intOff, intParcels))
@@ -147,7 +215,22 @@ func describe() -> Array[String]:
 	var strMate := nodMate.describe() if nodMate != null else ""
 	if strMate != "":
 		arrLines.append(strMate)
+	if nodJourney.enmPhase == Journey.Phase.READY:
+		arrLines.append("Journey saved")
 	return arrLines
+
+
+## The slim line for the next stop; none ahead, or one close by, needs the whole card.
+func _note_next(dicNext: Dictionary) -> void:
+	if dicNext.is_empty():
+		_intNextStop = -1
+		_bolHelping = true
+		return
+	var objNext: RailStation = dicNext.station
+	var fltTo: float = dicNext.distance
+	_intNextStop = objNext.intIndex
+	_bolHelping = fltTo < FLT_STOP_HELP and nodJourney.enmPhase == Journey.Phase.TRAVELLING
+	_strSlim = "Next stop: %s, %s%s" % [objNext.strName, _distance(fltTo), " (in a siding)" if objNext.is_siding() else ""]
 
 
 ## What to do when no station is ahead this way.
@@ -197,14 +280,15 @@ func _fit_hint(objTrain: Train) -> Array[String]:
 
 func _next_stop(objTrain: Train, intDirection: int) -> String:
 	var dicNext := objTrain.get_next_stop(15000.0, nodJourney.objHere)
+	_note_next(dicNext)
 	if dicNext.is_empty():
 		if objTrain.get_lead_track() >= 0 and intDirection > 0:
-			return "Journey saved   ·   press F and back out to the main line"
+			return "Press F and back out to the main line"
 		if nodJourney.nodRailway.objRoute.is_finished():
-			return "The line ends here: press F to go back the other way   ·   journey saved"
-		return "No more stations this way: press F to change direction" if intDirection < 0 else "Journey saved"
+			return "The line ends here: press F to go back the other way"
+		return "No more stations this way: press F to change direction" if intDirection < 0 else ""
 	var objNext: RailStation = dicNext.station
-	return "Next stop: %s, %s %s (%s platform)   ·   journey saved" % [objNext.strName, _distance(dicNext.distance),
+	return "Next stop: %s, %s %s (%s platform)" % [objNext.strName, _distance(dicNext.distance),
 		"ahead" if intDirection > 0 else "back down the line", objNext.length_name()]
 
 

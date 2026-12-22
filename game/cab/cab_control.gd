@@ -4,24 +4,27 @@ extends Control
 ## lever model, and outlined text drawn round it. ThrottleControl and ReverserControl sit in
 ## the bottom corners; PointsControl (a CabPopup) does the same itself.
 ##
+## The round dials are drawn over the lower part of the two cards (TrainDials), the lever
+## standing out above them.
+##
 ## Drop it in: you don't use this directly; see ThrottleControl and ReverserControl.
 
 ## Size in pixels on a 900-pixel-high screen (scaled with the screen).
-@export var vc2BaseSize: Vector2 = Vector2(250.0, 250.0)
+@export var vc2BaseSize: Vector2 = Vector2(250.0, 225.0)
 ## Gap from the screen edges (pixels on a 900-pixel-high screen).
 @export var fltEdge: float = 18.0
 
 var objView: CabModelView
 
 
-## Makes the model view for strModelId, filling the card above a strip for text.
-func make_view(nodParent: Control, strModelId: String) -> CabModelView:
+## Makes the model view for strModelId, from fltTop to fltBottom (shares of the card's height).
+func make_view(nodParent: Control, strModelId: String, fltTop: float, fltBottom: float) -> CabModelView:
 	var objNew := CabModelView.new()
 	objNew.setup(strModelId)
 	nodParent.add_child(objNew)
 	objNew.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	objNew.anchor_top = 0.1
-	objNew.anchor_bottom = 0.84
+	objNew.anchor_top = fltTop
+	objNew.anchor_bottom = fltBottom
 	objNew.offset_top = 0.0
 	objNew.offset_bottom = 0.0
 	return objNew

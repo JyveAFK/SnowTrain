@@ -494,6 +494,17 @@ every ground, crossing and station check passes.
 - **Line nodes are 10 m apart** and stored as 32-bit floats: fine for a few hundred km from
   the start; the whole line is kept in memory (about 1 MB per 100 km).
 
+## Done (HUD tidy-up for more view, 22 Dec 2026)
+
+- **Layout (Jyve's mock-up):** `TrainDials` draws the speed dial over the throttle and the slope
+  dial over the reverser (after them in the tree; it ignores the mouse). The height / snow line
+  read-out over the slope dial went; the pause screen's scoreboard has both. `PointsControl` is
+  smaller, just above the reverser (`CabPopupRack.ctlBelow`), from 400 m before the points (was 600).
+- **Card:** `JourneyPanel` is slim between stations (`_wants_slim()`); `_bolHelping` keeps it open.
+- **Key hints:** `KeyHints`, one per key, gone once used; a new HUD key should use it too.
+- **Read-out:** off to begin with, under a new settings name so older settings start off too.
+- **Version:** `config/version` is the PR's number. Every PR sets its own.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
