@@ -62,6 +62,34 @@ its passengers stay aboard until you come back for it (running right past a stat
 noted as missed, kept in the save for the score card later; overrunning and backing up isn't).
 New people gather at a station while you are away. Passengers mostly go one or two stops on, now and then one back.
 
+**Career:** a new journey is part of your career unless the title screen's **Ride** says **Free
+ride** (the whole train from the start, no points). Journey 1 is on a little engine that only
+carries a few parcels, at about 40 km/h. Nothing is locked: early loads only go between stations
+you have reached and one new one, so you shuttle back and forth and creep on. Deliveries earn
+points (more for longer trips and finer cargo), and so does each new station.
+
+Once you have driven far enough (15 km on the first journey, 5 km more on each, 50 km at most)
+**Esc > Score and tickets** lets you **finish the journey**; there is never any need to. The
+points become tickets, you spend them on the **upgrades** page (it says what kind of bonus each
+is, not how much), and the next journey starts on a new seed with a better train: a bigger
+engine, the big green engine, the first carriage and passengers, a second and third, then a cargo
+van. A journey keeps the train and upgrades it set off with. Upgrades include:
+
+- **Station brakes:** first it finishes a stop you begin, then it does the whole stop. W runs past.
+- **Driver's mate:** drives everything, sidings and turning round too, so the game can be left
+  to run. Touch the lever to take over; **G** switches the mate on and off.
+- **Station cafés:** every fifth call the driver has a coffee at the end of the platform and looks
+  at the view (with the arrival scenes option on).
+- **Busier villages:** more houses along the line, more people and parcels waiting.
+
+The career is kept in `user://career.cfg`. Journeys saved before there were careers carry on as
+free ones. Trains, prices and points are tables at the top of `game/career/career.gd`.
+
+![The score](docs/career_score.jpg)
+![Upgrades](docs/career_upgrades.jpg)
+![A coffee at the end of the platform](docs/career_cafe.jpg)
+![The seven trains of a career](docs/career_trains.jpg)
+
 **Passenger jobs:** everyone waiting has a name, a coat and a reason to travel ("visiting
 Gran", "back to work"), and a stop they want: mostly one or two stations on, now and then one
 back. Parcels have a kind and a person they are for. The card at the bottom lists who and

@@ -230,16 +230,19 @@ func _find_doors() -> void:
 		var fltMid := fltFront - objCar.fltLength * 0.5
 		var fltMain := nodTrain.objPath.main_distance(fltMid)
 		fltMidSum += fltMain
-		if intI > 0:
+		if intI > 0 and not objCar.bolCargo:
 			var arrMarkers := objCar.get_doors()
 			for nodDoor: Node3D in arrMarkers:
 				_arrDoors.append(_door_on_platform(nodDoor, fltMain))
 			if arrMarkers.is_empty():
 				_arrDoors.append(_nodStation.platform_point(fltMain, Station.FLT_EDGE + 0.35))
-			if intI == nodTrain.arrCars.size() - 1:
-				var nodVan := objCar.get_marker("VanDoor")
-				if nodVan != null:
-					vc3VanDoor = _door_on_platform(nodVan, fltMain)
+		if intI == nodTrain.arrCars.size() - 1:
+			# (An engine on its own carries its parcels behind the cab.)
+			var nodVan := objCar.get_marker("VanDoor")
+			if nodVan != null:
+				vc3VanDoor = _door_on_platform(nodVan, fltMain)
+			elif objCar.bolCargo or intI == 0:
+				vc3VanDoor = _nodStation.platform_point(fltMain, Station.FLT_EDGE + 0.35)
 		fltFront -= objCar.fltLength + nodTrain.fltCouplingGap
 	if _arrDoors.is_empty():
 		_arrDoors.append(_nodStation.platform_point(_objStation.get_middle(), Station.FLT_EDGE + 0.35))

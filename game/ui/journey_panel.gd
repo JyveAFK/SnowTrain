@@ -10,6 +10,8 @@ extends Control
 ## `nodJourney` at the Journey node.
 
 @export var nodJourney: Journey
+## Optional: says when the station brakes or the driver's mate are at work.
+@export var nodMate: DriversMate
 ## Room kept clear at each side of the card for the dial beside it and the cab lever in the
 ## corner (pixels on a 900-pixel-high screen); longer lines wrap instead.
 @export var fltSideRoom: float = 470.0
@@ -139,7 +141,12 @@ func describe() -> Array[String]:
 	var strAboard := "Aboard: %s" % _aboard(nodJourney.arrPassengers.size(), nodJourney.arrParcels.size())
 	if nodJourney.intDeliveredPassengers + nodJourney.intDeliveredParcels > 0:
 		strAboard += "   ·   delivered: %s" % _aboard(nodJourney.intDeliveredPassengers, nodJourney.intDeliveredParcels)
+	if not nodJourney.dicCareer.is_empty():
+		strAboard += "   ·   %d points" % floori(nodJourney.fltPoints)
 	arrLines.append(strAboard)
+	var strMate := nodMate.describe() if nodMate != null else ""
+	if strMate != "":
+		arrLines.append(strMate)
 	return arrLines
 
 
@@ -180,7 +187,7 @@ func _fit_hint(objTrain: Train) -> Array[String]:
 		var fltBy := fltOverHigh if bolMoveLow else fltShortLow
 		# Moving towards lower distances is backwards for the loco when it faces higher ones.
 		var bolForwards := (not bolMoveLow) == bolLocoHigh
-		var strEnd := "The %s is %s %s the platform" % ["loco end" if bolLocoHigh == bolMoveLow else "last carriage",
+		var strEnd := "The %s is %s %s the platform" % ["loco end" if bolLocoHigh == bolMoveLow else "back of the train",
 			_distance(fltBy), "past" if bolLocoHigh == bolMoveLow else "off"]
 		var bolGoing := (intDirection > 0) == bolForwards
 		arrOut.append("%s: %s" % [strEnd, ("pull forward a little" if bolForwards else "ease back a little") if bolGoing else "press F and %s a little" % ("pull forward" if bolForwards else "back up")])

@@ -34,6 +34,7 @@ func _run() -> void:
 			_intMountains = int(strArg.trim_prefix("--mountains="))
 	GameSettings.setup()
 	GameSettings.bolArrivalScene = false
+	Career.bolEnabled = false # The whole train.
 	SaveGame.strPath = "user://fork_check_%s.cfg" % strParts.replace(",", "_")
 	_forget_save()
 	for strPart: String in strParts.split(","):

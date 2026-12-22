@@ -35,6 +35,10 @@ const FLT_CELL := 640.0 # m, side of a square holding at most one site.
 const FLT_FARM_CHANCE := 0.75
 const FLT_WILD_CHANCE := 0.45
 const FLT_HAMLET_SHARE := 0.07 # Sites that are a hamlet.
+## Added to those three at SnowMountainSettings.fltBusier 1 (busier villages, Career).
+const FLT_BUSIER_FARM := 0.2
+const FLT_BUSIER_WILD := 0.3
+const FLT_BUSIER_HAMLET := 0.25
 const FLT_FARM_SHARE := 0.6 # Sites on farmland that are a farmstead.
 const INT_TRIES := 4 # Spots tried in a square.
 const FLT_MAX_SIDE := 0.3 # Furthest up the valley side (SnowMountainSettings.valley_side()).
@@ -137,16 +141,18 @@ func _pick_site(vc2iCell: Vector2i) -> Dictionary:
 	var rngSite := RandomNumberGenerator.new()
 	rngSite.seed = hash(Vector3i(vc2iCell.x, vc2iCell.y, resWorld.seed * 13 + 5077))
 	var fltChance := rngSite.randf()
-	if fltChance > maxf(FLT_FARM_CHANCE, FLT_WILD_CHANCE):
+	var fltFarmChance := FLT_FARM_CHANCE + FLT_BUSIER_FARM * resWorld.fltBusier
+	var fltWildChance := FLT_WILD_CHANCE + FLT_BUSIER_WILD * resWorld.fltBusier
+	if fltChance > maxf(fltFarmChance, fltWildChance):
 		return {}
-	var bolHamlet := rngSite.randf() < FLT_HAMLET_SHARE
+	var bolHamlet := rngSite.randf() < FLT_HAMLET_SHARE + FLT_BUSIER_HAMLET * resWorld.fltBusier
 	var bolFarm := rngSite.randf() < FLT_FARM_SHARE
 	for intTry: int in INT_TRIES:
 		var fltMargin := 60.0
 		var vc2At := (Vector2(vc2iCell) * FLT_CELL) + Vector2(rngSite.randf_range(fltMargin, FLT_CELL - fltMargin), rngSite.randf_range(fltMargin, FLT_CELL - fltMargin))
 		var vc4Field := resWorld.objFarmland.sample(vc2At.x, vc2At.y)
 		var bolOnFarm := vc4Field.x >= 0.0
-		if fltChance > (FLT_FARM_CHANCE if bolOnFarm else FLT_WILD_CHANCE):
+		if fltChance > (fltFarmChance if bolOnFarm else fltWildChance):
 			continue
 		var fltRadius := 52.0 if bolHamlet else (34.0 if bolFarm and bolOnFarm else 17.0)
 		if not _ground_ok(resWorld, vc2At, fltRadius):

@@ -495,4 +495,11 @@ every ground, crossing and station check passes.
 5. Cozy polish: cleaner HUD, scoreboard, music, door markers, thaws: done (above).
    Refuelling was dropped. Still open: train sounds, lights, real models.
 6. Farmland and buildings: done (above).
-7. Valley forks, valley lines, lake lines: done (above). Next: progression.
+7. Valley forks, valley lines, lake lines: done (above).
+8. Career (22 Dec 2026): journeys, points, tickets, upgrades, driver's mate, coffee: done. See
+   `game/career/` and the README. Owner's rules: resets are offered, never forced; upgrades are
+   tiny and the page never says how much; no stations locked, the parcels lead the way.
+   Compromises: loads aboard are dropped when a journey is finished; the mate never takes a valley
+   spur or picks a valley at a fork (straight on), and stays out of passing loops; prices are a
+   first guess (about 7 tickets for 40 minutes with the whole train). Headless tools that want the
+   whole train set `Career.bolEnabled = false`.

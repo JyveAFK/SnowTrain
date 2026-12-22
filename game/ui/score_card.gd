@@ -3,7 +3,7 @@ extends RefCounted
 ## The scoreboard on the pause screen, on the right (clear of the pause menu): where the
 ## train is (km along the line, its height and the snow line), then the journey so far:
 ## passengers carried, parcels (cargo) delivered, distance driven, stations called at and
-## stations missed, and what's aboard now. Read from the Journey (saved with the journey,
+## stations missed, and what's aboard now; in a career, the points and the tickets they'd earn. Read from the Journey (saved with the journey,
 ## so Continue carries the score on).
 ##
 ## Drop it in: nothing to add; the main scene's pause menu calls ScoreCard.make().
@@ -28,16 +28,16 @@ static func make(nodJourney: Journey, nodTrain: Train) -> PanelContainer:
 		vbxCard.add_child(lblHeight)
 	if nodJourney != null:
 		vbxCard.add_child(HSeparator.new())
-		var intCalls := 0
-		for varKey: Variant in nodJourney.dicVisits:
-			intCalls += int(nodJourney.dicVisits[varKey])
-		vbxCard.add_child(_line("Passengers carried", str(nodJourney.intDeliveredPassengers)))
-		vbxCard.add_child(_line("Parcels delivered", str(nodJourney.intDeliveredParcels)))
-		vbxCard.add_child(_line("Distance driven", "%.1f km" % (nodJourney.fltDistanceDriven / 1000.0)))
-		vbxCard.add_child(_line("Stations called at", str(intCalls)))
-		vbxCard.add_child(_line("Stations missed", str(nodJourney.intMissedStations)))
+		if not nodJourney.dicCareer.is_empty():
+			vbxCard.add_child(line("Points", str(floori(nodJourney.fltPoints)), 26))
+			vbxCard.add_child(line("Finishing would earn", CareerPages.tickets(Career.tickets_for(nodJourney.fltPoints)), 18))
+		vbxCard.add_child(line("Passengers carried", str(nodJourney.intDeliveredPassengers)))
+		vbxCard.add_child(line("Parcels delivered", str(nodJourney.intDeliveredParcels)))
+		vbxCard.add_child(line("Distance driven", "%.1f km" % (nodJourney.fltDistanceDriven / 1000.0)))
+		vbxCard.add_child(line("Stations called at", str(nodJourney.get_calls())))
+		vbxCard.add_child(line("Stations missed", str(nodJourney.intMissedStations)))
 		vbxCard.add_child(HSeparator.new())
-		vbxCard.add_child(_line("Aboard now", "%d passengers, %d parcels" % [nodJourney.arrPassengers.size(), nodJourney.arrParcels.size()], 17))
+		vbxCard.add_child(line("Aboard now", "%d passengers, %d parcels" % [nodJourney.arrPassengers.size(), nodJourney.arrParcels.size()], 17))
 	pnlCard.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 48)
 	pnlCard.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	pnlCard.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -45,7 +45,7 @@ static func make(nodJourney: Journey, nodTrain: Train) -> PanelContainer:
 
 
 ## A row: the name on the left, the number on the right.
-static func _line(strName: String, strValue: String, intSize: int = 21) -> HBoxContainer:
+static func line(strName: String, strValue: String, intSize: int = 21) -> HBoxContainer:
 	var hbxLine := HBoxContainer.new()
 	var lblName := Ui.text(strName, intSize)
 	lblName.size_flags_horizontal = Control.SIZE_EXPAND_FILL

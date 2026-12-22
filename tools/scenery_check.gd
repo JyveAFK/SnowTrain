@@ -12,6 +12,7 @@ var _intFarmSeeds := 0
 
 func _init() -> void:
 	SaveGame.bolEnabled = false # Never touch your saved journey.
+	Career.bolEnabled = false # The whole train.
 	_run()
 
 
