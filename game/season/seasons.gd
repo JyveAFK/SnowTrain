@@ -38,7 +38,7 @@ const ARR_SEASONS: Array[Dictionary] = [
 		"ground": {
 			"grass_dry_color": Color(0.47, 0.45, 0.3), "grass_lush_color": Color(0.27, 0.36, 0.18),
 			"grass_forest_floor_color": Color(0.24, 0.25, 0.17), "grass_canopy_color": Color(0.09, 0.17, 0.1),
-			"open_water": 0.0, "flower_amount": 0.0,
+			"open_water": 0.0, "ice_snow": 0.75, "ice_floes": 0.0, "flower_amount": 0.0,
 			"flower_color_a": Color(1.0, 1.0, 1.0), "flower_color_b": Color(1.0, 1.0, 1.0),
 		},
 	},
@@ -49,7 +49,7 @@ const ARR_SEASONS: Array[Dictionary] = [
 		"ground": {
 			"grass_dry_color": Color(0.58, 0.61, 0.33), "grass_lush_color": Color(0.4, 0.56, 0.21),
 			"grass_forest_floor_color": Color(0.29, 0.34, 0.18), "grass_canopy_color": Color(0.13, 0.24, 0.11),
-			"open_water": 1.0, "flower_amount": 0.8,
+			"open_water": 1.0, "ice_snow": 0.0, "ice_floes": 0.5, "flower_amount": 0.8,
 			"flower_color_a": Color(1.0, 0.98, 0.92), "flower_color_b": Color(1.0, 0.88, 0.35),
 		},
 	},
@@ -60,7 +60,7 @@ const ARR_SEASONS: Array[Dictionary] = [
 		"ground": {
 			"grass_dry_color": Color(0.5, 0.5, 0.25), "grass_lush_color": Color(0.24, 0.39, 0.13),
 			"grass_forest_floor_color": Color(0.2, 0.24, 0.13), "grass_canopy_color": Color(0.07, 0.16, 0.07),
-			"open_water": 1.0, "flower_amount": 0.4,
+			"open_water": 1.0, "ice_snow": 0.0, "ice_floes": 0.0, "flower_amount": 0.4,
 			"flower_color_a": Color(1.0, 0.9, 0.4), "flower_color_b": Color(0.75, 0.7, 1.0),
 		},
 	},
@@ -71,7 +71,7 @@ const ARR_SEASONS: Array[Dictionary] = [
 		"ground": {
 			"grass_dry_color": Color(0.7, 0.57, 0.31), "grass_lush_color": Color(0.5, 0.43, 0.2),
 			"grass_forest_floor_color": Color(0.42, 0.29, 0.14), "grass_canopy_color": Color(0.17, 0.17, 0.08),
-			"open_water": 1.0, "flower_amount": 0.0,
+			"open_water": 1.0, "ice_snow": 0.0, "ice_floes": 0.0, "flower_amount": 0.0,
 			"flower_color_a": Color(1.0, 1.0, 1.0), "flower_color_b": Color(1.0, 1.0, 1.0),
 		},
 	},

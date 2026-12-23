@@ -80,7 +80,12 @@ const FLT_POINTS_PER_KM := 1.0
 const FLT_NEW_STATION_POINTS := 5.0
 ## What a kind of parcel is worth next to a plain one (any not here: 1).
 const DIC_CARGO_VALUE: Dictionary = {"sack of mail": 1.3, "milk churn": 1.1, "bundle of firewood": 0.9,
-		"crate of apples": 1.1, "box of books": 1.2, "basket of eggs": 1.4}
+		"crate of apples": 1.1, "box of books": 1.2, "basket of eggs": 1.4,
+		# The season's (SeasonProps.DIC_CARGO).
+		"tin of mince pies": 1.2, "little fir tree": 1.3, "crate of oranges": 1.2,
+		"tray of seedlings": 1.2, "bunch of daffodils": 1.2, "box of chicks": 1.4,
+		"tray of strawberries": 1.3, "crate of honey": 1.3, "bundle of hay": 1.1,
+		"basket of pumpkins": 1.2, "sack of chestnuts": 1.2, "keg of cider": 1.3}
 
 ## Journeys (from the first) on which parcels and passengers only go as far as one station
 ## past the furthest called at, and often back: the player shuttles, and creeps on.

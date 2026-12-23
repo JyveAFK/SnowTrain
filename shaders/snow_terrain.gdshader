@@ -88,6 +88,8 @@ group_uniforms;
 
 group_uniforms season;
 uniform float open_water : hint_range(0.0, 1.0) = 0.0; // Ponds: 0 frozen, 1 open.
+uniform float ice_snow : hint_range(0.0, 1.0) = 0.0; // Snow blown over the ice in drifts.
+uniform float ice_floes : hint_range(0.0, 1.0) = 0.0; // Ice still afloat on open water.
 uniform vec3 water_color : source_color = vec3(0.24, 0.42, 0.52);
 uniform vec3 water_deep_color : source_color = vec3(0.07, 0.17, 0.25);
 uniform float flower_amount : hint_range(0.0, 1.0) = 0.0; // Flowers in the grass, close up.
@@ -427,17 +429,27 @@ void fragment() {
 	// Ice: glassy, darker where "deeper" (noise), pale frost streaks across it.
 	float streak = smoothstep(0.6, 0.85, texture(detail_noise, vec2(xz.x / 48.0, xz.y * 0.25)).r);
 	vec3 ice_col = mix(ice_deep_color, ice_color, n_mid) + vec3(0.25) * streak;
+	// Cracks, and snow blown across it in drifts.
+	float crack = 1.0 - smoothstep(0.0, 0.012, abs(texture(detail_noise, xz / 96.0).r - 0.5));
+	ice_col = mix(ice_col, vec3(0.86, 0.92, 0.97), crack * 0.6 * smoothstep(500.0, 100.0, dist));
+	float drifted = ice_snow * smoothstep(0.46, 0.56, n_mid * 0.6 + n_big * 0.4 + (n_fine - 0.5) * 0.1);
+	ice_col = mix(ice_col, snow_color * (0.94 + 0.08 * n_fine), drifted);
 	// Or open water, darker away from its edge, with a light ripple.
 	vec3 water_col = mix(water_color, water_deep_color, smoothstep(0.3, 1.0, ice)) * (0.92 + 0.16 * n_mid);
+	// The last of the ice, afloat in plates, more of it near the shore.
+	float plates = texture(detail_noise, xz / 48.0).r + (n_big - 0.5) * 0.35 + 0.12 * (1.0 - ice);
+	float floe = ice_floes * 2.0 * smoothstep(0.7, 0.72, plates) * smoothstep(1500.0, 500.0, dist);
+	float wet = open_water * (1.0 - clamp(floe, 0.0, 1.0));
+	water_col = mix(water_col, vec3(0.82, 0.89, 0.93), open_water - wet);
 	colour = mix(colour, mix(ice_col, water_col, open_water), smoothstep(0.0, mix(1.0, 0.35, open_water), ice));
 	float ripple = texture(detail_noise, xz / 24.0 + vec2(TIME * 0.012, TIME * 0.007)).r - texture(detail_noise, xz / 24.0 + vec2(0.02, 0.03) - TIME * 0.009).r;
-	n = normalize(n + vec3(ripple, 0.0, ripple * 0.7) * 0.12 * ice * open_water);
+	n = normalize(n + vec3(ripple, 0.0, ripple * 0.7) * 0.12 * ice * wet);
 
 	// A little glitter on the snow in the sun, close up.
 	float glint = step(0.9985, hash12(mod(floor(xz * 9.0), vec2(PATTERN_WRAP * 9.0)))) * smoothstep(25.0, 3.0, dist) * snowy * (1.0 - rock_mix) * (1.0 - ice) * (1.0 - trodden);
 
 	ALBEDO = colour;
-	ROUGHNESS = mix(mix(mix(mix(0.95, snow_roughness, snowy), 0.95, trodden), 0.95, rock_mix), mix(ice_roughness, 0.08, open_water), ice);
+	ROUGHNESS = mix(mix(mix(mix(0.95, snow_roughness, snowy), 0.95, trodden), 0.95, rock_mix), mix(mix(ice_roughness, 0.9, max(drifted, open_water)), 0.08, wet), ice);
 	SPECULAR = mix(mix(0.15, snow_specular, snowy), 0.6, ice);
 	EMISSION = vec3(glint * sparkle_strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

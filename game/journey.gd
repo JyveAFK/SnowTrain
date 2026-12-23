@@ -436,7 +436,7 @@ static func pick_destination(rngWho: RandomNumberGenerator, intFrom: int, fltBac
 
 
 static func _parcel(rngWho: RandomNumberGenerator, intFrom: int, intTo: int) -> Dictionary:
-	return {"from": intFrom, "to": intTo, "kind": ARR_PARCEL_KINDS[rngWho.randi() % ARR_PARCEL_KINDS.size()], "for": Folk.addressee(rngWho)}
+	return {"from": intFrom, "to": intTo, "kind": SeasonProps.parcel_kind(rngWho.randi(), ARR_PARCEL_KINDS), "for": Folk.addressee(rngWho)}
 
 
 ## The train took the other side of a fork: the first stations past

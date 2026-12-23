@@ -15,8 +15,14 @@ const ARR_SURNAMES: Array[String] = ["Ash", "Birch", "Brook", "Crane", "Dale", "
 const ARR_TITLES: Array[String] = ["Mrs", "Mr", "Miss", "Old", "Auntie", "Uncle", "Doctor"]
 ## Why a passenger is going (shown on the route map's jobs list).
 const ARR_WHY: Array[String] = ["visiting Gran", "going home", "off to market", "seeing a friend", "starting a new job",
-		"home for the holidays", "to the skating pond", "to the bakery", "to the doctor", "to see the new lambs",
-		"delivering a pie", "to the library"]
+		"to the bakery", "to the doctor", "delivering a pie", "to the library"]
+## And what only takes people out at that time of year.
+const DIC_WHY: Dictionary = {
+	Seasons.Season.WINTER: ["home for the holidays", "to the skating pond", "to go sledging", "to sing carols"],
+	Seasons.Season.SPRING: ["to see the new lambs", "to see the blossom", "to the spring fair", "to plant the garden"],
+	Seasons.Season.SUMMER: ["to swim in the lake", "off on a picnic", "to help with the hay", "to the village fete"],
+	Seasons.Season.AUTUMN: ["to pick apples", "to the harvest supper", "to gather chestnuts", "to the pumpkin show"],
+}
 ## Coat colours (index into Station.ARR_COATS).
 const INT_COATS := 7
 
@@ -35,7 +41,9 @@ static func addressee(rngWho: RandomNumberGenerator) -> String:
 
 
 static func reason(rngWho: RandomNumberGenerator) -> String:
-	return ARR_WHY[rngWho.randi() % ARR_WHY.size()]
+	var arrSeason: Array = DIC_WHY[GameSettings.enmSeason]
+	var intPick := rngWho.randi() % (ARR_WHY.size() + arrSeason.size())
+	return ARR_WHY[intPick] if intPick < ARR_WHY.size() else arrSeason[intPick - ARR_WHY.size()]
 
 
 ## Fills in the name, coat and reason of a passenger saved before passengers had them

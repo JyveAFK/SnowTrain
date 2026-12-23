@@ -328,6 +328,35 @@ func _build(nodSite: Node3D, dicItem: Dictionary) -> void:
 	nodBuilding.add_child(nodPlinth)
 	nodSite.add_child(nodBuilding, true)
 	_dress(nodBuilding, dicItem, _snow_material(fltFloor - resWorld.snow_line_at(vc2At.x, vc2At.y)))
+	_decorate(nodBuilding, dicItem, aabbFoot, fltFloor)
+
+
+## The season's decorations (SeasonProps): something in front of some houses, and a big one
+## beside a clock tower, on the ground there.
+func _decorate(nodBuilding: Node3D, dicItem: Dictionary, aabbFoot: AABB, fltFloor: float) -> void:
+	var intPick: int = dicItem.pick
+	var strId := ""
+	var fltSize := 1.0
+	var vc3At := Vector3.ZERO
+	match str(dicItem.id):
+		BuildingSites.STR_COTTAGE, BuildingSites.STR_HOUSE, BuildingSites.STR_FARMHOUSE:
+			strId = SeasonProps.yard_id(intPick)
+			vc3At = Vector3(2.6 if intPick % 2 == 0 else -2.6, 0.0, aabbFoot.position.z * float(dicItem.scale) - 2.4)
+		BuildingSites.STR_CLOCK_TOWER:
+			strId = SeasonProps.decor().square
+			fltSize = SeasonProps.decor().square_size
+			vc3At = Vector3(aabbFoot.end.x + 4.5, 0.0, 0.0)
+	if strId == "":
+		return
+	var vc3Out := nodBuilding.basis * vc3At
+	vc3At.y = resWorld.height(dicItem.at.x + vc3Out.x, dicItem.at.y + vc3Out.z) - fltFloor - 0.05
+	if absf(vc3At.y) > FLT_MAX_DROP:
+		return
+	var nodPiece := SeasonProps.make(strId)
+	if nodPiece == null:
+		return
+	nodPiece.transform = Transform3D(Basis.from_scale(Vector3.ONE * fltSize), vc3At) * nodPiece.transform
+	nodBuilding.add_child(nodPiece)
 
 
 ## The model for an id, made once and copied from then on, with its footprint (from its
