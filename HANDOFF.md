@@ -505,6 +505,21 @@ every ground, crossing and station check passes.
 - **Read-out:** off to begin with, under a new settings name so older settings start off too.
 - **Version:** `config/version` is the PR's number. Every PR sets its own.
 
+## Done (shorter terrain view, 22 Dec 2026)
+
+- Detail (`GameSettings.ARR_DETAIL_VIEW_CELLS`) went from 3 / 5 / 7 to 3 / 4 / 6 big cells of
+  4 km: Normal now builds ground out to about 16 km instead of 20, High 24 instead of 28. The
+  owner asked, as the valley sides hide the rest.
+- Checked by following sightlines over the ground from 12 m above the line, every 500 m of
+  30 km on two seeds of each mountain type: the skyline changes in at most 1.5% of directions.
+  From peaks it changes in 14 to 39%: the furthest ridges go, and the haze still hides the end
+  of the ground (pictures from peaks, 600 m up and 3400 m up; midday and golden hour).
+- It saves little: 331 cells instead of 359 at the start (seed 3), and the first build took about
+  10 s either way (headless, 4 cores). The far cells are the big coarse ones; most of the work is
+  in the fine cells near the train (`lod_distance`, `max_lod`).
+- Low stays at 3: at 2 the skyline seen from the train changes again in up to 10% of
+  directions.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
