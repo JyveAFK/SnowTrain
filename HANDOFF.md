@@ -306,6 +306,7 @@ no miss for an overrun, and the time of day at each preset's hour.
 - Known: with 4.8-stable's Compatibility renderer (web), trees from NoiseTerrain showed
   random bright colours in a software-rendered browser here. A MultiMesh with custom data but
   no colours reads the custom data as its colours; the owner's own web build didn't show it.
+  Fixed by the NoisyTerrain update below.
 
 Checks: `continue_check`; `journey_check` also checks both ways of continuing. Its two "first
 station" checks fail in the container, before and after this change.
@@ -552,6 +553,21 @@ every ground, crossing and station check passes.
   span two lamps 17 m apart (`SeasonProps.FLT_GARLAND`, tied to the lamp spacing in `Station.build()`).
 - Choices made for the owner: which things, 45% of parcels, 55% of houses.
 - Not checked: frame rate on a real graphics card, an actual web export.
+
+## Done (tree colours in the Compatibility renderer, 23 Dec 2026)
+
+- **NoisyTerrain updated** (its PRs 20 to 22), copied unchanged. Close conifers no longer show random
+  bright colours in the Compatibility renderer, which web builds use: each tree now gets a white
+  instance colour there. A Godot 4.8 bug; its cause is in NoisyTerrain's HANDOFF.
+- **New with it:** `target_fps` on the NoiseTerrain node, 60 by default: fewer cells are built at once
+  while frames come late, so detail can arrive later on a slow machine. 0 turns it off.
+- `swap_style` (FADE, EASE) stays INSTANT: both need code in the ground shader that
+  `snow_terrain.gdshader` doesn't have.
+- Checks: all pass but `frame_time_check`, which fails here before and after. Railway frames over 8 ms,
+  five 45 s runs each (about 6,500 frames a run): 0, 1, 7, 1, 0 before; 7, 0, 10, 3, 1 after. Too noisy
+  to call. If it stutters, try `max_jobs`.
+- `junction_check` needs about 5 minutes or more in real time; with `--fixed-fps` it fails, before and after.
+- Not checked: a real graphics card, an actual web export.
 
 ## Notes
 
