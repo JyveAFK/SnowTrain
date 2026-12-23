@@ -57,6 +57,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 - `seasons.gd` (`Seasons`): the table of the four seasons (snow line lift, ground colours, day length, what falls), the first one from the date; hides the snow on models outside winter. Static. Which season a journey is in: `GameSettings.enmSeason`, `next_season()`, `start_season()`; kept in the saved journey.
 - `weather.gd` (`Weather`): snow, rain, leaves and petals round the camera, bad weather coming and going; drawn by `shaders/falling.gdshader`. Greys the sky through `GameSettings.fltOvercast`.
+- `season_props.gd` (`SeasonProps`): the season's parcels and the decorations on platforms, in front of houses and by clock towers, with their ModelOverride ids (`cargo/*`, `decor/*`). Static; `Journey`, `Station`, `ArrivalScene` and `Buildings` ask it. `placeholders/`: the models, made by `tools/build_decor.gd`.
 - The season only changes the drawn snow line (`SnowMountainSettings.season_lift()`), never `snow_line`, which the route planner reads.
 
 ## `game/scenery/`: farmland, broadleaf trees and buildings
@@ -98,6 +99,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | The version on the title screen | `config/version` in `project.godot` (the PR's number), `title_menu.gd` | `title_shots` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
 | Fields | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
+| Seasonal parcels, decorations | `season_props.gd` (`DIC_CARGO`, `DIC_DECOR`), `career.gd` (`DIC_CARGO_VALUE`), `folk.gd` (`DIC_WHY`), `tools/build_decor.gd` | `season_check` |
 | Season colours, snow line, day length, weather | `seasons.gd` (`ARR_SEASONS`), `weather.gd` (`DIC_KINDS`), `broadleaf.gd` (`DIC_COLOURS`), `snowy_tree.gd` (`DIC_CAPS`) | `season_check`, `screenshot -- --season=N --weather=N --hour=N` |
 | Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |
 | Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |

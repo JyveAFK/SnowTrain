@@ -30,6 +30,9 @@ const FLT_SAMPLE := 2.5 # m between platform cross-sections.
 ## below the bed), so the ramp's end never lies in the ground's plane and flickers.
 const FLT_RAMP_FOOT := -0.55
 
+## Metres from the platform's middle where the season's decorations stand.
+const ARR_DECOR_ALONG: Array[float] = [-37.0, -22.0, -7.6, 7.6, 22.0, 37.0]
+
 const STR_BUILDING := "station/building"
 const STR_NAME_BOARD := "station/name_board"
 const STR_STOP_BOARD := "station/stop_board"
@@ -96,13 +99,16 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 			if nodBoard != null:
 				_arrBoards.append(nodBoard)
 				_set_name_text(nodBoard))
+	var fltLamps := PackedFloat32Array()
 	var fltS := objStation.fltStart + 9.0
 	while fltS <= objStation.fltEnd - 9.0:
 		if absf(fltS - fltMid) > 8.0:
 			_arrTodo.append(_place.bind(STR_LAMP, fltS, FLT_BACK - 0.6, 0.0))
+			fltLamps.append(fltS)
 		fltS += 17.0
 	for fltAlong: float in [-42.0, -14.0, 14.0, 42.0]:
 		_arrTodo.append(_place.bind(STR_BENCH, fltMid + fltAlong, FLT_BACK - 1.0, 0.0))
+	_decorate(fltMid, fltLamps)
 	# Stop boards: the front of a train going forwards stops at the far end's, going
 	# backwards at the near end's. Each faces the train coming towards it.
 	_arrTodo.append(_place.bind(STR_STOP_BOARD, objStation.stop_at(1), FLT_EDGE + 0.35, 1.0))
@@ -111,6 +117,26 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 	_nodWaiting.name = "Waiting"
 	add_child(_nodWaiting)
 	set_process(true)
+
+
+## The season's decorations (SeasonProps): a few along the back of the platform, clear of the
+## lamps, and garlands from lamp to lamp.
+func _decorate(fltMid: float, fltLamps: PackedFloat32Array) -> void:
+	var dicDecor := SeasonProps.decor()
+	var arrPieces: Array = dicDecor.platform
+	var intPiece := objStation.intIndex
+	for fltAlong: float in ARR_DECOR_ALONG:
+		var fltAt := fltMid + fltAlong
+		for fltLamp: float in fltLamps:
+			if absf(fltAt - fltLamp) < 1.6:
+				fltAt = fltLamp + 1.6
+		if fltAt < objStation.fltStart + 3.0 or fltAt > objStation.fltEnd - 3.0:
+			continue
+		_arrTodo.append(_place.bind(str(arrPieces[posmod(intPiece, arrPieces.size())]), fltAt, FLT_BACK - 0.8, 0.0))
+		intPiece += 1
+	for intI: int in fltLamps.size() - 1:
+		if fltLamps[intI + 1] - fltLamps[intI] < SeasonProps.FLT_GARLAND + 0.5: # (Not across the house.)
+			_arrTodo.append(_place.bind(str(dicDecor.garland), (fltLamps[intI] + fltLamps[intI + 1]) * 0.5, FLT_BACK - 0.6, 0.0))
 
 
 func _process(_fltDelta: float) -> void:
@@ -178,7 +204,7 @@ func show_waiting(arrWho: Array[Dictionary], arrWhat: Array[Dictionary]) -> void
 		var fltOut := FLT_BACK - 2.0 - floorf(intI / 3.0) * 0.7
 		var dicWhat: Dictionary = arrWhat[intI]
 		_arrWaitTodo.append(func() -> void:
-			var nodParcel := _place(STR_PARCEL, fltAlong, fltOut, 0.0, _nodWaiting)
+			var nodParcel := _place(SeasonProps.parcel_id(dicWhat), fltAlong, fltOut, 0.0, _nodWaiting)
 			if nodParcel != null:
 				nodParcel.rotate_y(fltTurn)
 				_dicWaitingNodes[dicWhat] = nodParcel)

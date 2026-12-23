@@ -275,7 +275,7 @@ func moisture(fltX: float, fltZ: float) -> float:
 
 
 ## Clumps of trees: forest grows where this is above about 0.46 (full at 0.6). None close
-## to the railway or a building; on farmland only its little woods and tree-lined edges.
+## to the railway or a building, or in a pond; on farmland only its little woods and tree-lined edges.
 func tree_moisture(fltX: float, fltZ: float) -> float:
 	if objGround.keeps_trees_off(fltX, fltZ) if objGround != null else (objRoute != null and objRoute.keeps_trees_off(fltX, fltZ)):
 		return 0.0
@@ -283,12 +283,17 @@ func tree_moisture(fltX: float, fltZ: float) -> float:
 		return 0.0
 	if bolLake and shore_distance(fltX, fltZ) < 8.0:
 		return 0.0
+	var fltTrees := -1.0
 	if objFarmland != null:
 		var vc4Field := objFarmland.sample(fltX, fltZ)
 		if vc4Field.x >= 0.0:
-			return objFarmland.tree_moisture(fltX, fltZ, vc4Field)
-	var fltC := _nseClump.get_noise_2d(fltX, fltZ) * 0.9 + 0.5
-	return fltC + (fltTreeCover - 0.5) * 0.5
+			fltTrees = objFarmland.tree_moisture(fltX, fltZ, vc4Field)
+	if fltTrees < 0.0:
+		fltTrees = _nseClump.get_noise_2d(fltX, fltZ) * 0.9 + 0.5 + (fltTreeCover - 0.5) * 0.5
+	# (The ponds last: only asked where trees would grow.)
+	if fltTrees > 0.4 and pond_amount(fltX, fltZ, valley_side(fltX, fltZ)) > 0.0:
+		return 0.0
+	return fltTrees
 
 
 ## COLOR.b for the terrain shader: 0.5 plain ground, rising to 1 on the ice of frozen ponds,

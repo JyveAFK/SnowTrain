@@ -2,7 +2,8 @@ extends SceneTree
 ## Checks the seasons headless: the date gives the first and each new journey the next, round
 ## and round; a saved journey keeps its own; the day is as long as the season's and every time of
 ## day still turns up in it; the land is the same all year; bad weather comes about as often as
-## the season says; the broadleaf trees keep off the line, the ice and the conifers; and in the
+## the season says; the broadleaf trees keep off the line, the ice and the conifers, and
+## the conifers off the ice; every seasonal parcel and decoration has a model; and in the
 ## main scene the season reaches the ground, the trees and the snow on the models. Uses files of
 ## its own. Exits 1 on a failure.
 ## godot --headless --path . -s tools/season_check.gd [-- --seed=3]
@@ -28,6 +29,7 @@ func _run() -> void:
 	_check_cycle()
 	_check_days()
 	_check_weather()
+	_check_props()
 	await _check_land(intSeed)
 	await _check_scene(intSeed)
 	SaveGame.clear()
@@ -96,6 +98,32 @@ func _check_weather() -> void:
 	nodWeather.queue_free()
 
 
+## Every seasonal parcel and decoration has a model, and parcels are the season's about as often
+## as SeasonProps says.
+func _check_props() -> void:
+	for intSeason: int in Seasons.ARR_NAMES.size():
+		GameSettings.enmSeason = Seasons.to_season(intSeason)
+		var dicCargo: Dictionary = SeasonProps.DIC_CARGO[intSeason]
+		var dicDecor := SeasonProps.decor()
+		var arrIds: Array = dicCargo.values() + dicDecor.platform + dicDecor.yard + [dicDecor.garland, dicDecor.square]
+		var intModels := 0
+		for strId: String in arrIds:
+			var nodModel := SeasonProps.make(strId)
+			if nodModel != null:
+				intModels += 1
+				nodModel.free()
+		var rngRoll := RandomNumberGenerator.new()
+		var intOurs := 0
+		for intI: int in 4000:
+			var strKind := SeasonProps.parcel_kind(rngRoll.randi(), Journey.ARR_PARCEL_KINDS)
+			if dicCargo.has(strKind):
+				intOurs += 1
+			_expect_quiet((SeasonProps.parcel_id({"kind": strKind}) != Station.STR_PARCEL) == dicCargo.has(strKind), "%s has the right model" % strKind)
+		_expect(intModels == arrIds.size(), "%s: %d of %d seasonal models" % [Seasons.ARR_NAMES[intSeason], intModels, arrIds.size()])
+		_expect(absf(float(intOurs) / 4000.0 - SeasonProps.FLT_CARGO_SHARE) < 0.04, "%s: %.0f%% of parcels are the season's" % [Seasons.ARR_NAMES[intSeason], float(intOurs) / 40.0])
+	GameSettings.enmSeason = Seasons.Season.WINTER
+
+
 func _world(intSeed: int, enmSeason: Seasons.Season) -> SnowMountainSettings:
 	var resWorld := (load("res://game/mountains.tres") as SnowMountainSettings).duplicate(true) as SnowMountainSettings
 	GameSettings.enmSeason = enmSeason
@@ -126,6 +154,14 @@ func _check_land(intSeed: int) -> void:
 			var vc3At: Vector3 = dicTree.at
 			bolClear = bolClear and objRoute.track_query(vc3At.x, vc3At.z).x > 5.0 and resWorld.pond_amount(vc3At.x, vc3At.z, resWorld.valley_side(vc3At.x, vc3At.z)) <= 0.0
 		_expect(bolClear and not arrFound.is_empty(), "%s: %d broadleaf trees by the line, none on it or in a pond" % [Seasons.ARR_NAMES[enmSeason], arrFound.size()])
+		var intPond := 0
+		var intWet := 0
+		for intX: int in range(-3000, 3000, 60):
+			for intZ: int in range(-3000, 3000, 60):
+				if resWorld.pond_amount(intX, intZ, resWorld.valley_side(intX, intZ)) > 0.0:
+					intPond += 1
+					intWet += 1 if resWorld.tree_moisture(intX, intZ) > 0.42 else 0
+		_expect(intPond > 0 and intWet == 0, "%s: no conifers in the lakes (%d places)" % [Seasons.ARR_NAMES[enmSeason], intPond])
 	_expect(arrLines[0] == arrLines[1], "the same line in winter and summer")
 	_expect(arrTrees[0] == arrTrees[1], "the same broadleaf trees in winter and summer")
 	GameSettings.enmSeason = Seasons.Season.WINTER

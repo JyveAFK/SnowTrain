@@ -252,6 +252,17 @@ its own. The title and pause menus say which it is and which comes next.
 - **Daylight** follows the computer's clock and time passes, unless you pick another time of day
   on the menu. Winter days are short (sunrise 8:15, sunset 16:15), summer days long (5:00 to 21:30).
 
+In winter the lakes freeze, with cracks and drifts of snow; in spring the last of the ice floats on
+them; after that they are open water. Nearly half the parcels are the season's (mince pies and
+little fir trees, daffodils and chicks, strawberries and honey, pumpkins and cider), some
+passengers travel for it, and stations and villages are decorated: lights, decorated firs and
+snowmen; bunting, flower tubs, lambs and a maypole; sunflowers and hay bales; pumpkins, sheaves and
+lanterns. `season_props.gd` lists them. Each is a ModelOverride id (`cargo/...`, `decor/...`), so
+your own models can replace them; `tools/build_decor.gd` makes the placeholders and says what size
+and facing to keep.
+
+![A station and a lake in winter, spring, summer and autumn](docs/season_props.jpg)
+
 Everything is in the tables at the top of `seasons.gd`. On your own models, name a mesh with
 "snow" in it and it is hidden outside winter.
 
@@ -509,10 +520,12 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
   --verbose --every=500` for a profile along the line.
 - `season_check.gd`: the seasons in order, kept with the journey; day lengths; how often it rains; the
-  same land all year; the season reaching the ground and the models (`-- --seed=3`).
+  same land all year; seasonal parcels and decorations; the season reaching the ground and the models (`-- --seed=3`).
 - `scenery_check.gd`: farmland and buildings for several seeds: same seed, same sites; trees keep
   off fields and buildings; nothing on the track; big stations have their clock tower; every
   building id has a model (`-- --km=12 --seeds=1,2,3 --mountains=1`).
+- `build_decor.gd`: rebuilds the decoration and seasonal parcel placeholders in
+  `game/season/placeholders/`.
 - `build_buildings.gd`: rebuilds the building placeholders in `game/scenery/placeholders/`.
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned
   before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails.

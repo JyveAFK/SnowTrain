@@ -540,6 +540,19 @@ every ground, crossing and station check passes.
   was tried on the desktop build: weather and broadleaf trees draw, conifers still show that
   renderer's known stray colours in the software renderer here).
 
+## Done (seasons, part 2: lakes, cargo, decorations, 23 Dec 2026)
+
+- **Lakes** are drawn only (`snow_terrain.gdshader`): `ice_snow`, `ice_floes` and `open_water` in the
+  ground tables of `Seasons`. Conifers no longer grow in ponds (`tree_moisture()`), in any season.
+- **Parcels:** `SeasonProps.parcel_kind()` uses the same one random number as before, so names and
+  jobs don't shift. A saved parcel keeps its kind and model into another season. Kinds are read after
+  "A ", so they start with a consonant; each needs a value in `Career.DIC_CARGO_VALUE`.
+- **Decorations** go up with the station or building they belong to and are not drawn past 700 m. On
+  platforms they stand along the back (`Station.ARR_DECOR_ALONG`), moved off the lamps; garlands
+  span two lamps 17 m apart (`SeasonProps.FLT_GARLAND`, tied to the lamp spacing in `Station.build()`).
+- Choices made for the owner: which things, 45% of parcels, 55% of houses.
+- Not checked: frame rate on a real graphics card, an actual web export.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

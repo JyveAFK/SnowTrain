@@ -18,7 +18,7 @@ extends Node
 ##
 ## People and props are ModelOverride ids, so your own models are used where you have them:
 ## station/passenger (passengers, greeters and the people parcels are for; their "Coat" mesh
-## is tinted), station/parcel, people/porter and people/guard. A model's AnimationPlayer with
+## is tinted), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard. A model's AnimationPlayer with
 ## "walk", "idle", "hug" or "wave" is played (Walker).
 ##
 ## Drop it in: a Node in the main scene with this script; point it at the Journey, Train,
@@ -28,7 +28,6 @@ extends Node
 const STR_PORTER := "people/porter"
 const STR_GUARD := "people/guard"
 const STR_PERSON := Station.STR_PASSENGER
-const STR_PARCEL := Station.STR_PARCEL
 
 @export var nodJourney: Journey
 @export var nodTrain: Train
@@ -380,7 +379,7 @@ func _cast_porter(arrJobs: Array[Dictionary]) -> void:
 			var objFor := _walker(STR_PERSON, vc3For, _rngScene.randi() % Station.ARR_COATS.size())
 			objFor.face(_vc3Van)
 			var vc3Hand := vc3For + (_vc3Van - vc3For).normalized() * 0.9
-			objPorter.then(func() -> void: objPorter.hold(ModelOverride.instantiate(STR_PARCEL))) \
+			objPorter.then(func() -> void: objPorter.hold(ModelOverride.instantiate(SeasonProps.parcel_id(dicJob.item)))) \
 				.walk_to(_vc3Van + vc3Out * 1.2).walk_to(vc3Hand).face(vc3For) \
 				.then(func() -> void:
 					objPorter.hand_to(objFor)
@@ -399,7 +398,7 @@ func _cast_porter(arrJobs: Array[Dictionary]) -> void:
 				vc3Pick = nodParcel.position
 			var vc3To := vc3Pick + (_vc3Van - vc3Pick).normalized() * 0.6
 			objPorter.walk_to(vc3To).face(vc3Pick) \
-				.then(func() -> void: objPorter.hold(nodParcel if nodParcel != null else ModelOverride.instantiate(STR_PARCEL))) \
+				.then(func() -> void: objPorter.hold(nodParcel if nodParcel != null else ModelOverride.instantiate(SeasonProps.parcel_id(dicJob.item)))) \
 				.wait(0.3).walk_to(_vc3Van + vc3Out * 1.2).walk_to(_vc3Van) \
 				.then(func() -> void:
 					objPorter.hold(null)
