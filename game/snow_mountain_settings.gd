@@ -109,8 +109,9 @@ const FLT_SHORE_RISE := 1900.0
 @export var bolBuildings: bool = true
 ## How much busier than usual the valleys are with buildings, 0 to 1 (an upgrade, Career).
 @export_range(0.0, 1.0) var fltBusier: float = 0.0
-## What the fields look like (Farmland.DIC_PALETTES).
-@export var enmSeason: Farmland.Season = Farmland.Season.WINTER
+## The season (Seasons): how far the drawn snow line lifts, the colours of the grass and fields,
+## ponds frozen or open. The line is planned the same whatever it is.
+@export var enmSeason: Seasons.Season = Seasons.Season.WINTER
 
 ## The fields and the building sites, made by prepare().
 var objFarmland: Farmland
@@ -316,9 +317,25 @@ func apply_farmland(matGround: ShaderMaterial) -> void:
 		objFarmland.apply(matGround)
 
 
-## The snow line at a point (m): snow_line (or fltBase), lifted in a thaw. Safe on any thread.
+## Gives the terrain shader the season's colours and how far its snow line lifts.
+func apply_season(matGround: ShaderMaterial) -> void:
+	if matGround == null:
+		return
+	matGround.set_shader_parameter("season_lift", season_lift())
+	var dicGround: Dictionary = Seasons.look(enmSeason).ground
+	for strUniform: String in dicGround:
+		matGround.set_shader_parameter(strUniform, dicGround[strUniform])
+
+
+## Metres the drawn snow line lifts with the season.
+func season_lift() -> float:
+	return float(Seasons.look(enmSeason).snow_lift)
+
+
+## The drawn snow line at a point (m): snow_line (or fltBase), lifted by the season and in a
+## thaw. Safe on any thread.
 func snow_line_at(fltX: float, fltZ: float, fltBase: float = NAN) -> float:
-	return (snow_line if is_nan(fltBase) else fltBase) + thaw(fltX, fltZ) * fltThawHeight
+	return (snow_line if is_nan(fltBase) else fltBase) + season_lift() + thaw(fltX, fltZ) * fltThawHeight
 
 
 ## How much of a thaw a point is in, 0 to 1. Mirrors thaw_amount() in snow_terrain.gdshader.

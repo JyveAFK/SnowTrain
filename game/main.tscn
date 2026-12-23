@@ -29,6 +29,8 @@
 [ext_resource type="Script" path="res://game/scenery/buildings.gd" id="27_buildings"]
 [ext_resource type="Script" path="res://game/career/drivers_mate.gd" id="28_mate"]
 [ext_resource type="Script" path="res://game/career/cafe_break.gd" id="29_cafe"]
+[ext_resource type="Script" path="res://game/season/weather.gd" id="30_weather"]
+[ext_resource type="Script" path="res://game/scenery/broadleaf.gd" id="31_broadleaf"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("5_sky")
@@ -142,6 +144,17 @@ matRail = SubResource("Material_rail")
 script = ExtResource("27_buildings")
 nodTerrain = NodePath("../NoiseTerrain")
 nodRailway = NodePath("../Railway")
+
+[node name="Broadleaf" type="Node3D" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway")]
+script = ExtResource("31_broadleaf")
+nodTerrain = NodePath("../NoiseTerrain")
+nodRailway = NodePath("../Railway")
+
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("nodTerrain", "nodRailway", "nodSky")]
+script = ExtResource("30_weather")
+nodTerrain = NodePath("../NoiseTerrain")
+nodRailway = NodePath("../Railway")
+nodSky = NodePath("../NoiseTerrainSky")
 
 [node name="Train" type="Node3D" parent="." node_paths=PackedStringArray("nodRailway")]
 script = ExtResource("10_train")

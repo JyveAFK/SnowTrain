@@ -17,6 +17,9 @@ shader_type spatial;
 // thaw_height (SnowMountainSettings.apply_thaw() sets the thaw_* uniforms; thaw_amount()
 // here mirrors SnowMountainSettings.thaw(), so the game knows where the snow line is).
 //
+// The season (Seasons, set by SnowMountainSettings.apply_season()) lifts the whole snow line by
+// season_lift, sets the grass colours, opens the water of the ponds and scatters flowers.
+//
 // Beside the railway, COLOR.r (moisture) drops below 0.43 (SnowMountainSettings.moisture()):
 // that band is drawn as trodden, grey snow (dirt and gravel below the snow line).
 //
@@ -50,6 +53,7 @@ group_uniforms snow_line;
 uniform float snow_line = 1000.0; // Height (m) where snow and grass meet.
 uniform float snow_blend = 60.0; // Half the height (m) of the mixed band.
 uniform float snow_ragged = 260.0; // How far (m) drifts and grass reach past the line.
+uniform float season_lift = 0.0; // Metres the line lifts with the season.
 // Snow lying in patches below the line, fading out this far (m) below it.
 uniform float patch_snow_depth = 220.0;
 // Steepest ground (1 - normal.y) that holds snow before rock shows.
@@ -80,6 +84,15 @@ uniform vec3 grass_forest_floor_color : source_color = vec3(0.24, 0.25, 0.17);
 uniform vec3 grass_canopy_color : source_color = vec3(0.09, 0.17, 0.1);
 // Rock poking through the grass on flat ground (0 none, 1 lots).
 uniform float grass_rockiness : hint_range(0.0, 1.0) = 0.45;
+group_uniforms;
+
+group_uniforms season;
+uniform float open_water : hint_range(0.0, 1.0) = 0.0; // Ponds: 0 frozen, 1 open.
+uniform vec3 water_color : source_color = vec3(0.24, 0.42, 0.52);
+uniform vec3 water_deep_color : source_color = vec3(0.07, 0.17, 0.25);
+uniform float flower_amount : hint_range(0.0, 1.0) = 0.0; // Flowers in the grass, close up.
+uniform vec3 flower_color_a : source_color = vec3(1.0);
+uniform vec3 flower_color_b : source_color = vec3(1.0);
 group_uniforms;
 
 group_uniforms trodden;
@@ -312,7 +325,7 @@ void fragment() {
 	// (concave, flatter ground), grass shows first on the steeper, sunnier faces.
 	float ragged = (n_huge - 0.5) * snow_ragged * 1.2 + (n_big - 0.5) * snow_ragged + (n_mid - 0.5) * snow_ragged * 0.3;
 	// The snow line here: lifted in a thaw.
-	float line = snow_line + thaw_amount(world_pos.xz + world_origin) * thaw_height;
+	float line = snow_line + season_lift + thaw_amount(world_pos.xz + world_origin) * thaw_height;
 	float above = smoothstep(line - snow_blend, line + snow_blend, h + ragged - slope * 120.0);
 	// Patches of snow left lying below the line, thinning out with depth.
 	float patch_fade = smoothstep(line - patch_snow_depth, line, h + ragged * 0.5);
@@ -337,6 +350,18 @@ void fragment() {
 	snow = mix(snow, snow_canopy_color * (0.75 + 0.5 * n_mid), canopy * 0.85);
 	grass = mix(grass, grass_forest_floor_color * (0.75 + 0.5 * n_mid), trees_here * 0.85);
 	grass = mix(grass, grass_canopy_color * (0.7 + 0.6 * n_mid), canopy * 0.9);
+
+	// Flowers in drifts through the open grass, near enough to see.
+	if (flower_amount > 0.0 && dist < 90.0) {
+		vec2 spot = mod(xz * 4.0, vec2(PATTERN_WRAP * 4.0));
+		vec2 square = floor(spot);
+		float pick = hash12(square);
+		float bloom = step(1.0 - 0.16 * flower_amount * smoothstep(0.45, 0.65, n_mid), pick);
+		vec2 off = spot - square - vec2(0.3 + 0.4 * hash12(square + 17.0), 0.3 + 0.4 * hash12(square + 31.0));
+		bloom *= 1.0 - smoothstep(0.16, 0.26, length(off));
+		bloom *= (1.0 - trees_here) * smoothstep(90.0, 45.0, dist);
+		grass = mix(grass, mix(flower_color_a, flower_color_b, step(0.5, hash12(square + 53.0))), bloom);
+	}
 
 	vec3 colour = mix(grass, snow, snowy);
 	// Farmland: the crop, and how much of it shows through the snow. A hedge on the outer edge
@@ -402,13 +427,17 @@ void fragment() {
 	// Ice: glassy, darker where "deeper" (noise), pale frost streaks across it.
 	float streak = smoothstep(0.6, 0.85, texture(detail_noise, vec2(xz.x / 48.0, xz.y * 0.25)).r);
 	vec3 ice_col = mix(ice_deep_color, ice_color, n_mid) + vec3(0.25) * streak;
-	colour = mix(colour, ice_col, ice);
+	// Or open water, darker away from its edge, with a light ripple.
+	vec3 water_col = mix(water_color, water_deep_color, smoothstep(0.3, 1.0, ice)) * (0.92 + 0.16 * n_mid);
+	colour = mix(colour, mix(ice_col, water_col, open_water), smoothstep(0.0, mix(1.0, 0.35, open_water), ice));
+	float ripple = texture(detail_noise, xz / 24.0 + vec2(TIME * 0.012, TIME * 0.007)).r - texture(detail_noise, xz / 24.0 + vec2(0.02, 0.03) - TIME * 0.009).r;
+	n = normalize(n + vec3(ripple, 0.0, ripple * 0.7) * 0.12 * ice * open_water);
 
 	// A little glitter on the snow in the sun, close up.
 	float glint = step(0.9985, hash12(mod(floor(xz * 9.0), vec2(PATTERN_WRAP * 9.0)))) * smoothstep(25.0, 3.0, dist) * snowy * (1.0 - rock_mix) * (1.0 - ice) * (1.0 - trodden);
 
 	ALBEDO = colour;
-	ROUGHNESS = mix(mix(mix(mix(0.95, snow_roughness, snowy), 0.95, trodden), 0.95, rock_mix), ice_roughness, ice);
+	ROUGHNESS = mix(mix(mix(mix(0.95, snow_roughness, snowy), 0.95, trodden), 0.95, rock_mix), mix(ice_roughness, 0.08, open_water), ice);
 	SPECULAR = mix(mix(0.15, snow_specular, snowy), 0.6, ice);
 	EMISSION = vec3(glint * sparkle_strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

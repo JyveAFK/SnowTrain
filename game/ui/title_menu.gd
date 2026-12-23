@@ -122,6 +122,10 @@ func _ready() -> void:
 				GameSettings.intMountainType = intI
 				_world_changed())
 	vbxMenu.add_child(Ui.row("Mountains", _optMountains, 160.0))
+	var lblSeason := Ui.text(_describe_season(), 17)
+	lblSeason.tooltip_text = "Every new journey moves the season on by one."
+	lblSeason.mouse_filter = Control.MOUSE_FILTER_PASS
+	vbxMenu.add_child(Ui.row("Season", lblSeason, 160.0))
 	_optTime = Ui.options(GameSettings.ARR_TIME_NAMES, GameSettings.intTimeOfDay,
 			func(intI: int) -> void:
 				GameSettings.intTimeOfDay = intI
@@ -259,6 +263,14 @@ func _on_new_journey() -> void:
 
 static func _lower_first(strText: String) -> String:
 	return strText.left(1).to_lower() + strText.substr(1)
+
+
+## The season now, and the one a new journey would bring.
+func _describe_season() -> String:
+	if not bolInRide and _dicSave.is_empty():
+		return Seasons.ARR_NAMES[GameSettings.next_season()]
+	return "%s (a new journey brings %s)" % [Seasons.ARR_NAMES[GameSettings.enmSeason],
+		Seasons.ARR_NAMES[Seasons.to_season(GameSettings.enmSeason + 1)].to_lower()]
 
 
 func _describe_save() -> String:

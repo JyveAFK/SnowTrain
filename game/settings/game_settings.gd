@@ -10,6 +10,9 @@ extends RefCounted
 ## (with the low-pass that tunnels and the pause menu muffle it with, and a soft reverb). The main scene (game/main.gd) hands the world
 ## choices to the terrain and the railway with configure_world() and configure_railway(),
 ## and the sun and sky with apply_time(). Change the presets in the tables below.
+##
+## The day follows the computer's clock unless one of the four presets is picked, and its
+## length follows the season (enmSeason, Seasons): short in winter, long in summer.
 
 const STR_PATH := "user://settings.cfg"
 
@@ -102,6 +105,9 @@ const DIC_DAWN_SUN := Vector3(-5.0, 120.0, 0.0)
 
 const ARR_SMOKE_NAMES: Array[String] = ["Off", "Light", "Full"]
 const ARR_SMOKE_AMOUNT: Array[float] = [0.0, 0.5, 1.0]
+## What falls from the sky (Weather).
+const ARR_WEATHER_NAMES: Array[String] = ["Off", "Light", "Full"]
+const ARR_WEATHER_AMOUNT: Array[float] = [0.0, 0.5, 1.0]
 const ARR_CAMERA_NAMES: Array[String] = ["Close", "Normal", "Far"]
 const ARR_CAMERA_DISTANCE: Array[float] = [18.0, 28.0, 50.0] # m behind the last car.
 const ARR_DETAIL_NAMES: Array[String] = ["Low: shorter view, faster", "Normal", "High: further view"]
@@ -117,11 +123,12 @@ const ARR_BUSES: Array[String] = ["Music"]
 
 static var intWorldSeed: int = 3
 static var intMountainType: int = 1
-static var intTimeOfDay: int = 1
+static var intTimeOfDay: int = INT_TIME_CLOCK
 ## Time passes during the ride at the real rate (an hour of the day takes an hour), from
 ## the time of day picked (or the clock).
-static var bolRealTime: bool = false
+static var bolRealTime: bool = true
 static var intSmoke: int = 2
+static var intWeather: int = 2
 static var intCameraDistance: int = 1
 static var intDetail: int = 1
 static var bolShowReadout: bool = false
@@ -143,6 +150,13 @@ static var bolContinue: bool = false
 ## the clock towers show it).
 static var fltNightLights: float = 0.0
 static var fltHourShown: float = 12.5
+
+## The season of the ride (or of the title screen's view). The headless tools stay in winter.
+static var enmSeason := Seasons.Season.WINTER
+## The season of the last journey started, or -1 before the first.
+static var intLastSeason: int = -1
+## How grey the sky is, 0 to 1 (set by Weather; used the next time apply_time() is called).
+static var fltOvercast: float = 0.0
 
 static var _bolSetUp := false
 
@@ -177,10 +191,12 @@ static func save_settings() -> void:
 	var cfgFile := ConfigFile.new()
 	cfgFile.set_value("world", "seed", intWorldSeed)
 	cfgFile.set_value("world", "mountains", intMountainType)
-	cfgFile.set_value("world", "time_of_day", intTimeOfDay)
-	cfgFile.set_value("world", "real_time", bolRealTime)
+	cfgFile.set_value("world", "daylight", intTimeOfDay)
+	cfgFile.set_value("world", "time_passes", bolRealTime)
+	cfgFile.set_value("world", "last_season", intLastSeason)
 	cfgFile.set_value("world", "free_ride", bolFreeRide)
 	cfgFile.set_value("options", "smoke", intSmoke)
+	cfgFile.set_value("options", "weather", intWeather)
 	cfgFile.set_value("options", "camera_distance", intCameraDistance)
 	cfgFile.set_value("options", "detail", intDetail)
 	cfgFile.set_value("options", "show_frame_rate", bolShowReadout)
@@ -200,10 +216,14 @@ static func load_settings() -> void:
 		return
 	intWorldSeed = int(cfgFile.get_value("world", "seed", intWorldSeed))
 	intMountainType = clampi(int(cfgFile.get_value("world", "mountains", intMountainType)), 0, ARR_MOUNTAINS.size() - 1)
-	intTimeOfDay = clampi(int(cfgFile.get_value("world", "time_of_day", intTimeOfDay)), 0, ARR_TIME_NAMES.size() - 1)
-	bolRealTime = bool(cfgFile.get_value("world", "real_time", bolRealTime))
+	# (Were "time_of_day" and "real_time", midday to begin with: new names, so older settings start
+	# by following the clock too.)
+	intTimeOfDay = clampi(int(cfgFile.get_value("world", "daylight", intTimeOfDay)), 0, ARR_TIME_NAMES.size() - 1)
+	bolRealTime = bool(cfgFile.get_value("world", "time_passes", bolRealTime))
+	intLastSeason = clampi(int(cfgFile.get_value("world", "last_season", -1)), -1, Seasons.ARR_NAMES.size() - 1)
 	bolFreeRide = bool(cfgFile.get_value("world", "free_ride", bolFreeRide))
 	intSmoke = clampi(int(cfgFile.get_value("options", "smoke", intSmoke)), 0, ARR_SMOKE_NAMES.size() - 1)
+	intWeather = clampi(int(cfgFile.get_value("options", "weather", intWeather)), 0, ARR_WEATHER_NAMES.size() - 1)
 	intCameraDistance = clampi(int(cfgFile.get_value("options", "camera_distance", intCameraDistance)), 0, ARR_CAMERA_NAMES.size() - 1)
 	intDetail = clampi(int(cfgFile.get_value("options", "detail", intDetail)), 0, ARR_DETAIL_NAMES.size() - 1)
 	# (Was "show_readout", on to begin with: a new name, so older settings start with it off too.)
@@ -243,10 +263,36 @@ static func _make_buses() -> void:
 ## prepared. Pass a copy (duplicate()) so game/mountains.tres itself is never changed.
 static func configure_world(resSettings: SnowMountainSettings, intSeed: int = intWorldSeed, intType: int = intMountainType) -> void:
 	resSettings.seed = intSeed
+	resSettings.enmSeason = enmSeason
 	var dicPreset: Dictionary = ARR_MOUNTAINS[clampi(intType, 0, ARR_MOUNTAINS.size() - 1)]
 	for strKey: String in dicPreset:
 		if strKey in resSettings:
 			resSettings.set(strKey, dicPreset[strKey])
+
+
+## The season a new journey would be in: the one outside for the very first, then one on from the
+## last journey's.
+static func next_season() -> Seasons.Season:
+	return Seasons.from_date() if intLastSeason < 0 else Seasons.to_season(intLastSeason + 1)
+
+
+## A new journey sets off: the season moves on, and is kept when bolKeep.
+static func start_season(bolKeep: bool) -> void:
+	enmSeason = next_season()
+	if bolKeep:
+		intLastSeason = enmSeason
+		save_settings()
+
+
+## A saved journey carries on in its own season (one from before there were seasons takes the
+## one outside).
+static func continue_season(dicSave: Dictionary) -> void:
+	enmSeason = season_of(dicSave)
+	intLastSeason = enmSeason
+
+
+static func season_of(dicSave: Dictionary) -> Seasons.Season:
+	return Seasons.to_season(int(dicSave.season)) if dicSave.has("season") else Seasons.from_date()
 
 
 ## The kind of line a seed gives: mostly endless, some short valley lines, a few round a lake.
@@ -280,11 +326,12 @@ static func time_values(intWhich: int = intTimeOfDay) -> Dictionary:
 	return ARR_TIMES[clampi(intWhich, 0, ARR_TIMES.size() - 1)].duplicate()
 
 
-## The hour of the day (0 to 24) a time of day starts at: the preset's, or the clock's now.
+## The hour on the clock (0 to 24) a time of day starts at: when the preset's light comes in this
+## season, or the clock's now.
 static func start_hour(intWhich: int = intTimeOfDay) -> float:
 	if intWhich == INT_TIME_CLOCK:
 		return clock_hour()
-	return ARR_TIME_HOURS[clampi(intWhich, 0, ARR_TIME_HOURS.size() - 1)]
+	return clock_of_look(ARR_TIME_HOURS[clampi(intWhich, 0, ARR_TIME_HOURS.size() - 1)])
 
 
 ## The device's local time of day in hours (0 to 24).
@@ -293,9 +340,54 @@ static func clock_hour() -> float:
 	return float(dicNow.hour) + float(dicNow.minute) / 60.0 + float(dicNow.second) / 3600.0
 
 
-## The look for any hour of the day (0 to 24), blended between night, dawn and the four
-## presets (exactly a preset at its hour in ARR_TIME_HOURS). The sun swings east, south, west.
+## The hours the season's day is pinned at: [on the clock, in ARR_TIME_HOURS' own day (sunrise at
+## 7, sunset at 19)].
+static func _day_pins() -> Array[PackedFloat64Array]:
+	var dicSeason := Seasons.look(enmSeason)
+	var fltRise := float(dicSeason.sunrise)
+	var fltSet := float(dicSeason.sunset)
+	return [PackedFloat64Array([1.0, fltRise - 1.5, fltRise, (fltRise + fltSet) * 0.5, fltSet - 1.6, fltSet, fltSet + 2.0, 25.0]),
+		PackedFloat64Array([1.0, 5.5, 7.0, 12.5, 17.0, 19.0, 21.5, 25.0])]
+
+
+static func _between_pins(fltHour: float, arrFrom: PackedFloat64Array, arrTo: PackedFloat64Array) -> float:
+	var fltH := fposmod(fltHour, 24.0)
+	if fltH < 1.0:
+		fltH += 24.0
+	for intI: int in arrFrom.size() - 1:
+		if fltH <= arrFrom[intI + 1]:
+			return fposmod(remap(fltH, arrFrom[intI], arrFrom[intI + 1], arrTo[intI], arrTo[intI + 1]), 24.0)
+	return fposmod(fltH, 24.0)
+
+
+## An hour on the clock -> the hour of ARR_TIME_HOURS' day that looks like it in this season.
+static func look_of_clock(fltHour: float) -> float:
+	var arrPins := _day_pins()
+	return _between_pins(fltHour, arrPins[0], arrPins[1])
+
+
+## And back.
+static func clock_of_look(fltLook: float) -> float:
+	var arrPins := _day_pins()
+	return _between_pins(fltLook, arrPins[1], arrPins[0])
+
+
+## The look for any hour on the clock (0 to 24) in this season: a day as long as the season's,
+## with the sun climbing as high.
 static func time_at_hour(fltHour: float) -> Dictionary:
+	var fltLook := look_of_clock(fltHour)
+	var dicOut := time_of_look(fltLook)
+	if fltLook > 7.0 and fltLook < 19.0:
+		var vc3Sun: Vector3 = dicOut.sun
+		# (Not the low sun by dawn and dusk, so it still meets the horizon.)
+		vc3Sun.x *= lerpf(1.0, float(Seasons.look(enmSeason).sun_height), smoothstep(8.0, 26.0, -vc3Sun.x))
+		dicOut["sun"] = vc3Sun
+	return dicOut
+
+
+## The look for an hour of ARR_TIME_HOURS' day, blended between night, dawn and the four presets
+## (exactly a preset at its hour). The sun swings east, south, west.
+static func time_of_look(fltHour: float) -> Dictionary:
 	var dicDawn: Dictionary = ARR_TIMES[3].duplicate()
 	dicDawn["sun"] = DIC_DAWN_SUN
 	var dicNightLate: Dictionary = DIC_NIGHT.duplicate()
@@ -325,10 +417,13 @@ static func blend_times(dicA: Dictionary, dicB: Dictionary, fltF: float) -> Dict
 
 ## Sets the windows' night lights, the sun's angle, colour and energy, and the Environment's fog colour, ambient
 ## energy, exposure and sky colours for time_values(). Everything else on them stays as set
-## in the editor. Either may be null.
+## in the editor. Either may be null. Under an overcast sky (fltOvercast) the sun is dimmer and
+## the sky and haze grey.
 static func apply_time(dicTime: Dictionary, nodSun: DirectionalLight3D, envWorld: Environment) -> void:
 	fltNightLights = float(dicTime.get("lights", 0.0))
 	RenderingServer.global_shader_parameter_set("night_lights", fltNightLights)
+	if fltOvercast > 0.0:
+		dicTime = _under_cloud(dicTime, fltOvercast)
 	if nodSun != null:
 		nodSun.rotation_degrees = dicTime.sun
 		nodSun.light_color = dicTime.colour
@@ -346,3 +441,14 @@ static func apply_time(dicTime: Dictionary, nodSun: DirectionalLight3D, envWorld
 	matSky.set_shader_parameter("ground_color", dicTime.ground)
 	matSky.set_shader_parameter("cloud_lit_color", dicTime.cloud_lit)
 	matSky.set_shader_parameter("cloud_shade_color", dicTime.cloud_shade)
+
+
+## time_values() with the sky greyed over, fltGrey 0 to 1.
+static func _under_cloud(dicTime: Dictionary, fltGrey: float) -> Dictionary:
+	var dicOut := dicTime.duplicate()
+	dicOut["energy"] = float(dicTime.energy) * (1.0 - 0.65 * fltGrey)
+	for strKey: String in ["zenith", "horizon", "fog", "cloud_lit", "cloud_shade"]:
+		var colWas: Color = dicTime[strKey]
+		var fltLight := colWas.get_luminance() * 0.85
+		dicOut[strKey] = colWas.lerp(Color(fltLight * 0.96, fltLight, fltLight * 1.06), fltGrey * 0.8)
+	return dicOut

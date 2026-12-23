@@ -1,8 +1,9 @@
 class_name OptionsMenu
 extends PanelContainer
-## The options card: sound (master and music volume, the music's instrument), engine smoke, chase camera distance, detail, the on-screen read-out, the key hints,
+## The options card: sound (master and music volume, the music's instrument), engine smoke, weather (falling snow, rain, leaves and
+## blossom), chase camera distance, detail, the on-screen read-out, the key hints,
 ## arrival scenes and fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
-## in the ride (Esc) sound, smoke, camera, read-out and fullscreen change at once, detail from the
+## in the ride (Esc) sound, smoke, weather, camera, read-out and fullscreen change at once, detail from the
 ## next ride. Follows SolarPunk Glider's options card.
 ##
 ## Drop it in: the title menu makes one and listens for `closed` (and `changed`).
@@ -45,6 +46,9 @@ func _ready() -> void:
 
 	vbxOuter.add_child(Ui.row("Engine smoke", Ui.options(GameSettings.ARR_SMOKE_NAMES, GameSettings.intSmoke, func(intI: int) -> void:
 		GameSettings.intSmoke = intI
+		_changed())))
+	vbxOuter.add_child(Ui.row("Weather", Ui.options(GameSettings.ARR_WEATHER_NAMES, GameSettings.intWeather, func(intI: int) -> void:
+		GameSettings.intWeather = intI
 		_changed())))
 	vbxOuter.add_child(Ui.row("Chase camera", Ui.options(GameSettings.ARR_CAMERA_NAMES, GameSettings.intCameraDistance, func(intI: int) -> void:
 		GameSettings.intCameraDistance = intI

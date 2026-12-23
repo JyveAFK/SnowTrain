@@ -21,6 +21,9 @@ extends Node3D
 ## Time of day: GameSettings' preset or the device's clock; with real time ticked it moves on
 ## during the ride, an hour in an hour.
 ##
+## Seasons: a new journey moves the season on by one (GameSettings.start_season()), a saved one
+## keeps its own. Weather falls round the camera, and its grey skies go on top of the time of day.
+##
 ## Journeys: when the title screen's Continue was picked (GameSettings.bolContinue), the
 ## saved journey (SaveGame) decides the seed and type of mountains, the station the train
 ## starts at (the line is planned out to it first) and what's aboard (Journey). Otherwise a
@@ -79,12 +82,15 @@ var _intRideSeed := 0
 var _intRideMountains := 0
 var _fltHour := 12.0 # Hour of the day shown now (with real time or the clock).
 var _fltTimeWait := 0.0
+var _dicLight := {} # The time of day's look shown now, before the weather.
+var _fltOvercastShown := 0.0
 var _intHudMode := 0
 var _fltTunnelWas := 0.0 # The camera's depth in a tunnel last frame (for the bell coming out).
 
 
 func _enter_tree() -> void:
 	GameSettings.setup()
+	Seasons.watch_models(get_tree())
 	if not bolUseChoices:
 		return
 	var dicSave := {}
@@ -103,9 +109,13 @@ func _enter_tree() -> void:
 		if nodTrain != null:
 			nodTrain.intStartStation = intStation
 			nodTrain.intStartDirection = -1 if int(dicSave.get("direction", 1)) < 0 else 1
+		GameSettings.continue_season(dicSave)
 		print("[SnowTrain] carrying on from station %d" % intStation)
-	elif nodRailway != null:
-		nodRailway.enmShape = GameSettings.line_shape()
+	else:
+		if SaveGame.bolEnabled: # (The headless tools set the season themselves.)
+			GameSettings.start_season(SaveGame.is_players_own())
+		if nodRailway != null:
+			nodRailway.enmShape = GameSettings.line_shape()
 	var dicCareer: Dictionary = dicSave.get("career", {}) if not dicSave.is_empty() else Career.snapshot()
 	_apply_career(dicCareer)
 	if nodJourney != null:
@@ -117,14 +127,20 @@ func _enter_tree() -> void:
 		resWorld.bolLake = nodRailway != null and nodRailway.enmShape == RailLine.Shape.LAKE_LOOP
 		nodTerrain.settings = resWorld
 		resWorld.apply_thaw(nodTerrain.terrain_material as ShaderMaterial)
+		resWorld.apply_season(nodTerrain.terrain_material as ShaderMaterial)
+		nodTerrain.tree_mesh = SnowyTree.for_season(resWorld.enmSeason)
+		nodTerrain.forest_floor_color = Seasons.forest_floor(resWorld.enmSeason)
 		nodTerrain.view_cells = GameSettings.ARR_DETAIL_VIEW_CELLS[GameSettings.intDetail]
 	if nodRailway != null:
 		GameSettings.configure_railway(nodRailway)
+		if nodRailway.matBallast is StandardMaterial3D:
+			(nodRailway.matBallast as StandardMaterial3D).albedo_color = Seasons.look(GameSettings.enmSeason).ballast
 	_intRideSeed = GameSettings.intWorldSeed
 	_intRideMountains = GameSettings.intMountainType
 	_start_time_of_day()
 	_apply_options()
-	print("[SnowTrain] %s, seed %d, %s, %s%s" % [RailLine.ARR_SHAPE_NAMES[nodRailway.enmShape] if nodRailway != null else "no line", GameSettings.intWorldSeed,
+	print("[SnowTrain] %s, %s, seed %d, %s, %s%s" % [Seasons.ARR_NAMES[GameSettings.enmSeason],
+		RailLine.ARR_SHAPE_NAMES[nodRailway.enmShape] if nodRailway != null else "no line", GameSettings.intWorldSeed,
 		GameSettings.ARR_MOUNTAIN_NAMES[GameSettings.intMountainType].get_slice(":", 0),
 		GameSettings.ARR_TIME_NAMES[GameSettings.intTimeOfDay].get_slice(":", 0), ", real time" if GameSettings.bolRealTime else ""])
 
@@ -202,17 +218,26 @@ func _start_time_of_day() -> void:
 	if GameSettings.bolRealTime:
 		_show_hour()
 	else:
-		GameSettings.apply_time(GameSettings.time_values(), nodSun, nodEnvironment.environment if nodEnvironment != null else null)
+		_show_light(GameSettings.time_values())
 
 
 func _show_hour() -> void:
 	GameSettings.fltHourShown = _fltHour
-	GameSettings.apply_time(GameSettings.time_at_hour(_fltHour), nodSun, nodEnvironment.environment if nodEnvironment != null else null)
+	_show_light(GameSettings.time_at_hour(_fltHour))
+
+
+func _show_light(dicTime: Dictionary) -> void:
+	_dicLight = dicTime
+	_fltOvercastShown = GameSettings.fltOvercast
+	GameSettings.apply_time(dicTime, nodSun, nodEnvironment.environment if nodEnvironment != null else null)
 
 
 func _process(fltDelta: float) -> void:
 	_feed_music()
 	_pass_time(fltDelta)
+	# The weather coming or going.
+	if not _dicLight.is_empty() and absf(GameSettings.fltOvercast - _fltOvercastShown) > 0.02:
+		_show_light(_dicLight)
 
 
 ## The music follows the ride: speed, how high and open the view is, tunnels (muffled, and
@@ -229,7 +254,8 @@ func _feed_music() -> void:
 	if not nodTrain.visible or nodTrain.objPath == null:
 		return
 	nodMusic.fltSpeed = clampf(nodTrain.get_speed() / maxf(nodTrain.fltSpeedLimit, 1.0), 0.0, 1.0)
-	var fltAbove := nodTrain.get_height_above_snow_line()
+	# (By the winter snow line, so the music opens up on the heights in summer too.)
+	var fltAbove := nodTrain.get_height_above_snow_line() + float(Seasons.look(GameSettings.enmSeason).snow_lift)
 	nodMusic.fltOpenness = clampf(fltAbove / FLT_OPEN_HEIGHT, 0.0, 1.0) * (1.0 - fltTunnel)
 	if nodMusic.is_resolved() and nodJourney != null and nodJourney.enmPhase == Journey.Phase.TRAVELLING:
 		nodMusic.carry_on()

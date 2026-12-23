@@ -16,9 +16,9 @@ extends RefCounted
 ## sample() and the shader's farm_field() in step. It learns which fields are farmed from
 ## SnowMountainSettings.ground_extra() (COLOR.b), and the rest from apply().
 ##
-## Seasons: DIC_PALETTES holds the field colours for each Season. The game is in WINTER now:
-## ploughed earth, stubble and pale pasture, which show as furrows and rows through the snow
-## above the snow line. Add a season by adding its colours.
+## Seasons: DIC_PALETTES holds the field colours for each of Seasons.Season. In winter: ploughed
+## earth, stubble and pale pasture, which show as furrows and rows through the snow above the
+## snow line.
 ##
 ## Drop it in: you don't; SnowMountainSettings.prepare() makes one.
 
@@ -26,7 +26,6 @@ extends RefCounted
 enum Kind { PASTURE, ROOTS, STUBBLE, PLOUGHED, YOUNG_CROP, MOWN, WOOD }
 ## What stands along an edge between fields.
 enum Edge { OPEN, HEDGE, TREES }
-enum Season { WINTER, SUMMER }
 
 ## Share of seeds with any farmland.
 const FLT_SEED_SHARE := 0.75
@@ -53,13 +52,25 @@ const INT_MASK := 0xFFFFFFFF
 
 ## Shader uniform -> colour, for each season.
 const DIC_PALETTES: Dictionary = {
-	Season.WINTER: {
+	Seasons.Season.WINTER: {
 		"farm_pasture_a": Color(0.43, 0.45, 0.28), "farm_pasture_b": Color(0.53, 0.52, 0.34),
 		"farm_roots": Color(0.27, 0.36, 0.2), "farm_stubble": Color(0.66, 0.57, 0.36),
 		"farm_ploughed": Color(0.35, 0.26, 0.19), "farm_young_crop": Color(0.38, 0.48, 0.24),
 		"farm_hedge": Color(0.2, 0.17, 0.13),
 	},
-	Season.SUMMER: {
+	Seasons.Season.SPRING: { # New crops bright, pasture pale and fresh, earth still dark.
+		"farm_pasture_a": Color(0.44, 0.56, 0.25), "farm_pasture_b": Color(0.56, 0.65, 0.32),
+		"farm_roots": Color(0.93, 0.84, 0.24), "farm_stubble": Color(0.55, 0.45, 0.3),
+		"farm_ploughed": Color(0.33, 0.24, 0.17), "farm_young_crop": Color(0.44, 0.6, 0.27),
+		"farm_hedge": Color(0.27, 0.36, 0.15),
+	},
+	Seasons.Season.AUTUMN: { # Straw and fresh plough, hedges turning.
+		"farm_pasture_a": Color(0.5, 0.48, 0.24), "farm_pasture_b": Color(0.63, 0.57, 0.31),
+		"farm_roots": Color(0.36, 0.38, 0.17), "farm_stubble": Color(0.87, 0.73, 0.4),
+		"farm_ploughed": Color(0.36, 0.24, 0.16), "farm_young_crop": Color(0.8, 0.64, 0.29),
+		"farm_hedge": Color(0.45, 0.24, 0.1),
+	},
+	Seasons.Season.SUMMER: {
 		"farm_pasture_a": Color(0.33, 0.52, 0.17), "farm_pasture_b": Color(0.45, 0.62, 0.21),
 		"farm_roots": Color(0.86, 0.79, 0.2), "farm_stubble": Color(0.74, 0.66, 0.36),
 		"farm_ploughed": Color(0.44, 0.33, 0.23), "farm_young_crop": Color(0.5, 0.66, 0.26),
@@ -67,7 +78,7 @@ const DIC_PALETTES: Dictionary = {
 	},
 }
 
-var enmSeason := Season.WINTER
+var enmSeason := Seasons.Season.WINTER
 ## False on seeds with no farmland.
 var bolEnabled := true
 

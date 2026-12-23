@@ -274,7 +274,8 @@ func _set_name_text(nodBoard: Node3D) -> void:
 
 
 ## The platform: a slab from the edge to the back, swept along the line, ramping down to
-## the ground at each end. Stone sides, pale edging, a snowy-grey top.
+## the ground at each end. Stone sides, pale edging, a snowy-grey top (plain paving
+## outside winter).
 func _platform_mesh() -> ArrayMesh:
 	var stTool := SurfaceTool.new()
 	stTool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -303,7 +304,8 @@ func _platform_mesh() -> ArrayMesh:
 			vc3P + vc3Out * FLT_BACK + Vector3.UP * FLT_FOOT])
 		arrSections.append(arrSection)
 		arrOut.append(vc3Out)
-	var arrColours: Array[Color] = [Color(0.5, 0.47, 0.44), Color(0.9, 0.87, 0.76), Color(0.74, 0.76, 0.8), Color(0.5, 0.47, 0.44)]
+	var arrColours: Array[Color] = [Color(0.5, 0.47, 0.44), Color(0.9, 0.87, 0.76),
+			Color(0.74, 0.76, 0.8) if GameSettings.enmSeason == Seasons.Season.WINTER else Color(0.4, 0.37, 0.33), Color(0.5, 0.47, 0.44)]
 	for intI: int in intCount:
 		var arrA := arrSections[intI]
 		var arrB := arrSections[intI + 1]

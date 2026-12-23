@@ -46,16 +46,23 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 ## `game/`: world, choices, screens, sound
 
 - `main.gd` (`SnowTrainMain`): start-up, pause menu, HUD cycling, passing of time, what drives the music.
-- `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws, the lake of a lake line. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer.
+- `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws, the lake of a lake line. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer, and its look without snow for the other seasons.
 - `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg`). Both static, no autoloads.
 - `title/title_scene.gd`: the title view, with its own small ground, trees and track.
 - `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
 - `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, stacked above the reverser by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
 - `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
 
-## `game/scenery/`: farmland and buildings
+## `game/season/`: seasons and weather
+
+- `seasons.gd` (`Seasons`): the table of the four seasons (snow line lift, ground colours, day length, what falls), the first one from the date; hides the snow on models outside winter. Static. Which season a journey is in: `GameSettings.enmSeason`, `next_season()`, `start_season()`; kept in the saved journey.
+- `weather.gd` (`Weather`): snow, rain, leaves and petals round the camera, bad weather coming and going; drawn by `shaders/falling.gdshader`. Greys the sky through `GameSettings.fltOvercast`.
+- The season only changes the drawn snow line (`SnowMountainSettings.season_lift()`), never `snow_line`, which the route planner reads.
+
+## `game/scenery/`: farmland, broadleaf trees and buildings
 
 - `farmland.gd` (`Farmland`): the field grid, what grows in each field, hedges, and the season's colours. Mirrored in `snow_terrain.gdshader` (`farm_field()`); change both together.
+- `broadleaf.gd` (`Broadleaf`): the blossom, green, gold or bare trees round the edges of the conifer clumps near the camera (`shaders/broadleaf.gdshader`).
 - `building_sites.gd` (`BuildingSites`): where the buildings stand, picked from the seed on the natural ground (thread-safe, trees keep off them), and the village round a big station (`RailStation.is_big()`).
 - `buildings.gd` (`Buildings`): the scene node that draws those near the camera: plinths, paint, roof snow, lit windows, clock hands. The title screen uses it too.
 - `placeholders/`: the models, made by `tools/build_buildings.gd`.
@@ -90,7 +97,8 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
 | The version on the title screen | `config/version` in `project.godot` (the PR's number), `title_menu.gd` | `title_shots` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
-| Fields, seasons | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
+| Fields | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
+| Season colours, snow line, day length, weather | `seasons.gd` (`ARR_SEASONS`), `weather.gd` (`DIC_KINDS`), `broadleaf.gd` (`DIC_COLOURS`), `snowy_tree.gd` (`DIC_CAPS`) | `season_check`, `screenshot -- --season=N --weather=N --hour=N` |
 | Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |
 | Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |
 | Ground builds slowly | `SnowMountainSettings.thread_copy()` and the `thread_view()`s of `line_ground.gd`, `farmland.gd`, `building_sites.gd` | `scenery_check`, `route_check` |
