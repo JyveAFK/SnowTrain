@@ -82,6 +82,8 @@ var _fltTime := 0.0
 var _vc3Focus := Vector3.ZERO # Middle of the train (scene).
 var _vc3Along := Vector3.FORWARD
 
+var _nodBroadleaf: Broadleaf
+
 var _intBuiltSeed := -1
 var _intBuiltType := -1
 var _fltWait := 0.0 # Seconds left before a rebuild (so spinning the seed doesn't rebuild each step).
@@ -93,9 +95,20 @@ var _twnTime: Tween
 var _bolLeaving := false
 
 
-func _ready() -> void:
+## The season is the saved journey's, or the one a new journey would set off in.
+func _enter_tree() -> void:
 	GameSettings.setup()
+	if SaveGame.bolEnabled: # (The tools set the season themselves.)
+		var dicSave := SaveGame.read()
+		GameSettings.enmSeason = GameSettings.next_season() if dicSave.is_empty() else GameSettings.season_of(dicSave)
+	Seasons.watch_models(get_tree())
+
+
+func _ready() -> void:
 	Career.setup()
+	mshTree = SnowyTree.for_season(GameSettings.enmSeason)
+	if matBallast is StandardMaterial3D:
+		(matBallast as StandardMaterial3D).albedo_color = Seasons.look(GameSettings.enmSeason).ballast
 	nodMusic = RideMusic.take_carried(nodMusic)
 	if nodMusic != null:
 		nodMusic.carry_on()
@@ -115,6 +128,10 @@ func _ready() -> void:
 	_mmiTrees = MultiMeshInstance3D.new()
 	_mmiTrees.name = "Trees"
 	add_child(_mmiTrees)
+	_nodBroadleaf = Broadleaf.new()
+	_nodBroadleaf.name = "Broadleaf"
+	add_child(_nodBroadleaf)
+	add_child(Weather.new())
 	_nodBuildings = Buildings.new()
 	_nodBuildings.name = "Buildings"
 	add_child(_nodBuildings)
@@ -288,8 +305,19 @@ func _build_job(dicJob: Dictionary) -> void:
 			var fltScale := lerpf(vc2TreeHeight.x, vc2TreeHeight.y, fltSize) * fltTreeScale
 			arrTrees.append(Transform3D(Basis(Vector3.UP, fltTurn).scaled(Vector3.ONE * fltScale), Vector3(vc2Off.x, fltH - 0.3, vc2Off.y)))
 
+	# The broadleaf trees round the edges of the clumps, square by square.
+	var dicSquares := {}
+	var vc2iMid := Vector2i((vc2Centre / Broadleaf.FLT_SQUARE).floor())
+	var intReach := ceili(Broadleaf.FLT_REACH / Broadleaf.FLT_SQUARE)
+	for intJ: int in range(-intReach, intReach + 1):
+		for intI: int in range(-intReach, intReach + 1):
+			var vc2iSquare := vc2iMid + Vector2i(intI, intJ)
+			var arrSquare := Broadleaf.scatter(resWorld, Rect2(Vector2(vc2iSquare) * Broadleaf.FLT_SQUARE, Vector2.ONE * Broadleaf.FLT_SQUARE))
+			dicSquares[vc2iSquare] = arrSquare.filter(func(dicTree: Dictionary) -> bool: # Clear round the camera's circle.
+				return Vector2(dicTree.at.x, dicTree.at.z).distance_to(vc2Centre) > fltOrbitDistance + 16.0)
+
 	_dicResult = {
-		"settings": resWorld, "route": objRoute, "centre": vc2Centre,
+		"broadleaf": dicSquares, "settings": resWorld, "route": objRoute, "centre": vc2Centre,
 		"positions": arrPos, "normals": arrNormal, "colours": arrCol, "indices": arrIndex, "trees": arrTrees,
 		"seconds": float(Time.get_ticks_msec() - intStart) / 1000.0, "front": fltFront,
 	}
@@ -329,6 +357,7 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	_matGround.set_shader_parameter("world_origin", _vc2Centre)
 	_matGround.set_shader_parameter("snow_line", _resWorld.snow_line)
 	_resWorld.apply_thaw(_matGround)
+	_resWorld.apply_season(_matGround)
 	_resWorld.apply_farmland(_matGround)
 	_nodBuildings.show_around(_resWorld, _objRoute, _vc2Centre, FLT_BUILDINGS)
 	_mshTrack.mesh = TrackMesh.build(_objRoute, -500.0 if _objRoute.bolLoop else 0.0, minf(_objRoute.get_length() - 20.0, _fltFront + 700.0), _vc2Centre,
@@ -343,6 +372,11 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	var arrWhat: Array[Dictionary] = [{}, {"kind": "parcel"}]
 	_nodStation.show_waiting(arrWho, arrWhat)
 	_nodStation.build_pieces(INF) # All at once here (it's behind the menu).
+	_nodBroadleaf.clear()
+	_nodBroadleaf.vc2Origin = _vc2Centre
+	var dicSquares: Dictionary = dicBuilt.broadleaf
+	for vc2iSquare: Vector2i in dicSquares:
+		_nodBroadleaf.show_square(vc2iSquare, dicSquares[vc2iSquare])
 	var arrTrees: Array[Transform3D] = dicBuilt.trees
 	if mshTree != null:
 		var mmNew := MultiMesh.new()

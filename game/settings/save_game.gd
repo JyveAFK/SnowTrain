@@ -10,12 +10,18 @@ extends RefCounted
 ## scene read it. Static, no autoload.
 
 const INT_VERSION := 1
+const STR_PLAYERS := "user://journey.cfg"
 
 ## Where the journey is kept (the checks in tools/ point it at a file of their own).
-static var strPath: String = "user://journey.cfg"
+static var strPath: String = STR_PLAYERS
 
 ## Off: nothing is written (the headless tools turn it off so they never touch your journey).
 static var bolEnabled: bool = true
+
+
+## False while a check keeps a journey in a file of its own.
+static func is_players_own() -> bool:
+	return strPath == STR_PLAYERS
 
 
 static func exists() -> bool:
@@ -23,7 +29,7 @@ static func exists() -> bool:
 
 
 ## The saved journey, or an empty dictionary when there is none (or it can't be read).
-## Keys: seed, mountains, station, direction, passengers (Array of {from, to}), parcels
+## Keys: seed, mountains, season (Seasons.Season; missing in older ones), station, direction, passengers (Array of {from, to}), parcels
 ## (Array of {to, kind}), delivered_passengers, delivered_parcels, visits ({index: count}),
 ## missed, points and career (Career.snapshot(); {} or missing: a free ride), line (Railway.get_line(): the planner's choices, so Continue lays the line fast),
 ## saved_at (text).

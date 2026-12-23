@@ -234,6 +234,27 @@ From the first build (the world on its own):
 ![Below the snow line: patchy grass, tree clumps, a frozen pond](docs/below_up.jpg)
 ![From above](docs/overview.jpg)
 
+## Seasons and weather (`game/season/`)
+
+![The same station in winter, spring, summer and autumn](docs/seasons.jpg)
+
+Each journey has a season. The first is the one outside, by the computer's date (northern half
+of the world); every new journey moves it on by one, round and round. A saved journey keeps
+its own. The title and pause menus say which it is and which comes next.
+
+- **Winter** is the snowy look. In **spring** the snow goes back up the hills, with new grass,
+  blossom and flowers; in **summer** only the high tops are white; **autumn** is straw and gold
+  with the first snow on the heights. Ponds are open water outside winter. The land, the line
+  and the trees stand in the same places all year.
+- **Weather**: a little snow, blossom or leaves drift down in good weather. Now and then the sky
+  greys over for a few minutes and it snows or rains (as snow above the snow line). Options >
+  Weather thins it or turns it off.
+- **Daylight** follows the computer's clock and time passes, unless you pick another time of day
+  on the menu. Winter days are short (sunrise 8:15, sunset 16:15), summer days long (5:00 to 21:30).
+
+Everything is in the tables at the top of `seasons.gd`. On your own models, name a mesh with
+"snow" in it and it is hidden outside winter.
+
 ## Farmland and buildings (`game/scenery/`)
 
 ![A village station at blue dusk](docs/village_dusk.jpg)
@@ -243,7 +264,7 @@ From the first build (the world on its own):
 **Farmland** lies on the flat valley floors, on about three seeds in four and only where the
 land suits: ploughed earth, stubble, young crops, roots, pasture and little woods, with
 hedges and lines of trees between. Above the snow line the furrows show through thin snow.
-`enmSeason` in `mountains.tres` sets the look (winter, or summer to try); `bolFarmland` and
+Their colours follow the season; `bolFarmland` and
 `bolBuildings` turn them off.
 
 **Buildings**: cottages, farmsteads and the odd hamlet, mostly well away from the line and
@@ -266,7 +287,7 @@ glow and clock hands are described at the top of `tools/build_buildings.gd`.
   side widths, how much the valleys wind, floor rise and fall, tree line and cover), plus how
   hard the route planner keeps to the valley floors (`planner_valley_cost`, the Railway's
   `fltValleyCost`). Alpine is the milestone 1 world. Add a type by adding a name and an entry.
-- **Time of day** (`ARR_TIMES`): sun angle, colour and energy, fog colour, ambient energy,
+- **Time of day** (the clock's to begin with; `ARR_TIMES`): sun angle, colour and energy, fog colour, ambient energy,
   exposure and the sky shader's colours. Only these are set; everything else on the Sun and
   the Environment stays as set in the editor.
 
@@ -487,6 +508,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   decks, never running close beside earlier line), and drives a train along it
   (top speed, climbing, braking). Prints cutting and embankment sizes. `-- --km=30 --seed=1
   --verbose --every=500` for a profile along the line.
+- `season_check.gd`: the seasons in order, kept with the journey; day lengths; how often it rains; the
+  same land all year; the season reaching the ground and the models (`-- --seed=3`).
 - `scenery_check.gd`: farmland and buildings for several seeds: same seed, same sites; trees keep
   off fields and buildings; nothing on the track; big stations have their clock tower; every
   building id has a model (`-- --km=12 --seeds=1,2,3 --mountains=1`).

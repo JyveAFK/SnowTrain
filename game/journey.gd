@@ -311,6 +311,7 @@ func _save() -> void:
 	SaveGame.write({
 		"seed": _intSeed,
 		"mountains": GameSettings.intMountainType,
+		"season": GameSettings.enmSeason,
 		"station": intLastStation,
 		"direction": nodTrain.get_direction(),
 		"passengers": arrPassengers.duplicate(true),

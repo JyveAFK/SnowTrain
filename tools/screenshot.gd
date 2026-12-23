@@ -7,6 +7,8 @@ extends SceneTree
 ## "--quick" builds less detail, for a fast look.
 ## "--seed=N", "--mountains=N" and "--time=N" set the world and time of day (GameSettings'
 ## indexes; not saved).
+## "--season=N" (Seasons.Season, 0 winter to 3 autumn), "--hour=N" (on the clock, instead of
+## --time) and "--weather=N" (0 fair to 1 the worst) set those.
 ## "--career=N" gives the train of a career's journey N (Career.ARR_STAGES; not saved).
 ## "--train" renders the train shots instead: "--shot=name:distance:view" for your own, where
 ## distance is metres along the line and view is chase, side, front, above, rails, station
@@ -29,6 +31,8 @@ var arrShots: Array = [
 	["low_valley", Vector3(0, -20, 0), Vector3(-4, 120, 0)],
 ]
 
+var _fltHour := -1.0
+
 
 func _init() -> void:
 	SaveGame.bolEnabled = false # Never touch your saved journey.
@@ -38,6 +42,9 @@ func _init() -> void:
 
 func _run() -> void:
 	GameSettings.setup()
+	GameSettings.intTimeOfDay = 1
+	GameSettings.bolRealTime = false
+	var fltWeather := 0.0
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--seed="):
 			GameSettings.intWorldSeed = int(strArg.trim_prefix("--seed="))
@@ -45,6 +52,13 @@ func _run() -> void:
 			GameSettings.intMountainType = int(strArg.trim_prefix("--mountains="))
 		if strArg.begins_with("--time="):
 			GameSettings.intTimeOfDay = int(strArg.trim_prefix("--time="))
+		if strArg.begins_with("--season="):
+			GameSettings.enmSeason = Seasons.to_season(int(strArg.trim_prefix("--season=")))
+		if strArg.begins_with("--hour="):
+			GameSettings.bolRealTime = true
+			_fltHour = float(strArg.trim_prefix("--hour="))
+		if strArg.begins_with("--weather="):
+			fltWeather = float(strArg.trim_prefix("--weather="))
 		if strArg.begins_with("--career="):
 			Career.setup()
 			Career.bolEnabled = true
@@ -54,6 +68,7 @@ func _run() -> void:
 	var nodLoading := nodScene.get_node_or_null("Loading") as LoadingScreen
 	if nodLoading != null:
 		nodLoading.bolShow = false # Shots of the world, not the loading screen.
+	(nodScene.get_node("Weather") as Weather).fltHold = fltWeather
 	root.add_child(nodScene)
 	var nodTerrain: NoiseTerrain = nodScene.get_node("NoiseTerrain")
 	var nodBuildings: Buildings = nodScene.get_node("Buildings")
@@ -89,6 +104,8 @@ func _run() -> void:
 	root.disable_3d = true
 	for intI: int in 5:
 		await process_frame
+	if _fltHour >= 0.0:
+		(nodScene as SnowTrainMain)._fltHour = _fltHour
 	if bolTrain:
 		await _train_shots(nodScene, arrCustomTrain if not arrCustomTrain.is_empty() else arrTrainShots, strOut)
 		quit()
@@ -113,7 +130,7 @@ func _run() -> void:
 			await process_frame
 		# Nothing is drawn while the ground is built: much faster on a slow machine.
 		root.disable_3d = true
-		while nodTerrain.is_loading() or nodBuildings.is_building():
+		while nodTerrain.is_loading() or nodBuildings.is_building() or (nodScene.get_node("Broadleaf") as Broadleaf).is_building():
 			await process_frame
 		root.disable_3d = false
 		for intI: int in 8:
@@ -210,7 +227,7 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 			await process_frame
 		# Nothing is drawn while the ground is built: much faster on a slow machine.
 		root.disable_3d = true
-		while nodTerrain.is_loading() or nodBuildings.is_building():
+		while nodTerrain.is_loading() or nodBuildings.is_building() or (nodScene.get_node("Broadleaf") as Broadleaf).is_building():
 			await process_frame
 		root.disable_3d = false
 		for intI: int in 8:

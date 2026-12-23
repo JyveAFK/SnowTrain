@@ -116,6 +116,7 @@ func _show_upgrades() -> void:
 	vbxCard.add_child(HSeparator.new())
 	if _bolFinished:
 		vbxCard.add_child(_centred("Journey %d: %s" % [Career.intJourney, Career.stage(Career.intJourney).name], 24))
+		vbxCard.add_child(_centred("The season turns to %s" % Seasons.ARR_NAMES[GameSettings.next_season()].to_lower(), 18))
 		var optMountains := Ui.options(GameSettings.ARR_MOUNTAIN_NAMES, GameSettings.intMountainType, func(intI: int) -> void:
 			GameSettings.intMountainType = intI
 			GameSettings.save_settings())

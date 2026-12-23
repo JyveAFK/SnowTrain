@@ -39,10 +39,10 @@ func _run() -> void:
 
 	# ---- Time of day: each preset at its hour, and a sensible night.
 	for intT: int in GameSettings.ARR_TIMES.size():
-		var dicAt := GameSettings.time_at_hour(GameSettings.ARR_TIME_HOURS[intT])
+		var dicAt := GameSettings.time_at_hour(GameSettings.start_hour(intT))
 		var dicWant: Dictionary = GameSettings.ARR_TIMES[intT]
 		_expect((dicAt.colour as Color).is_equal_approx(dicWant.colour) and absf(float(dicAt.energy) - float(dicWant.energy)) < 0.001,
-			"time of day at %.1f h is the %s preset" % [GameSettings.ARR_TIME_HOURS[intT], GameSettings.ARR_TIME_NAMES[intT].get_slice(":", 0)])
+			"time of day at %.1f h is the %s preset" % [GameSettings.start_hour(intT), GameSettings.ARR_TIME_NAMES[intT].get_slice(":", 0)])
 	_expect(float(GameSettings.time_at_hour(2.0).energy) < 0.3 and float(GameSettings.time_at_hour(23.5).energy) < 0.3, "night is dark")
 	var fltClock := GameSettings.start_hour(GameSettings.INT_TIME_CLOCK)
 	_expect(fltClock >= 0.0 and fltClock < 24.0, "clock time of day reads %.2f h" % fltClock)

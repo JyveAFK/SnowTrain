@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path . -s tools/title_shots.gd [-- --shot=name:mountains:time:work:seconds ...]
 ## mountains and time are GameSettings indexes; work (0 to 1) is how hard the loco works
 ## (the smoke), seconds how long to let the smoke build up. --seed=N sets the seed;
+## --season=N the season (0 winter to 3 autumn);
 ## --options shoots the options card. Does not save the settings.
 
 var arrShots: Array = [
@@ -30,6 +31,8 @@ func _run() -> void:
 			strOut = strArg.trim_prefix("--out=")
 		if strArg.begins_with("--seed="):
 			GameSettings.intWorldSeed = int(strArg.trim_prefix("--seed="))
+		if strArg.begins_with("--season="):
+			GameSettings.enmSeason = Seasons.to_season(int(strArg.trim_prefix("--season=")))
 		if strArg == "--options":
 			bolOptions = true
 		if strArg.begins_with("--shot="):
@@ -40,8 +43,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(strOut)
 	var nodTitle: TitleScene = load("res://game/title.tscn").instantiate()
 	root.add_child(nodTitle)
+	await process_frame # (The title scene makes its train as it gets ready.)
 	var nodSmoke := nodTitle.nodCars.find_child("Smoke", true, false) as EngineSmoke
-	await process_frame
 	var nodMenu := nodTitle.find_child("TitleMenu", true, false) as TitleMenu
 	for arrShot: Array in arrShots:
 		GameSettings.intMountainType = arrShot[1]

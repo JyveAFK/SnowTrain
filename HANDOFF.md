@@ -329,8 +329,6 @@ station" checks fail in the container, before and after this change.
 
 Compromises:
 
-- Two seasons' colours so far (winter, summer). Add spring and autumn to
-  `Farmland.DIC_PALETTES`; trees and snow don't follow the season yet.
 - Hedges are painted on the ground, not raised.
 - No chimney smoke from houses. Station houses keep their own look (no snow or night
   windows of this kind).
@@ -520,11 +518,33 @@ every ground, crossing and station check passes.
 - Low stays at 3: at 2 the skyline seen from the train changes again in up to 10% of
   directions.
 
+## Done (seasons, part 1: colours, weather, daylight, 23 Dec 2026)
+
+- **Owner's rules:** first season from the computer's date, one on at each new journey, no change
+  along the line; daylight by the local clock. Owner is red-green colourblind: tell things apart by
+  brightness as well as hue. Agreed part 2: frozen lakes in winter, seasonal cargo and village decorations.
+- **Which season:** `GameSettings.start_season()` when a new journey starts (career or free),
+  `continue_season()` for a saved one; `last_season` in settings.cfg. Only written for the player's
+  own journey file. With `SaveGame.bolEnabled` false (tools) the season is left alone: winter.
+- **The planner never sees it:** `snow_line` is unchanged; `season_lift` is added in the shader and
+  `snow_line_at()`. So saved lines still load and the line is the same in any season.
+- **Weather** is a box of quads wrapped round the camera in the vertex shader, so speed doesn't thin
+  it and nothing moves from code. The box's x and z divide 4096 m (origin shifts).
+- **Broadleaf trees** stand where `tree_moisture()` is just under the conifers' 0.46. The crown colour
+  is the instance colour, not custom data (see the Compatibility renderer note above).
+- **Day length:** `_day_pins()` stretches the clock over the one set of looks; a preset picked with
+  real time on starts at the clock hour that looks like it.
+- Time of day and real time are saved under new names, so everyone starts on the clock once.
+- `title_shots.gd` crashed since the career (it held the old engine's smoke): fixed.
+- Not checked: frame rate on a real graphics card, an actual web export (the Compatibility renderer
+  was tried on the desktop build: weather and broadleaf trees draw, conifers still show that
+  renderer's known stray colours in the software renderer here).
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
   is under 0.43 when a world has no `tree_moisture()` of its own; the clumps here come from it.
-- Trees use one model everywhere (snow-laden), also below the snow line.
+- Conifers use one model everywhere (snow-laden in winter), also below the snow line.
 - The [ / ] snow line keys only move the ground colour; trees keep to `tree_line`.
 - Tested here with Godot 4.8-stable on a software renderer (lavapipe), so frame rates in
   the shots mean nothing; the first full build takes about 2.5 minutes there.
