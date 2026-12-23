@@ -47,7 +47,12 @@ signal stage_started(step: int, total: int, title: String)
 @export_range(1.0, 30.0) var main_thread_budget_ms: float = 5.0
 
 @export_group("Streaming")
-## Cells built at the same time. 0 = pick from the processor count.
+## The frame rate to protect while cells build. When frames come late, fewer cells are built at
+## once and finished ones are added less often; it speeds up again when there is room. The big
+## cells always come first, so only detail arrives later. OFF = always build at full speed.
+## This does not cap the frame rate: for a steady 30, also set Engine.max_fps to 30.
+@export_enum("Off:0", "30 fps:30", "60 fps:60") var target_fps: int = 60
+## Most cells built at the same time. 0 = pick from the processor count.
 @export var max_jobs: int = 0
 ## Finished cells added to the scene per frame.
 @export_range(1, 32) var cells_per_frame: int = 6
@@ -81,6 +86,14 @@ signal stage_started(step: int, total: int, title: String)
 ## them, quickly), after the big cells; the ground under and ahead of you then sharpens
 ## stand-in by stand-in, nearest first, and works outwards. 0 = no stand-ins.
 @export_range(0, 4) var stand_in_levels: int = 1
+
+@export_group("Swapping cells")
+## How new ground takes over from old when a cell splits or merges. INSTANT: in one step.
+## FADE: the old dissolves into the new. EASE: the old shape moves smoothly into the new one.
+## EASE makes cells a little slower to build. Set it before the terrain starts.
+@export var swap_style: SwapStyle = SwapStyle.INSTANT
+## How long a FADE or EASE takes, in seconds.
+@export_range(0.05, 2.0) var swap_seconds: float = 0.5
 
 @export_group("Water")
 @export var water: bool = true
@@ -146,6 +159,7 @@ signal stage_started(step: int, total: int, title: String)
 enum Profile { AUTO, FULL, LIGHT }
 enum ImpostorLayout { OFF, FULL_QUAD, TIGHT_QUAD, BANDS, TRIANGLES }
 enum TreePreset { CONIFER, PALM, BROADLEAF, TALL_PINE }
+enum SwapStyle { INSTANT, FADE, EASE }
 enum TreeDraw { MODELS_THEN_CARDS, MODELS_ONLY, CARDS_ONLY }
 
 const _SHADERS: String = "res://addons/noise_terrain/shaders/"
@@ -167,6 +181,14 @@ var _view_at: Array = [Vector3.ZERO, Vector3.ZERO] # Camera position and directi
 var _running: Dictionary = {} # Cells handed to the builders and not collected yet.
 var _handoff: Array[Vector3i] = [] # The ones no builder has picked up yet, most urgent first (_mutex).
 var _tasks: Array[int] = [] # WorkerThreadPool ids of the builders at work.
+var _builders: int = 0 # Builders at work and how many may be: the extra ones stop after their cell (_mutex).
+var _builders_allowed: int = 1
+var _pacer: NoiseTerrainPacer = NoiseTerrainPacer.new()
+var _frame_at: int = 0 # When the last frame started, in microseconds.
+var _was_building: bool = false
+var _outline_built: bool = false # Every big cell of the first build is in: pacing starts.
+var _display_fps: float = 0.0
+var _round_wait: int = 0 # Frames until finished cells are added again.
 var _results: Array = []
 var _mutex: Mutex = Mutex.new()
 var _indices: PackedInt32Array = PackedInt32Array()
@@ -181,6 +203,7 @@ var _batch_logged: int = -1
 var _tree_model: Mesh
 var _tree_card: Mesh
 var _tree_quick_skip: bool = true # Skip dry tree squares by their centre (not with your own tree_moisture()).
+var _tree_stride: int = 16 # Floats per tree in the tree buffer: transform, then custom data.
 var _tree_ground: Dictionary = {} # Ground colours read from the tree (ImpostorTestTrees.ground_colours()).
 var _tree_card_material: ShaderMaterial
 var _tree_impostor: TreeImpostor
@@ -191,6 +214,7 @@ var _tree_top_level: int = 0 # The tree level those cells hold (_tree_top_lod + 
 var _tree_fade: Dictionary = {} # Distances shared with the tree shaders; see _setup_tree_fades().
 var _lod_altitude: float = 0.0
 var _clock: float = 0.0 # Seconds, shared with the tree shaders for fade-ins.
+var _swap: NoiseTerrainSwap = NoiseTerrainSwap.new()
 var _closing: bool = false
 ## The start-up stage under way (1 to 3, as in stage_started; 0 before it starts) and its
 ## name, for a loading screen that connects after it was sent.
@@ -209,10 +233,17 @@ func _ready() -> void:
 		tree_detail_boost = 0
 	if use_threads and (OS.has_feature("nothreads") or (OS.has_feature("web") and not OS.has_feature("threads"))):
 		use_threads = false
+	if is_compatibility_renderer():
+		# Godot 4.8's Compatibility renderer leaves stray data in the instance colours of a MultiMesh
+		# that has custom data but no colours, and multiplies vertex colours by it (rainbow trees).
+		# So each tree gets a white colour there, between its transform and custom data.
+		_tree_stride = 20
 	print("[NoiseTerrain] renderer: %s, profile: %s, cell building: %s" % [
 		"Compatibility" if is_compatibility_renderer() else "Forward+ / Mobile",
 		"light" if light else "full",
 		"worker threads" if use_threads else "main thread, %.0f ms per frame" % main_thread_budget_ms])
+	_swap.style = swap_style
+	_swap.seconds = swap_seconds
 	print("[NoiseTerrain] stage 1/3: preparing noise, curves and override cells")
 	await _begin_stage(1, "Preparing the terrain")
 	await settings.prepare()
@@ -358,12 +389,29 @@ func get_pending_count() -> int:
 	return _queue.size() + _running.size()
 
 
+## How many cells may be built at the same time right now (see target_fps), and at most.
+func get_builder_count() -> int:
+	return _pacer.builders(get_max_builders())
+
+
+func get_max_builders() -> int:
+	if not use_threads:
+		return 1
+	return max_jobs if max_jobs > 0 else clampi(OS.get_processor_count() - 2, 1, 6)
+
+
+## Frames that came late for target_fps while cells were building, since start-up.
+func get_late_frame_count() -> int:
+	return _pacer.late_frames
+
+
 # ---------------------------------------------------------------- per frame
 
 func _process(delta: float) -> void:
 	if not _started:
 		return
 	_clock += delta
+	_pace()
 	var follow: Node3D = target if target != null else get_viewport().get_camera_3d()
 	if follow == null:
 		return
@@ -376,16 +424,52 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("lod_center", p)
 		m.set_shader_parameter("lod_altitude", _lod_altitude)
 		m.set_shader_parameter("tree_clock", _clock)
+		m.set_shader_parameter("swap_clock", _clock)
 	var smallest: float = settings.cell_size / float(1 << max_lod)
 	if p.distance_to(_last_select) > smallest * 0.35:
 		_last_select = p
+		# Add finished cells first: _select() then works out what to show once for both.
+		_collect(false)
 		_select(p.x + _origin_x, p.y, p.z + _origin_z)
-	elif _queue.size() > 1 and _view_turned():
-		_sort_queue()
-	_start_jobs()
-	_collect()
+		_start_jobs()
+	else:
+		if _queue.size() > 1 and _view_turned():
+			_sort_queue()
+		_start_jobs()
+		_collect(true)
+	_swap.tick(_clock)
+	if _swap.is_due(_clock):
+		_resolve()
 	if _water_node != null:
 		_water_node.position = Vector3(snappedf(p.x, 64.0), settings.sea_level, snappedf(p.z, 64.0))
+
+
+## Measures the last frame and sets how hard to work in this one (see NoiseTerrainPacer).
+func _pace() -> void:
+	# The real clock: delta is smoothed by Godot, which hides late frames.
+	var now: int = Time.get_ticks_usec()
+	var frame_ms: float = float(now - _frame_at) / 1000.0
+	var first: bool = _frame_at == 0
+	_frame_at = now
+	_pacer.target_fps = target_fps
+	if first or Engine.get_process_frames() % 120 == 0:
+		_display_fps = _find_display_fps()
+	# The first big cells go at full speed: there is nothing to look at until they are in.
+	if not _outline_built:
+		_outline_built = not _base.is_empty() and _nodes.has_all(_base.keys())
+	elif not first:
+		_pacer.update(frame_ms, _was_building, _display_fps)
+	_was_building = is_loading()
+
+
+## The most frames per second the frame cap and the screen allow (0 = no limit).
+func _find_display_fps() -> float:
+	var most: float = float(Engine.max_fps)
+	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+		var screen: float = DisplayServer.screen_get_refresh_rate()
+		if screen > 0.0:
+			most = minf(most, screen) if most > 0.0 else screen
+	return most
 
 
 func _shift_origin(follow: Node3D) -> void:
@@ -400,6 +484,7 @@ func _shift_origin(follow: Node3D) -> void:
 		_nodes[key].position -= offset
 	for key: Vector3i in _cache:
 		_cache[key].position -= offset
+	_swap.shift(offset)
 	if move_target_on_shift:
 		follow.global_position -= offset
 	_last_select -= offset
@@ -666,7 +751,8 @@ func _resolve() -> void:
 			while k.x > 0:
 				k = _parent(k)
 				if _desired.has(k):
-					keep = not _nodes.has(k) # Merging: the bigger cell is not ready.
+					# Merging: the bigger cell is not ready, or this one is still easing into it.
+					keep = not _nodes.has(k) or (_nodes[key].visible and _swap.holds_merge(k, _clock))
 					break
 		if keep:
 			kept[key] = true # Stays as it is: shown, or hidden under an older cell that is also kept.
@@ -724,7 +810,7 @@ func _resolve() -> void:
 
 	for key: Vector3i in _desired:
 		if _nodes.has(key):
-			var show: bool = true
+			var show: bool = not _swap.is_held(key)
 			var k: Vector3i = key
 			while k.x > 0:
 				k = _parent(k)
@@ -732,7 +818,9 @@ func _resolve() -> void:
 					show = false
 					break
 			_nodes[key].visible = show
-	_update_edge_drops()
+	if swap_style != SwapStyle.EASE: # Easing moves the edges itself.
+		_update_edge_drops()
+	_swap.update(_nodes, _clock)
 	_start_fresh_fades()
 
 
@@ -783,6 +871,8 @@ static func _root_of(key: Vector3i) -> Vector3i:
 func _start_jobs() -> void:
 	if not use_threads:
 		# No threads: build here, most urgent first, until this frame's time budget is spent.
+		if _round_wait > 0:
+			return # Easing off: _collect() counts the frames down.
 		var start: int = Time.get_ticks_usec()
 		while not _queue.is_empty():
 			var key: Vector3i = _queue.pop_back()
@@ -791,7 +881,7 @@ func _start_jobs() -> void:
 			if float(Time.get_ticks_usec() - start) >= main_thread_budget_ms * 1000.0:
 				break
 		return
-	var limit: int = max_jobs if max_jobs > 0 else clampi(OS.get_processor_count() - 2, 1, 6)
+	var limit: int = get_builder_count()
 	for i: int in range(_tasks.size() - 1, -1, -1):
 		if WorkerThreadPool.is_task_completed(_tasks[i]):
 			WorkerThreadPool.wait_for_task_completion(_tasks[i])
@@ -799,11 +889,13 @@ func _start_jobs() -> void:
 	# Keep one spare cell per builder, so a builder that finishes goes straight on to the next
 	# instead of idling until the next frame. No more than that: the queue is re-sorted as you move.
 	_mutex.lock()
+	_builders_allowed = limit
 	while _handoff.size() < limit and not _queue.is_empty():
 		var key: Vector3i = _queue.pop_back()
 		_running[key] = true
 		_handoff.append(key)
 	var wanted: int = mini(limit, _tasks.size() + _handoff.size())
+	_builders += maxi(wanted - _tasks.size(), 0)
 	_mutex.unlock()
 	# High priority: Godot only lets low-priority tasks use 30% of its worker threads (one
 	# thread on a 4-core machine, two on 8), whatever max_jobs says. The limit above is what
@@ -812,19 +904,27 @@ func _start_jobs() -> void:
 		_tasks.append(WorkerThreadPool.add_task(_build_waiting, true, "NoiseTerrain cells"))
 
 
-## One builder, on a worker thread: builds the handed-over cells until there are none left.
+## One builder, on a worker thread: builds the handed-over cells until there are none left, or
+## until there are more builders than allowed.
 func _build_waiting() -> void:
 	while not _closing:
 		_mutex.lock()
-		var waiting: bool = not _handoff.is_empty()
+		var waiting: bool = not _handoff.is_empty() and _builders <= _builders_allowed
 		var key: Vector3i = _handoff.pop_front() if waiting else Vector3i.ZERO
+		if not waiting:
+			_builders -= 1
 		_mutex.unlock()
 		if not waiting:
 			return
 		_build(key)
 
 
-func _collect() -> void:
+## Adds finished cells to the scene. show_now = false leaves what is shown to a _select() that
+## follows in the same frame.
+func _collect(show_now: bool) -> void:
+	if _round_wait > 0:
+		_round_wait -= 1
+		return
 	_mutex.lock()
 	var take: int = mini(cells_per_frame, _results.size())
 	var ready: Array = _results.slice(0, take)
@@ -832,6 +932,7 @@ func _collect() -> void:
 	_mutex.unlock()
 	if ready.is_empty():
 		return
+	_round_wait = _pacer.frames_per_round() - 1
 	for r: Dictionary in ready:
 		var key: Vector3i = r.key
 		_running.erase(key)
@@ -842,8 +943,9 @@ func _collect() -> void:
 		_add_cell(r)
 		if not (_desired.has(key) or _base.has(key) or _stand_ins.has(key)):
 			_retire(key) # Arrived after it stopped being wanted: keep it for later.
-	_resolve()
-	_trim_cache(_select_at.x, _select_at.y, _select_at.z)
+	if show_now:
+		_resolve()
+		_trim_cache(_select_at.x, _select_at.y, _select_at.z)
 	_report()
 
 
@@ -876,7 +978,8 @@ func _add_cell(r: Dictionary) -> void:
 	# Estimated GPU memory: vertex (position, normal, colour, edge stitching), 16-bit indices, tree instances
 	# (cards everywhere, models as well in close cells).
 	var trees_bytes: int = r.tree_count * 64 * (2 if _cell_has_models(r.size) else 1)
-	cell.set_meta("bytes", r.vertex_count * 44 + _indices.size() * 2 + trees_bytes)
+	var vertex_bytes: int = 60 if swap_style == SwapStyle.EASE else 44
+	cell.set_meta("bytes", r.vertex_count * vertex_bytes + _indices.size() * 2 + trees_bytes)
 	add_child(cell)
 	_nodes[r.key] = cell
 
@@ -911,6 +1014,7 @@ func _fresh_rank(key: Vector3i) -> float:
 func _tree_instance(r: Dictionary, mesh: Mesh, material: Material, shadows: bool) -> MultiMeshInstance3D:
 	var multi: MultiMesh = MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = _tree_stride == 20 # Set in _ready().
 	multi.use_custom_data = true
 	multi.mesh = mesh
 	multi.instance_count = r.tree_count
@@ -1038,9 +1142,13 @@ func _build(key: Vector3i) -> void:
 	arrays[Mesh.ARRAY_TEX_UV] = edge_id
 	arrays[Mesh.ARRAY_CUSTOM0] = edge_shift
 	arrays[Mesh.ARRAY_INDEX] = _indices
+	var format: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if swap_style == SwapStyle.EASE:
+		arrays[Mesh.ARRAY_CUSTOM1] = _coarser_shapes(s, key, heights, vertices, colours, edge_shift)
+		arrays[Mesh.ARRAY_CUSTOM0] = edge_shift
+		format |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
-			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	mesh.surface_set_material(0, terrain_material)
 	mesh.custom_aabb = AABB(Vector3(0.0, low - skirt, 0.0), Vector3(size, high - low + skirt + tree_height * 4.0, size))
 
@@ -1061,7 +1169,7 @@ func _build(key: Vector3i) -> void:
 		var t: int = tree_grid << (tree_level - key.x)
 		var fine_size: float = s.cell_size / float(1 << max_lod) / float(tree_grid)
 		var square: float = s.cell_size / float(1 << tree_level) / float(tree_grid)
-		tree_buffer.resize(t * t * 16)
+		tree_buffer.resize(t * t * _tree_stride)
 		for tj: int in t:
 			for ti: int in t:
 				var gx: int = key.y * t + ti
@@ -1128,7 +1236,7 @@ func _build(key: Vector3i) -> void:
 				var angle: float = TAU * _hash(fx, fz, 16)
 				var cs: float = cos(angle) * scale
 				var sn: float = sin(angle) * scale
-				var b: int = tree_count * 16
+				var b: int = tree_count * _tree_stride
 				tree_buffer[b] = cs
 				tree_buffer[b + 1] = 0.0
 				tree_buffer[b + 2] = sn
@@ -1141,12 +1249,21 @@ func _build(key: Vector3i) -> void:
 				tree_buffer[b + 9] = 0.0
 				tree_buffer[b + 10] = cs
 				tree_buffer[b + 11] = wz - oz
-				tree_buffer[b + 12] = rank
-				tree_buffer[b + 13] = _hash(fx, fz, 17) # Tint.
-				tree_buffer[b + 14] = 0.0
-				tree_buffer[b + 15] = 0.0
+				if _tree_stride == 20: # White, see _ready().
+					for i: int in range(12, 16):
+						tree_buffer[b + i] = 1.0
+				var custom: int = b + _tree_stride - 4 # Custom data comes last.
+				tree_buffer[custom] = rank
+				tree_buffer[custom + 1] = _hash(fx, fz, 17) # Tint.
+				tree_buffer[custom + 2] = 0.0
+				tree_buffer[custom + 3] = 0.0
+				if swap_style == SwapStyle.EASE: # How far to move to sit on coarser ground.
+					for d: int in range(1, mini(key.x, 2) + 1):
+						tree_buffer[custom + 1 + d] = _coarse_ground(heights, gw, n, d, u, w) - h
+					if key.x == 1:
+						tree_buffer[custom + 3] = tree_buffer[custom + 2]
 				tree_count += 1
-		tree_buffer.resize(tree_count * 16)
+		tree_buffer.resize(tree_count * _tree_stride)
 
 	var result: Dictionary = {
 		"key": key, "mesh": mesh, "x": ox, "z": oz, "size": size,
@@ -1155,6 +1272,100 @@ func _build(key: Vector3i) -> void:
 	_mutex.lock()
 	_results.append(result)
 	_mutex.unlock()
+
+
+## For swap_style EASE, worked out on a worker thread: how the ground of the cells 1 to 4 levels
+## coarser looks at each point of this one. Puts how far each point moves to lie on it in `moves`
+## (the same as is there already for the edges) and returns its normal and forest cover, packed.
+func _coarser_shapes(s: NoiseTerrainSettings, key: Vector3i, heights: PackedFloat32Array, vertices: PackedVector3Array, colours: PackedColorArray, moves: PackedFloat32Array) -> PackedFloat32Array:
+	var n: int = cell_resolution
+	var vw: int = n + 1
+	var gw: int = n + 3
+	var size: float = s.cell_size / float(1 << key.x)
+	var step: float = size / float(n)
+	var ox: float = float(key.y) * size
+	var oz: float = float(key.z) * size
+	var looks: PackedFloat32Array = PackedFloat32Array()
+	looks.resize(vertices.size() * 4)
+	for d: int in range(1, mini(key.x, _MAX_EDGE_DROP) + 1):
+		var m: int = 1 << d
+		if n % m != 0:
+			break # The coarser cell's points do not line up with this one's: no easing from there.
+		# The coarser cell's points inside this cell: normal and forest cover as it has them.
+		var cn: int = floori(float(n) / float(m))
+		var cw: int = cn + 1
+		var look: PackedVector4Array = PackedVector4Array()
+		look.resize(cw * cw)
+		for cj: int in cw:
+			for ci: int in cw:
+				var i: int = ci * m
+				var j: int = cj * m
+				var x: float = ox + float(i) * step
+				var z: float = oz + float(j) * step
+				var g: int = (j + 1) * gw + i + 1
+				var reach: float = float(m) * step
+				var left: float = heights[g - m] if ci > 0 else s.height(x - reach, z)
+				var right: float = heights[g + m] if ci < cn else s.height(x + reach, z)
+				var back: float = heights[g - m * gw] if cj > 0 else s.height(x, z - reach)
+				var front: float = heights[g + m * gw] if cj < cn else s.height(x, z + reach)
+				var normal: Vector3 = Vector3(left - right, 2.0 * reach, back - front).normalized()
+				look[cj * cw + ci] = Vector4(normal.x, normal.y, normal.z, forest_cover(s, colours[j * vw + i].r, heights[g], normal.y))
+		# Each square of the coarser cell in turn. This is the slow part, so it calls no functions
+		# and steps along each row by adding.
+		var part: float = 1.0 / float(m)
+		for cj: int in cn:
+			var rows: int = m if cj < cn - 1 else m + 1 # The last square takes the far edge too.
+			for ci: int in cn:
+				var columns: int = m if ci < cn - 1 else m + 1
+				var c: int = cj * cw + ci
+				var g: int = (cj * m + 1) * gw + ci * m + 1
+				var look_00: Vector4 = look[c]
+				var look_10: Vector4 = look[c + 1]
+				var look_01: Vector4 = look[c + cw]
+				var look_11: Vector4 = look[c + cw + 1]
+				var h_00: float = heights[g]
+				var h_10: float = heights[g + m]
+				var h_01: float = heights[g + m * gw]
+				var h_11: float = heights[g + m * gw + m]
+				for r: int in rows:
+					var tz: float = float(r) * part
+					var v: int = (cj * m + r) * vw + ci * m
+					# The two triangles of a square, split the way _make_indices() does.
+					var here: Vector4 = look_00 + (look_01 - look_00) * tz
+					var along: Vector4 = (look_10 - look_00) * part
+					var ground: float = h_00 + (h_01 - h_00) * tz
+					var climb: float = (h_10 - h_00) * part
+					for q: int in columns:
+						if q == m - r: # Over the diagonal, into the second triangle.
+							along = (look_11 - look_01) * part
+							climb = (h_11 - h_01) * part
+						# Normal (x, z) and forest cover, 8 bits each in one float (which holds 24
+						# exactly). Unpacked by shape_look() in terrain.gdshader.
+						var f: float = 127.0 / sqrt(here.x * here.x + here.y * here.y + here.z * here.z)
+						looks[v * 4 + d - 1] = float(int(here.x * f + 127.5) * 65536 + int(here.z * f + 127.5) * 256 + int(here.w * 255.0 + 0.5))
+						moves[v * 4 + d - 1] = ground - vertices[v].y
+						here += along
+						ground += climb
+						v += 1
+	for e: int in 4: # The skirts look like the edge above them.
+		for k: int in vw:
+			var src: int = _edge_vertex(e, k, n)
+			for d: int in 4:
+				looks[(vw * vw + e * vw + k) * 4 + d] = looks[src * 4 + d]
+	return looks
+
+
+## Ground height of the cell d levels coarser at (u, w), counted in this cell's squares.
+static func _coarse_ground(heights: PackedFloat32Array, gw: int, n: int, d: int, u: float, w: float) -> float:
+	var m: int = 1 << d
+	if n % m != 0:
+		m = 1
+	var i: int = clampi(floori(u / float(m)) * m, 0, n - m)
+	var j: int = clampi(floori(w / float(m)) * m, 0, n - m)
+	var g: int = (j + 1) * gw + i + 1
+	var tx: float = (u - float(i)) / float(m)
+	var tz: float = (w - float(j)) / float(m)
+	return lerpf(lerpf(heights[g], heights[g + m], tx), lerpf(heights[g + m * gw], heights[g + m * gw + m], tx), tz)
 
 
 ## Vertex index of point k along edge e (0: z = 0, 1: z = size, 2: x = 0, 3: x = size).
@@ -1236,6 +1447,11 @@ func _make_materials() -> void:
 	if terrain_material == null:
 		terrain_material = ShaderMaterial.new()
 		terrain_material.shader = load(_SHADERS + "terrain.gdshader")
+		if swap_style == SwapStyle.FADE:
+			# Dissolving needs `discard`, which slows all ground drawing, so only this style has it.
+			var fading: Shader = Shader.new()
+			fading.code = terrain_material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define SWAP_FADE").replace('#include "', '#include "' + _SHADERS)
+			terrain_material.shader = fading
 	terrain_material.set_shader_parameter("detail_noise", grey)
 	terrain_material.set_shader_parameter("detail_normal", bumps)
 	terrain_material.set_shader_parameter("sea_level", settings.sea_level)
@@ -1304,6 +1520,7 @@ func _setup_tree_fades() -> void:
 		m.set_shader_parameter("far_fade_start", _tree_fade.far_start)
 		m.set_shader_parameter("far_fade_end", _tree_fade.far_end)
 		m.set_shader_parameter("grow_rate", tree_grow_rate)
+		m.set_shader_parameter("swap_seconds", swap_seconds)
 	# Far forest painted on the ground matches the trees too, unless the material has its own colour.
 	if _tree_ground.has("canopy") and terrain_material.get_shader_parameter("forest_color") == null:
 		terrain_material.set_shader_parameter("forest_color", _tree_ground.canopy)
