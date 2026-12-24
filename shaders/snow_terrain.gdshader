@@ -143,9 +143,10 @@ varying vec3 world_pos;
 varying vec3 world_normal;
 varying float sun_shade;
 
-// How many levels coarser the shown cell across each edge is; set per cell by NoiseTerrain
-// (see terrain.gdshader in the addon).
-instance uniform vec4 edge_drop = vec4(0.0);
+// How many levels coarser the shown cell across each edge is, 4 bits for every eighth of an edge;
+// set per cell by NoiseTerrain (see terrain.gdshader in the addon, whose vertex() this follows
+// without the easing: keep swap_style at INSTANT).
+instance uniform ivec4 edge_drop = ivec4(0);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -288,10 +289,19 @@ float tri_noise(vec3 p, vec3 n, float scale) {
 }
 
 void vertex() {
-	int edge = int(UV.x + 0.5);
+	// UV.x: which edge the point is on (1 to 4) and how far along it, or which corner it is (5 to 8).
+	int edge = int(UV.x);
 	if (edge > 0) {
-		float d = edge == 1 ? edge_drop.x : (edge == 2 ? edge_drop.y : (edge == 3 ? edge_drop.z : edge_drop.w));
-		VERTEX.y += d < 0.5 ? 0.0 : (d < 1.5 ? CUSTOM0.x : (d < 2.5 ? CUSTOM0.y : (d < 3.5 ? CUSTOM0.z : CUSTOM0.w)));
+		int drop;
+		if (edge > 4) { // A corner has two edges: the coarser one counts.
+			int row = (edge - 5) & 1;
+			int column = (edge - 5) >> 1;
+			drop = max((edge_drop[row] >> (column * 28)) & 15, (edge_drop[2 + column] >> (row * 28)) & 15);
+		} else {
+			int part = min(int(fract(UV.x) / 0.875 * 8.0 + 0.01), 7);
+			drop = (edge_drop[edge - 1] >> (part * 4)) & 15;
+		}
+		VERTEX.y += drop > 4 ? CUSTOM2[drop - 5] : (drop > 0 ? CUSTOM0[drop - 1] : 0.0);
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
