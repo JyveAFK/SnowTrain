@@ -569,6 +569,23 @@ every ground, crossing and station check passes.
 - `junction_check` needs about 5 minutes or more in real time; with `--fixed-fps` it fails, before and after.
 - Not checked: a real graphics card, an actual web export.
 
+## Done (trees sooner while land is built, 24 Dec 2026)
+
+- **NoisyTerrain updated** (its PR 23), copied unchanged: a big bare cell gives way piece by piece and cells
+  with trees are built first, so near trees no longer wait for everything inside a big cell.
+- **`snow_terrain.gdshader` has to follow the addon's edge stitching.** `edge_drop` is now an `ivec4` (4 bits for
+  every eighth of an edge), `UV.x` also says how far along the edge a point is, and `CUSTOM2` holds the moves for 5
+  to 8 levels. When the addon's `terrain.gdshader` changes its `vertex()`, change ours too. We leave out the easing,
+  so `swap_style` stays at INSTANT.
+- Measured in our mountains, headless, 2 builders, one run each: 90% of the land up to 2 km ahead could show trees
+  after 4.2 s (6.3 before) at the start, 4.3 s (6.5) after a jump to new land.
+- Gaps: rendered in Compatibility over magenta with the skirts taken out, 6 views at each of 5 moments while loading:
+  none. With the old shader code there were up to 708 pixels of them.
+- Checks: all pass but `frame_time_check`, `journey_check` and `junction_check`, which depend on how busy the
+  machine is and fail the same way before this change. The last two also passed with it on a quieter machine.
+  Railway frames over 8 ms, three 30 s runs each: 8, 8, 4 before; 5, 15, 6 after.
+- Not checked: a real graphics card, an actual web export.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
