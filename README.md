@@ -199,7 +199,7 @@ missed station), and whenever it is helping you stop or find a way on; between s
 slim line with the next stop. The route map names who is aboard for where only while standing.
 
 **Version:** the title screen shows it, bottom right of the card: the number of the pull request
-the game was built from (`config/version` in `project.godot`; each pull request sets its own).
+the game was built from (`config/version` in `project.godot`, set by hand).
 
 **Dials:** over the two levers in the bottom corners, on the throttle a speed dial (0 to 100
 km/h, a red mark at the train's top speed, the lever's power or braking as a coloured arc) and
