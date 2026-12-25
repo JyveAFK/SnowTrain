@@ -96,7 +96,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
-| The version on the title screen | `config/version` in `project.godot` (the PR's number), `title_menu.gd` | `title_shots` |
+| The version on the title screen | `config/version` in `project.godot` (Jyve sets it by hand), `title_menu.gd` | `title_shots` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
 | Fields | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
 | Seasonal parcels, decorations | `season_props.gd` (`DIC_CARGO`, `DIC_DECOR`), `career.gd` (`DIC_CARGO_VALUE`), `folk.gd` (`DIC_WHY`), `tools/build_decor.gd` | `season_check` |

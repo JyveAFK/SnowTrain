@@ -502,7 +502,7 @@ every ground, crossing and station check passes.
 - **Card:** `JourneyPanel` is slim between stations (`_wants_slim()`); `_bolHelping` keeps it open.
 - **Key hints:** `KeyHints`, one per key, gone once used; a new HUD key should use it too.
 - **Read-out:** off to begin with, under a new settings name so older settings start off too.
-- **Version:** `config/version` is the PR's number. Every PR sets its own.
+- **Version:** Jyve sets `config/version` by hand. PRs leave it alone.
 
 ## Done (shorter terrain view, 22 Dec 2026)
 
