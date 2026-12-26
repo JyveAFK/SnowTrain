@@ -61,6 +61,7 @@ fog_sky_affect = 0.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ground"]
 shader = ExtResource("3_snowground")
+shader_parameter/tree_shade_color = Color(0.45, 0.52, 0.62, 1)
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_ballast"]
 noise_type = 2
@@ -115,13 +116,14 @@ transform = Transform3D(0.8660254, 0.25, -0.4330127, 0, 0.8660254, 0.5, 0.5, -0.
 light_color = Color(1, 0.95, 0.86, 1)
 light_energy = 1.25
 shadow_enabled = true
-directional_shadow_max_distance = 600.0
+directional_shadow_max_distance = 300.0
 
 [node name="NoiseTerrain" type="Node3D" parent="."]
 script = ExtResource("1_terrain")
 settings = ExtResource("2_mountains")
 water = false
 tree_mesh = ExtResource("4_tree")
+tree_variety = 0.0
 forest_floor_color = Color(0.66, 0.72, 0.8, 1)
 terrain_material = SubResource("ShaderMaterial_ground")
 

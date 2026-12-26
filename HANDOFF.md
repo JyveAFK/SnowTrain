@@ -595,7 +595,7 @@ every ground, crossing and station check passes.
 - **Short lines:** `Journey._keep_near()` could send loads past the last station (to avoid a dead-end
   siding behind); it now picks the nearest open station back. `waiting_at()` knows the line's length
   before it is laid to its end, and `_mend_destinations()` repairs journeys already saved.
-- **Sun shadows** reach 600 m, not 1500 m (`main.tscn`). Pictures from the chase camera, at the start in
+- **Sun shadows** reach 600 m, not 1500 m (`main.tscn`; 300 m since the next update, below). Pictures from the chase camera, at the start in
   midday sun and at 5.2 km in golden hour, look all but the same. About 16% less frame time on a software renderer.
 - **ModelOverride** (its PR of the same day): what it found is remembered while the game runs. A model
   added while the game runs needs `ModelOverride.reload()`.
@@ -603,6 +603,28 @@ every ground, crossing and station check passes.
   `load_file()` falls back to the new one. The journey and the career both use them.
 - **Cab levers:** `CabModelView` draws only for a few frames after something changes, unless your own
   model has an animation or particles.
+- Not checked: a real graphics card, an actual web export.
+
+## Done (NoisyTerrain update: far trees, 26 Dec 2026)
+
+`addons/noise_terrain` is NoisyTerrain main at f673272 (its PR 43), copied unchanged. Jyve picked four things from it:
+
+- **Far trees lit from the right side.** The flat pictures of trees were lit without each tree's own turn, so there
+  was a line where the models end.
+- **Even thinning:** trees go one by one with distance, not in rings.
+- **Tree pictures kept on disk** (`user://noise_terrain_cache`, one set for each season's tree). Here, with software
+  rendering, 5.2 s to make them became 0.04 s from the second start on.
+- **Shade under far trees,** painted on the ground where the sun's real shadows end. `snow_terrain.gdshader` reads it
+  from `UV.y` and `UV2.y`, as the addon's `terrain.gdshader` does. `tree_shade_color` on the ground material is
+  blue-grey, not the addon's brown, to suit snow. It hugs the trees; it is not a long shadow away from the sun.
+
+With that, the sun's shadows reach 300 m, not 600 m. Same view, only the distance and the shade changed: a frame took 8% less
+time over winter woods and 39% less in summer hills (software renderer, 5 frames each, so rough).
+
+- `tree_variety` is 0 in `main.tscn`: the addon's default of 1 tints whole trees, the snow on them too.
+- Left out: farm fields (we have `Farmland`), detailed ground (120 to 545 MB, mostly under snow), `kept_cells` (our
+  ground depends on the line laid), long fake shadows and mixed trees. All are off by default in the addon.
+- The edge stitching in the addon's `vertex()` did not change this time.
 - Not checked: a real graphics card, an actual web export.
 
 ## Notes

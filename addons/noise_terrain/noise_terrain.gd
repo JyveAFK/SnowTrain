@@ -40,6 +40,9 @@ signal stage_started(step: int, total: int, title: String)
 @export_range(1, 12) var light_view_cells: int = 3
 @export_range(8, 128) var light_cell_resolution: int = 32
 @export_range(4, 64) var light_tree_grid: int = 14
+## LIGHT profile: keep the detailed ground (`surface`), with less memory, fewer samples and fewer tiles a frame
+## (NoiseTerrainSurface.get_light()). Off = plain ground there.
+@export var light_surface: bool = true
 ## Build cells on worker threads. Switched off by itself where threads are not available
 ## (web exports without thread support); cells are then built on the main thread within the budget below.
 @export var use_threads: bool = true
@@ -114,8 +117,14 @@ signal stage_started(step: int, total: int, title: String)
 ## Its materials are used (StandardMaterial3D colour, texture, vertex colours, roughness,
 ## UV scale, alpha scissor), and distant cards are baked from it at start-up.
 @export var tree_mesh: Mesh
+## More kinds of tree in the same woods, such as small trees and shrubs under the tall ones. Empty = one kind.
+## Set it before the terrain starts.
+@export var tree_mix: Array[NoiseTerrainTree] = []
 ## Bake the distant tree cards from the tree model (needs a display). Off = drawn conifer shape.
 @export var bake_tree_cards: bool = true
+## Keep the baked cards and impostors on disk (user://noise_terrain_cache) and load them at the next start
+## when neither the trees nor the bake settings have changed. Off = bake at every start.
+@export var cache_tree_bakes: bool = true
 ## Pushes the tree thinning further out: mid-distance cells hold the trees of cells this
 ## many levels finer. 1 = twice as far before trees thin (about 4x the trees in mid-range
 ## cells, more building work); 0 = thin as soon as the cells allow. The LIGHT profile uses 0.
@@ -126,6 +135,65 @@ signal stage_started(step: int, total: int, title: String)
 @export var forest_floor_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## How much distant trees grow to make up for being fewer (0 = all the same size).
 @export_range(0.0, 1.0) var tree_grow_rate: float = 0.25
+## How much trees differ in colour, near and far alike: 0 = only a little lighter or darker, 1 = from dark to
+## light and from yellowish to bluish green. Can be changed while running.
+@export_range(0.0, 1.0) var tree_variety: float = 1.0:
+	set(value):
+		tree_variety = value
+		if not _tree_fade.is_empty():
+			for m: ShaderMaterial in _fade_materials():
+				m.set_shader_parameter("tree_variety", tree_variety)
+## Real shadows from the tree models (the light has to have shadows on as well). The biggest cost of
+## forests, so keep the light's shadow distance short: the shade below takes over where it ends.
+@export var tree_shadows: bool = true
+
+@export_group("Shade under trees")
+## How much the ground is darkened round each tree, to stand in for real shadows. 0 = off. It is part
+## of the ground's own colour, so it adds no triangles, and it works under models and cards alike.
+## A NoiseTerrainSky with its sun set blends it in where the sun's shadows end; see set_tree_shadow_range().
+@export_range(0.0, 1.0) var tree_shade_strength: float = 0.8
+## How wide the dark patch is: 1 = as wide as the tree's crown.
+@export_range(0.25, 3.0) var tree_shade_size: float = 1.5
+## Metres away at which it has faded out. Further out the ground's points are wider apart, so patches
+## get softer, and more cells have to work it out as they are built.
+@export_range(50.0, 4000.0) var tree_shade_distance: float = 1500.0
+## Metres in front of the camera from which the shade shows. -1 = where the sun's real shadows end, so the
+## ground is never darkened twice. 0 = always there, with real shadows on top of it (darker close by).
+## Can be changed while running. For the look only: it makes no real difference to speed.
+@export_range(-1.0, 1000.0, 1.0, "or_greater") var tree_shade_near: float = -1.0
+
+@export_group("Fake shadows far away")
+## Long shadows of the trees on the ground, away from the sun, past where real shadows end. How dark: 1 = no
+## sunlight gets through, like a real shadow. 0 = off. Like the shade above they are part of the ground, so they
+## add nothing to draw, but building cells takes longer, most of all with a low sun. When the sun has moved a few
+## degrees the ground is worked out again in the background. Needs a NoiseTerrainSky with its sun set, or your own
+## calls of set_tree_sun(). Can be changed while running. A ground shader of your own needs tree_cast_light().
+@export_range(0.0, 1.0) var tree_cast_strength: float = 0.0:
+	set(value):
+		tree_cast_strength = value
+		_push_fake_shadows()
+## The longest these shadows get, in heights of their tree, as the sun goes down.
+@export_range(1.0, 10.0) var tree_cast_longest: float = 5.0
+## Bake how each tree shades itself (see TreeSunShade), for models past the real shadows and for impostors.
+## One bake does for every time of day. Set it before the terrain starts. The impostors need impostor_layout
+## and impostor_normal_map; without those only the models have it.
+@export var tree_sun_shade: bool = false
+## How dark that shade is: 1 = no sunlight gets through. Can be changed while running.
+@export_range(0.0, 1.0) var tree_sun_shade_strength: float = 1.0:
+	set(value):
+		tree_sun_shade_strength = value
+		_push_fake_shadows()
+
+@export_group("Fields")
+## A patchwork of farm fields, with hedgerows and stone walls on some of the borders. Empty = none.
+## Where they are is up to field_cover() in the settings. Set it before the terrain starts.
+@export var fields: NoiseTerrainFields
+
+@export_group("Ground detail")
+## Detailed ground close by: loose rock, gravel, stone slabs and so on, with bumps the sun shows up. Empty = off, and
+## then it costs nothing. What the surfaces are, where they go, how far they reach and what they may cost is set in
+## the resource. Set it before the terrain starts, or call set_surface() to change it while running.
+@export var surface: NoiseTerrainSurface
 
 @export_group("Tree impostors")
 ## Distant trees as octahedral impostors baked from the tree model at start-up: views x views
@@ -153,9 +221,30 @@ signal stage_started(step: int, total: int, title: String)
 @export var terrain_material: ShaderMaterial
 @export var water_material: ShaderMaterial
 
+## Set this before the terrain starts, to load the same land quickly later on: finished cells are put here as they
+## are built, and taken from here instead of being built again. Hold on to it yourself and give it to the next
+## NoiseTerrain (after a change of scene, say). Only for the very same land: start a new one when the settings,
+## the trees, the fields or the detail change. Another place of the sun is fine. Null = off.
+var kept_cells: NoiseTerrainKeptCells
+
 enum Profile { AUTO, FULL, LIGHT }
 enum ImpostorLayout { OFF, FULL_QUAD, TIGHT_QUAD, BANDS, TRIANGLES }
-enum TreePreset { CONIFER, PALM, BROADLEAF, TALL_PINE }
+enum TreePreset { CONIFER, PALM, BROADLEAF, TALL_PINE, TALL_BROADLEAF, SMALL_TREE, SHRUB }
+
+
+## One kind of tree, ready to draw.
+class TreeKind:
+	var model: Mesh
+	var card: Mesh
+	var card_material: ShaderMaterial
+	var impostor: TreeImpostor # Null when its distant trees use the flat card.
+	var height: float = 16.0
+	var shadows: bool = true
+	var until: float = 1.0 # A tree is the first kind whose `until` is above its dice roll.
+	var shade_reach: float = 0.0 # Metres of ground darkened round a tree, for each metre of its height.
+	var crown: Vector3 = Vector3.ZERO # Middle, half its height and its radius, for each metre of the tree's height.
+	var sun_shade: Array[PackedFloat32Array] = [] # See TreeSunShade. Empty = none.
+
 enum SwapStyle { INSTANT, FADE, EASE }
 enum TreeDraw { MODELS_THEN_CARDS, MODELS_ONLY, CARDS_ONLY }
 
@@ -206,6 +295,7 @@ var _indices: PackedInt32Array = PackedInt32Array()
 var _cuts: int = 0 # Times a cell can be cut in two both ways, to draw only some of its pieces.
 var _pieces: Array[PackedByteArray] = [] # The triangles of each piece, as the mesh stores them.
 var _all_pieces: PackedByteArray = PackedByteArray() # A one for each.
+var _all_indices: PackedByteArray = PackedByteArray() # All of _pieces in a row.
 var _origin_x: float = 0.0
 var _origin_z: float = 0.0
 var _last_select: Vector3 = Vector3(INF, INF, INF)
@@ -214,22 +304,32 @@ var _batch_total: int = 0
 var _batch_done: int = 0
 var _batch_start: int = 0
 var _batch_logged: int = -1
-var _tree_model: Mesh
-var _tree_card: Mesh
+var _tree_kinds: Array[TreeKind] = [TreeKind.new()] # The terrain's own tree, then those in tree_mix.
 var _tree_quick_skip: bool = true # Skip dry tree squares by their centre (not with your own tree_moisture()).
 var _tree_stride: int = 16 # Floats per tree in the tree buffer: transform, then custom data.
 var _tree_ground: Dictionary = {} # Ground colours read from the tree (ImpostorTestTrees.ground_colours()).
-var _tree_card_material: ShaderMaterial
-var _tree_impostor: TreeImpostor
+var _bake_cache: TreeBakeCache = TreeBakeCache.new()
 var _tree_materials: Array[ShaderMaterial] = [] # Card and every model surface: all get the fade values.
+var _field_material: ShaderMaterial # Hedges and walls; null without fields.
+var _field_lod: int = 100 # The coarsest cell level with hedges and walls.
 var _water_node: MeshInstance3D
 var _tree_top_lod: int = 0 # The coarsest cell level that gets trees.
 var _tree_top_level: int = 0 # The tree level those cells hold (_tree_top_lod + boost).
+var _tree_shade_lod: int = 100 # The coarsest cell level whose ground is darkened by trees.
+var _tree_tallest: float = 0.0 # The greatest height of any kind.
+var _sun_now: Vector3 = Vector3.ZERO # Towards the sun, from set_tree_sun(). Zero = not known.
+var _cast_sun: Vector3 = Vector3.ZERO # The sun that new cells have the long shadows of. Zero = none (_mutex).
+var _stale: Dictionary = {} # Built cells with the shadows of another sun, to be built again (_cast_sun).
 var _tree_fade: Dictionary = {} # Distances shared with the tree shaders; see _setup_tree_fades().
 var _lod_altitude: float = 0.0
 var _clock: float = 0.0 # Seconds, shared with the tree shaders for fade-ins.
 var _swap: NoiseTerrainSwap = NoiseTerrainSwap.new()
+var _surface_stream: SurfaceStream # The detailed ground's tiles; null without a surface.
+var _surface_change: int = 0 # Counts calls of set_surface(), which may come while the last one is still at work.
+var _surface_tiles: int = 4 # Most tiles a frame, as the profile allows.
+var _own_ground: bool = false # terrain_material was made here, so its shader may be swapped.
 var _closing: bool = false
+var _light: bool = false # The profile in use.
 ## The start-up stage under way (1 to 3, as in stage_started; 0 before it starts) and its
 ## name, for a loading screen that connects after it was sent.
 var start_stage: int = 0
@@ -239,8 +339,8 @@ var start_stage_title: String = ""
 func _ready() -> void:
 	if settings == null:
 		settings = NoiseTerrainSettings.new()
-	var light: bool = profile == Profile.LIGHT or (profile == Profile.AUTO and OS.has_feature("web"))
-	if light:
+	_light = profile == Profile.LIGHT or (profile == Profile.AUTO and OS.has_feature("web"))
+	if _light:
 		view_cells = mini(view_cells, light_view_cells)
 		cell_resolution = mini(cell_resolution, light_cell_resolution)
 		tree_grid = mini(tree_grid, light_tree_grid)
@@ -254,7 +354,7 @@ func _ready() -> void:
 		_tree_stride = 20
 	print("[NoiseTerrain] renderer: %s, profile: %s, cell building: %s" % [
 		"Compatibility" if is_compatibility_renderer() else "Forward+ / Mobile",
-		"light" if light else "full",
+		"light" if _light else "full",
 		"worker threads" if use_threads else "main thread, %.0f ms per frame" % main_thread_budget_ms])
 	_swap.style = swap_style
 	_swap.seconds = swap_seconds
@@ -265,13 +365,13 @@ func _ready() -> void:
 	await _begin_stage(2, "Preparing the trees")
 	_make_materials()
 	_make_pieces()
-	var source: Mesh = tree_mesh if tree_mesh != null else ImpostorTestTrees.preset(int(tree_preset))
-	_tree_model = _prepare_tree_model(source)
-	_tree_ground = ImpostorTestTrees.ground_colours(source)
-	_tree_card = _make_tree_card()
-	await _bake_tree_card(source)
-	await _bake_tree_impostor(source)
+	var sources: Array[Mesh] = _list_tree_kinds()
+	_tree_ground = ImpostorTestTrees.ground_colours(sources[0])
+	for i: int in sources.size():
+		await _bake_tree_card(sources[i], _tree_kinds[i])
+		await _bake_tree_impostor(sources[i], _tree_kinds[i])
 	_setup_tree_fades()
+	await _start_surface()
 	if water:
 		_make_water()
 	print("[NoiseTerrain] stage 3/3: streaming cells (smallest cell %.0f m, view %.1f km)" % [
@@ -301,6 +401,8 @@ func _exit_tree() -> void:
 	for task: int in _tasks:
 		WorkerThreadPool.wait_for_task_completion(task)
 	_tasks.clear()
+	if _surface_stream != null:
+		_surface_stream.stop()
 	_running.clear()
 
 
@@ -329,7 +431,7 @@ func get_origin() -> Vector2:
 
 ## True while cells are still being built.
 func is_loading() -> bool:
-	return _last_select.x == INF or not _queue.is_empty() or not _running.is_empty()
+	return _last_select.x == INF or not _queue.is_empty() or not _running.is_empty() or not _stale.is_empty()
 
 
 ## True once there are no holes anywhere in view (every big cell is built), the cells within
@@ -342,6 +444,8 @@ func is_ready_around(radius: float, ahead_radius: float = 0.0) -> bool:
 	for key: Vector3i in _base:
 		if not _nodes.has(key):
 			return false
+	if _surface_stream != null and not _surface_stream.is_covered():
+		return false
 	if ahead_radius > 0.0:
 		_view_at = _view()
 	for key: Vector3i in _desired:
@@ -369,13 +473,10 @@ func get_lod_altitude() -> float:
 ## (without the screen-space dissolve). metric = distance from the detail centre, including
 ## the altitude term; rank = the tree's rank (INSTANCE_CUSTOM.x).
 func tree_weights(metric: float, rank: float) -> Vector2:
-	var keep: float = 1.0
-	var u: float = log(maxf(metric, 1.0) / _tree_fade.density) / log(2.0)
-	if u > 0.0:
-		var k: float = floorf(u)
-		keep = pow(2.0, -2.0 * (k + smoothstep(0.35, 1.0, u - k)))
-	var r: float = 0.25 + (rank - 0.25) * 0.1 if rank > 0.25 else rank # As tree_thin() in the shader.
-	var thin: float = (1.0 - smoothstep(maxf(r, 0.25), 1.0, r / keep)) * (1.0 - smoothstep(_tree_fade.far_start, _tree_fade.far_end, metric))
+	var keep: float = minf(pow(_tree_fade.density / maxf(metric, 1.0), 2.0), 1.0)
+	var finest: bool = rank > 0.25 # As tree_thin() in the shader.
+	var r: float = lerpf(0.25, 0.6, (rank - 0.25) / 0.75) if finest else rank
+	var thin: float = (1.0 - smoothstep(0.6 if finest else 0.25, 1.0, r / keep)) * (1.0 - smoothstep(_tree_fade.far_start, _tree_fade.far_end, metric))
 	var share: float = 1.0 - smoothstep(_tree_fade.model_start, _tree_fade.model_end, metric)
 	return Vector2(thin * share, thin * (1.0 - share))
 
@@ -451,9 +552,11 @@ func _process(delta: float) -> void:
 			_sort_queue()
 		_start_jobs()
 		_collect(true)
+	_check_sun()
 	_swap.tick(_clock)
 	if _swap.is_due(_clock):
 		_resolve()
+	_update_surface()
 	if _water_node != null:
 		_water_node.position = Vector3(snappedf(p.x, 64.0), settings.sea_level, snappedf(p.z, 64.0))
 
@@ -473,7 +576,7 @@ func _pace() -> void:
 		_outline_built = not _base.is_empty() and _nodes.has_all(_base.keys())
 	elif not first:
 		_pacer.update(frame_ms, _was_building, _display_fps)
-	_was_building = is_loading()
+	_was_building = is_loading() or (_surface_stream != null and _surface_stream.intBakedNow > 0)
 
 
 ## The most frames per second the frame cap and the screen allow (0 = no limit).
@@ -509,6 +612,8 @@ func _shift_origin(follow: Node3D) -> void:
 
 func _push_origin() -> void:
 	terrain_material.set_shader_parameter("world_origin", Vector2(_origin_x, _origin_z))
+	if _field_material != null:
+		_field_material.set_shader_parameter("world_origin", Vector2(_origin_x, _origin_z))
 	if water_material != null:
 		water_material.set_shader_parameter("origin_wrap", Vector2(fposmod(_origin_x, 1024.0), fposmod(_origin_z, 1024.0)))
 
@@ -544,6 +649,7 @@ func _select(wx: float, wy: float, wz: float) -> void:
 		if not _desired.has(key) and not _nodes.has(key) and not _running.has(key):
 			_queue.append(key)
 	_sort_queue()
+	_take_kept()
 	var waiting: int = _queue.size() + _running.size()
 	if waiting > 0:
 		if _batch_done >= _batch_total:
@@ -617,11 +723,44 @@ func _reuse_cached() -> void:
 			_nodes[key] = cell
 
 
+## Cells waiting to be built that are in kept_cells already go straight to the finished ones.
+func _take_kept() -> void:
+	if kept_cells == null:
+		return
+	var left: Array[Vector3i] = []
+	var found: Array[Dictionary] = []
+	for i: int in range(_queue.size() - 1, -1, -1): # Most urgent first.
+		var key: Vector3i = _queue[i]
+		var r: Dictionary = kept_cells.get_cell(key)
+		if r.is_empty():
+			left.append(key)
+			continue
+		# The materials may be those of an earlier terrain, and pieces of the cell may have been left out.
+		r.mesh.surface_set_material(0, terrain_material)
+		if not _swap.masks:
+			RenderingServer.mesh_surface_update_index_region(r.mesh.get_rid(), 0, 0, _all_indices)
+		if r.edge_mesh != null:
+			r.edge_mesh.surface_set_material(0, _field_material)
+		_running[key] = true
+		found.append(r)
+	if found.is_empty():
+		return
+	left.reverse()
+	_queue = left
+	_mutex.lock()
+	_results.append_array(found)
+	_mutex.unlock()
+
+
 ## Hides a cell that is no longer wanted and keeps it for reuse.
 func _retire(key: Vector3i) -> void:
 	var cell: MeshInstance3D = _nodes[key]
 	_nodes.erase(key)
 	cell.visible = false
+	if _stale.has(key): # Its shadows are out of date: not worth keeping.
+		_stale.erase(key)
+		cell.queue_free()
+		return
 	if cell.has_meta("fresh_rank"):
 		cell.remove_meta("fresh_rank")
 	_cache[key] = cell
@@ -974,6 +1113,8 @@ static func _root_of(key: Vector3i) -> Vector3i:
 # ---------------------------------------------------------------- building cells
 
 func _start_jobs() -> void:
+	if _queue.is_empty() and not _stale.is_empty():
+		_queue_stale()
 	if not use_threads:
 		# No threads: build here, most urgent first, until this frame's time budget is spent.
 		if _round_wait > 0:
@@ -1042,10 +1183,19 @@ func _collect(show_now: bool) -> void:
 		var key: Vector3i = r.key
 		_running.erase(key)
 		_batch_done += 1
-		_build_count += 1
-		if _nodes.has(key) or _cache.has(key):
+		if kept_cells == null:
+			_build_count += 1
+		elif not is_same(kept_cells.get_cell(key), r): # Not one that came from there.
+			_build_count += 1
+			kept_cells.keep(r, _cell_bytes(r))
+		if _nodes.has(key):
+			_renew_cell(_nodes[key], r)
+			continue
+		if _cache.has(key):
 			continue
 		_add_cell(r)
+		if r.cast_sun != _cast_sun:
+			_stale[key] = true
 		if not (_desired.has(key) or _base.has(key) or _stand_ins.has(key)):
 			_retire(key) # Arrived after it stopped being wanted: keep it for later.
 	if show_now:
@@ -1080,16 +1230,101 @@ func _add_cell(r: Dictionary) -> void:
 		cell.set_meta("fresh_rank", _fresh_rank(r.key))
 		# Cards everywhere (the shader hides them up close); models as well in close cells,
 		# so the two can dissolve into each other by distance instead of swapping per cell.
-		cell.add_child(_tree_instance(r, _tree_card, _tree_card_material, false))
-		if _cell_has_models(r.size):
-			cell.add_child(_tree_instance(r, _tree_model, null, true)) # Materials are on the mesh.
-	# Estimated GPU memory: vertex (position, normal, colour, edge stitching), 16-bit indices, tree instances
-	# (cards everywhere, models as well in close cells).
-	var trees_bytes: int = r.tree_count * 64 * (2 if _cell_has_models(r.size) else 1)
-	var vertex_bytes: int = 68 if swap_style == SwapStyle.EASE else 52
-	cell.set_meta("bytes", r.vertex_count * vertex_bytes + _indices.size() * 2 + trees_bytes)
+		for i: int in _tree_kinds.size():
+			var buffer: PackedFloat32Array = r.tree_buffers[i]
+			if buffer.is_empty():
+				continue
+			var kind: TreeKind = _tree_kinds[i]
+			var box: AABB = r.mesh.custom_aabb
+			cell.add_child(_tree_instance(buffer, box, kind.card, kind.card_material, false))
+			if _cell_has_models(r.size):
+				cell.add_child(_tree_instance(buffer, box, kind.model, null, tree_shadows and kind.shadows)) # Materials are on the mesh.
+	if r.edge_mesh != null:
+		var edges: MeshInstance3D = MeshInstance3D.new()
+		edges.mesh = r.edge_mesh
+		edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fields.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cell.add_child(edges)
+	cell.set_meta("bytes", _cell_bytes(r))
 	add_child(cell)
 	_nodes[r.key] = cell
+
+
+## Estimated GPU memory of a finished cell: vertex (position, normal, colour, edge stitching), 16-bit indices, tree
+## instances (cards everywhere, models as well in close cells), hedges and walls.
+func _cell_bytes(r: Dictionary) -> int:
+	var edge_bytes: int = 0
+	if r.edge_mesh != null:
+		edge_bytes = r.edge_mesh.surface_get_array_len(0) * 28 + r.edge_mesh.surface_get_array_index_len(0) * 2
+	var trees_bytes: int = r.tree_count * 64 * (2 if _cell_has_models(r.size) else 1)
+	var vertex_bytes: int = (68 if swap_style == SwapStyle.EASE else 52) + (8 if r.cast_sun != Vector3.ZERO else 0)
+	return r.vertex_count * vertex_bytes + _indices.size() * 2 + trees_bytes + edge_bytes
+
+
+# ---------------------------------------------------------------- long shadows of trees
+
+## Tells the terrain where the sun is, for the fake shadows of trees far away: the direction towards it, and
+## where real shadows fade out, in metres in front of the camera (0, 0 = there are none, so the fakes show from
+## right up close). NoiseTerrainSky calls this for its sun; call it yourself if you don't use that node.
+func set_tree_sun(direction: Vector3, from: float, to: float) -> void:
+	_sun_now = direction.normalized()
+	if _tree_fade.is_empty():
+		return
+	var end: float = minf(to, _tree_fade.model_end) if tree_shadows else 0.0 # Only models cast real ones.
+	var range_now: Vector2 = Vector2(minf(from, end * 0.8), end) if end > 0.0 else Vector2.ZERO
+	for m: ShaderMaterial in _fade_materials():
+		m.set_shader_parameter("tree_sun", _sun_now)
+		m.set_shader_parameter("tree_sun_from", range_now)
+
+
+func _push_fake_shadows() -> void:
+	if _tree_fade.is_empty():
+		return
+	for m: ShaderMaterial in _fade_materials():
+		m.set_shader_parameter("tree_cast_strength", tree_cast_strength if trees else 0.0)
+		m.set_shader_parameter("tree_sun_shade_strength", tree_sun_shade_strength if tree_sun_shade else 0.0)
+
+
+## Has the ground worked out again once the sun has moved enough to see, or the long shadows are switched on.
+func _check_sun() -> void:
+	if tree_cast_strength <= 0.0 or _sun_now == Vector3.ZERO or not trees:
+		if _cast_sun != Vector3.ZERO: # Switched off: new cells do without.
+			_mutex.lock()
+			_cast_sun = Vector3.ZERO
+			_mutex.unlock()
+			_stale.clear()
+		return
+	if _cast_sun != Vector3.ZERO and _cast_sun.angle_to(_sun_now) < deg_to_rad(3.0):
+		return
+	_mutex.lock()
+	_cast_sun = _sun_now
+	_mutex.unlock()
+	for key: Vector3i in _cache.keys():
+		if key.x >= _tree_shade_lod:
+			_drop_cached(key)
+	for key: Vector3i in _nodes:
+		if key.x >= _tree_shade_lod:
+			_stale[key] = true
+
+
+## Hands out built cells whose shadows are out of date, once nothing else is waiting. Nearest first.
+func _queue_stale() -> void:
+	for key: Vector3i in _stale.keys():
+		if not _nodes.has(key):
+			_stale.erase(key)
+		elif not _running.has(key):
+			_queue.append(key)
+	_sort_queue()
+
+
+## Gives a cell the ground it was built again with. Its trees are the same, so they stay.
+func _renew_cell(cell: MeshInstance3D, r: Dictionary) -> void:
+	if r.cast_sun != _cast_sun:
+		return # The sun has moved on again: it is still waiting.
+	_stale.erase(r.key)
+	cell.mesh = r.mesh
+	cell.remove_meta("pieces") # All of them are there again.
+	if _drawn.has(r.key):
+		_draw_pieces(cell, _drawn[r.key])
 
 
 ## Whether a cell of this size carries tree models (it always carries cards).
@@ -1117,15 +1352,16 @@ func _fresh_rank(key: Vector3i) -> float:
 	return 0.0
 
 
-func _tree_instance(r: Dictionary, mesh: Mesh, material: Material, shadows: bool) -> MultiMeshInstance3D:
+func _tree_instance(buffer: PackedFloat32Array, box: AABB, mesh: Mesh, material: Material, shadows: bool) -> MultiMeshInstance3D:
 	var multi: MultiMesh = MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = _tree_stride == 20 # Set in _ready().
 	multi.use_custom_data = true
 	multi.mesh = mesh
-	multi.instance_count = r.tree_count
-	multi.buffer = r.tree_buffer
-	multi.custom_aabb = r.mesh.custom_aabb
+	@warning_ignore("integer_division") # Always whole trees.
+	multi.instance_count = buffer.size() / _tree_stride
+	multi.buffer = buffer
+	multi.custom_aabb = box
 	var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	instance.multimesh = multi
 	instance.material_override = material
@@ -1148,6 +1384,9 @@ static func forest_cover(s: NoiseTerrainSettings, moist: float, h: float, normal
 func _build(key: Vector3i) -> void:
 	if _closing:
 		return
+	_mutex.lock()
+	var cast_sun: Vector3 = _cast_sun
+	_mutex.unlock()
 	# A private copy: threads calling into one shared settings object slow each other down a lot.
 	var s: NoiseTerrainSettings = settings.thread_copy()
 	var size: float = s.cell_size / float(1 << key.x)
@@ -1173,6 +1412,7 @@ func _build(key: Vector3i) -> void:
 	vertices.resize(main + 4 * vw)
 	normals.resize(main + 4 * vw)
 	colours.resize(main + 4 * vw)
+	var own_fields: NoiseTerrainFields = fields.thread_copy() if fields != null else null
 	var low: float = INF
 	var high: float = -INF
 	var driest: float = INF
@@ -1189,7 +1429,8 @@ func _build(key: Vector3i) -> void:
 			var v: int = j * vw + i
 			vertices[v] = Vector3(float(i) * step, h, float(j) * step)
 			normals[v] = normal
-			colours[v] = Color(moist, forest, s.ground_extra(vx, wz), 1.0)
+			var farmed: float = s.field_cover(vx, wz, h, normal.y) if own_fields != null else 1.0
+			colours[v] = Color(moist, forest, s.ground_extra(vx, wz), farmed)
 			low = minf(low, h)
 			high = maxf(high, h)
 			driest = minf(driest, moist)
@@ -1212,7 +1453,7 @@ func _build(key: Vector3i) -> void:
 	# far it has to move to lie on that line when the neighbour is 1 to 4 (CUSTOM0) or 5 to 8
 	# (CUSTOM2) levels coarser, and in UV.x which edge it is on (1 to 4) and how far along it, or
 	# which corner it is (5 to 8). The terrain shader picks the right move from the cell's
-	# edge_drop, set in _update_edge_drops().
+	# edge_drop, set in _update_edge_drops(). (UV.y is the shade under trees, filled in further down.)
 	var edge_shift: PackedFloat32Array = PackedFloat32Array()
 	edge_shift.resize((main + 4 * vw) * 4)
 	var far_shift: PackedByteArray = PackedByteArray() # Four 16-bit floats a point.
@@ -1279,33 +1520,32 @@ func _build(key: Vector3i) -> void:
 				else:
 					far_shift.encode_half(v * 8 + (d - 5) * 2, move)
 
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_TEX_UV] = edge_id
-	arrays[Mesh.ARRAY_CUSTOM0] = edge_shift
-	arrays[Mesh.ARRAY_CUSTOM2] = far_shift
-	arrays[Mesh.ARRAY_INDEX] = _indices
-	var format: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	format |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
-	if swap_style == SwapStyle.EASE:
-		arrays[Mesh.ARRAY_CUSTOM1] = _coarser_shapes(s, key, heights, vertices, colours, edge_shift)
-		arrays[Mesh.ARRAY_CUSTOM0] = edge_shift
-		format |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
-	mesh.surface_set_material(0, terrain_material)
-	mesh.custom_aabb = AABB(Vector3(0.0, low - skirt, 0.0), Vector3(size, high - low + skirt + tree_height * 4.0, size))
-
 	var tree_buffer: PackedFloat32Array = PackedFloat32Array()
 	var tree_count: int = 0
+	var kind_of: PackedByteArray = PackedByteArray() # Which kind each tree is, when there is more than one.
 	# Moisture changes far less than 0.03 between two points of this cell's grid, so the values
 	# seen above settle the quick skip below for the whole cell in most cells: nothing can grow
 	# in a cell that is dry all over, and a cell that is wet all over has no square to skip.
 	var too_dry: bool = _tree_quick_skip and wettest < 0.43
 	var check_squares: bool = _tree_quick_skip and driest < 0.46
+	# Long shadows of trees, as sunlight taken away (UV2.x, 0 to 1).
+	var casts: bool = trees and cast_sun != Vector3.ZERO and key.x >= _tree_shade_lod
+	var cast: PackedVector2Array = PackedVector2Array()
+	var cast_way: Vector2 = Vector2.ZERO # Away from the sun.
+	var cast_drop: float = 0.0 # How far sunlight comes down in a metre along the ground.
+	if cast_sun != Vector3.ZERO or (trees and tree_shade_strength > 0.0): # (In every cell, so that all of them have the same kind of mesh.)
+		cast.resize(main + 4 * vw)
+	# The same shadow (x) and shade (y), but only of the trees that the next coarser level has too: what is
+	# left once this cell's other trees have thinned out. See tree_shade_left() in the shader.
+	var left: PackedVector2Array = PackedVector2Array()
+	left.resize(cast.size())
+	if casts:
+		var flat: float = maxf(Vector2(cast_sun.x, cast_sun.z).length(), 0.001)
+		cast_way = -Vector2(cast_sun.x, cast_sun.z) / flat
+		cast_drop = maxf(cast_sun.y, 0.0) / flat
+		# A dry cell can still have the shadows of trees next to it.
+		if too_dry and _trees_beside(s, ox, oz, size, cast_way * _tree_tallest * 1.3 * _longest_cast(cast_drop)):
+			too_dry = false
 	if trees and key.x >= _tree_top_lod and not too_dry:
 		# Trees live on one fixed world grid at the finest level. Each square of this cell's
 		# tree grid stands for 4^n finest squares and picks one of them (by hash, one level at
@@ -1317,8 +1557,17 @@ func _build(key: Vector3i) -> void:
 		var fine_size: float = s.cell_size / float(1 << max_lod) / float(tree_grid)
 		var square: float = s.cell_size / float(1 << tree_level) / float(tree_grid)
 		tree_buffer.resize(t * t * _tree_stride)
-		for tj: int in t:
-			for ti: int in t:
+		# Shade reaches over the cell's edge, so trees just outside count for it too and neighbours agree.
+		var shaded: bool = key.x >= _tree_shade_lod and tree_shade_strength > 0.0
+		var least: float = step * 1.25 # A smaller patch could fall between the points.
+		var widest: float = 0.0
+		for kind: TreeKind in _tree_kinds:
+			widest = maxf(widest, kind.shade_reach * kind.height * 1.3)
+		var margin: int = ceili(maxf(widest, least) / square) if shaded else 0
+		# Long shadows come from further off, on the side towards the sun.
+		var away: Vector2 = cast_way * _tree_tallest * 1.3 * _longest_cast(cast_drop) / square if casts else Vector2.ZERO
+		for tj: int in range(-margin - ceili(maxf(away.y, 0.0)), t + margin + ceili(maxf(-away.y, 0.0))):
+			for ti: int in range(-margin - ceili(maxf(away.x, 0.0)), t + margin + ceili(maxf(-away.x, 0.0))):
 				var gx: int = key.y * t + ti
 				var gz: int = key.z * t + tj
 				# Quick skip: moisture barely changes across one square, so a square well
@@ -1343,6 +1592,16 @@ func _build(key: Vector3i) -> void:
 				var roll: float = _hash(fx, fz, 13)
 				if roll > pow(smoothstep(0.46, 0.6, moist), 0.6):
 					continue
+				var which: int = _tree_kind_at(fx, fz)
+				var scale: float = _tree_kinds[which].height * (0.7 + 0.6 * _hash(fx, fz, 15))
+				var throws: bool = casts and _tree_kinds[which].shadows
+				if ti < -margin or tj < -margin or ti >= t + margin or tj >= t + margin:
+					# Only here for its long shadow: does that come as far as this cell?
+					var tip: Vector2 = cast_way * scale * _longest_cast(cast_drop)
+					var wide: float = maxf(_tree_kinds[which].crown.z * scale, least)
+					if not throws or maxf(wx, wx + tip.x) + wide < ox or minf(wx, wx + tip.x) - wide > ox + size \
+							or maxf(wz, wz + tip.y) + wide < oz or minf(wz, wz + tip.y) - wide > oz + size:
+						continue
 				var ht: float = s.height(wx, wz)
 				var most: float = forest_cover(s, moist, ht, 1.0)
 				if most <= 0.02 or roll > pow(most, 0.6):
@@ -1353,6 +1612,18 @@ func _build(key: Vector3i) -> void:
 				var slope_z: float = s.height(wx, wz + 15.0) - ht
 				var cover: float = forest_cover(s, moist, ht, 15.0 / sqrt(slope_x * slope_x + slope_z * slope_z + 225.0))
 				if cover <= 0.02 or roll > pow(cover, 0.6):
+					continue
+				var stays: bool = int(_hash(gx >> 1, gz >> 1, 1000 + tree_level - 1) * 4.0) == ((gx & 1) | ((gz & 1) << 1))
+				if throws:
+					var rise: float = (slope_x * cast_way.x + slope_z * cast_way.y) / 15.0
+					_cast_shadow(cast, Vector2(wx - ox, wz - oz), _tree_kinds[which].crown * scale, cast_way, maxf(cast_drop + rise, 1.0 / tree_cast_longest), least, n, step)
+					if stays:
+						_cast_shadow(left, Vector2(wx - ox, wz - oz), _tree_kinds[which].crown * scale, cast_way, maxf(cast_drop + rise, 1.0 / tree_cast_longest), least, n, step)
+				if shaded:
+					_shade_ground(edge_id, wx - ox, wz - oz, _tree_kinds[which].shade_reach * scale, least, n, step)
+					if stays:
+						_shade_ground(left, wx - ox, wz - oz, _tree_kinds[which].shade_reach * scale, least, n, step)
+				if ti < 0 or tj < 0 or ti >= t or tj >= t:
 					continue
 				# Rank: the coarsest level that still holds this tree sets its range, so the
 				# distance thinning drops trees in the same order the coarse cells do.
@@ -1379,7 +1650,6 @@ func _build(key: Vector3i) -> void:
 				var tx: float = u - float(i0)
 				var tz: float = w - float(j0)
 				var h: float = lerpf(lerpf(heights[g], heights[g + 1], tx), lerpf(heights[g + gw], heights[g + gw + 1], tx), tz)
-				var scale: float = tree_height * (0.7 + 0.6 * _hash(fx, fz, 15))
 				var angle: float = TAU * _hash(fx, fz, 16)
 				var cs: float = cos(angle) * scale
 				var sn: float = sin(angle) * scale
@@ -1409,12 +1679,53 @@ func _build(key: Vector3i) -> void:
 						tree_buffer[custom + 1 + d] = _coarse_ground(heights, gw, n, d, u, w) - h
 					if key.x == 1:
 						tree_buffer[custom + 3] = tree_buffer[custom + 2]
+				if _tree_kinds.size() > 1:
+					kind_of.append(which)
 				tree_count += 1
 		tree_buffer.resize(tree_count * _tree_stride)
+		if shaded or casts:
+			for v: int in main: # Three whole numbers in one float.
+				cast[v].y = float((max_lod - tree_level) * 65536 + roundi(left[v].y * 255.0) * 256 + roundi(left[v].x * 255.0))
+			for k: int in vw: # The skirts take the shade of the edge above them.
+				for e: int in 4:
+					edge_id[main + e * vw + k].y = edge_id[_edge_vertex(e, k, n)].y
+					cast[main + e * vw + k] = cast[_edge_vertex(e, k, n)]
+
+	var edge_mesh: ArrayMesh = null
+	if own_fields != null and key.x >= _field_lod:
+		var edge_arrays: Array = own_fields.build_edges(s, Vector2(ox, oz), size,
+				func(x: float, z: float) -> float: return _drawn_height(heights, gw, n, x / step, z / step))
+		if not edge_arrays.is_empty():
+			edge_mesh = ArrayMesh.new()
+			edge_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, edge_arrays)
+			edge_mesh.surface_set_material(0, _field_material)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = edge_id
+	if not cast.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = cast
+	arrays[Mesh.ARRAY_CUSTOM0] = edge_shift
+	arrays[Mesh.ARRAY_CUSTOM2] = far_shift
+	arrays[Mesh.ARRAY_INDEX] = _indices
+	var format: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	format |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
+	if swap_style == SwapStyle.EASE:
+		arrays[Mesh.ARRAY_CUSTOM1] = _coarser_shapes(s, key, heights, vertices, colours, edge_shift)
+		arrays[Mesh.ARRAY_CUSTOM0] = edge_shift
+		format |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+	mesh.surface_set_material(0, terrain_material)
+	mesh.custom_aabb = AABB(Vector3(0.0, low - skirt, 0.0), Vector3(size, high - low + skirt + maxf(tree_height, _tree_tallest) * 4.0, size))
 
 	var result: Dictionary = {
 		"key": key, "mesh": mesh, "x": ox, "z": oz, "size": size,
-		"tree_buffer": tree_buffer, "tree_count": tree_count, "vertex_count": vertices.size(),
+		"tree_buffer": tree_buffer, "tree_buffers": _sort_by_kind(tree_buffer, kind_of), "tree_count": tree_count, "vertex_count": vertices.size(), "edge_mesh": edge_mesh,
+		"cast_sun": cast_sun,
 	}
 	_mutex.lock()
 	_results.append(result)
@@ -1500,6 +1811,17 @@ func _coarser_shapes(s: NoiseTerrainSettings, key: Vector3i, heights: PackedFloa
 			for d: int in 4:
 				looks[(vw * vw + e * vw + k) * 4 + d] = looks[src * 4 + d]
 	return looks
+
+
+## Ground height of a cell as it is drawn, at (u, w) counted in its squares. Reaches one square past its edges,
+## where the cells next door of the same size have the same heights.
+static func _drawn_height(heights: PackedFloat32Array, gw: int, n: int, u: float, w: float) -> float:
+	var i: int = clampi(floori(u), -1, n)
+	var j: int = clampi(floori(w), -1, n)
+	var g: int = (j + 1) * gw + i + 1
+	var tx: float = u - float(i)
+	var tz: float = w - float(j)
+	return lerpf(lerpf(heights[g], heights[g + 1], tx), lerpf(heights[g + gw], heights[g + gw + 1], tx), tz)
 
 
 ## Ground height of the cell d levels coarser at (u, w), counted in this cell's squares.
@@ -1618,6 +1940,7 @@ func _make_pieces() -> void:
 		for i: int in piece.size():
 			bytes.encode_u16(i * 2, piece[i])
 		_pieces.append(bytes)
+		_all_indices.append_array(bytes)
 	_all_pieces.resize(_pieces.size())
 	_all_pieces.fill(1)
 
@@ -1637,13 +1960,9 @@ func _make_materials() -> void:
 	bumps.bump_strength = 6.0
 	if terrain_material == null:
 		terrain_material = ShaderMaterial.new()
-		terrain_material.shader = load(_SHADERS + "terrain.gdshader")
-		if swap_style == SwapStyle.FADE:
-			# Dissolving needs `discard`, which slows all ground drawing, so only this style has it.
-			var fading: Shader = Shader.new()
-			fading.code = terrain_material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define SWAP_FADE").replace('#include "', '#include "' + _SHADERS)
-			terrain_material.shader = fading
-			_swap.masks = true
+		terrain_material.shader = _ground_shader(false)
+		_own_ground = true
+		_swap.masks = swap_style == SwapStyle.FADE
 	terrain_material.set_shader_parameter("detail_noise", grey)
 	terrain_material.set_shader_parameter("detail_normal", bumps)
 	terrain_material.set_shader_parameter("sea_level", settings.sea_level)
@@ -1652,10 +1971,103 @@ func _make_materials() -> void:
 		water_material = ShaderMaterial.new()
 		water_material.shader = load(_SHADERS + "water.gdshader")
 		water_material.set_shader_parameter("wave_normal", bumps)
-	_tree_card_material = ShaderMaterial.new()
-	_tree_card_material.shader = load(_SHADERS + "tree_billboard.gdshader")
-	_tree_materials = [_tree_card_material]
+	_setup_fields(grey)
 	_push_origin()
+
+
+## The ground's shader, with the parts that are only compiled in when wanted.
+func _ground_shader(detailed: bool) -> Shader:
+	var plain: Shader = load(_SHADERS + "terrain.gdshader")
+	var extra: String = ""
+	if swap_style == SwapStyle.FADE:
+		# Dissolving needs `discard`, which slows all ground drawing, so only this style has it.
+		extra += "\n#define SWAP_FADE"
+	if detailed:
+		extra += "\n#define SURFACE_DETAIL\n#include \"res://addons/noise_terrain/surface/surface_lookup.gdshaderinc\""
+	if extra == "":
+		return plain
+	var made: Shader = Shader.new()
+	made.code = plain.code.replace('#include "', '#include "' + _SHADERS).replace("shader_type spatial;", "shader_type spatial;" + extra)
+	return made
+
+
+## Changes the detailed ground while the terrain is running. Null turns it off. Wait for it if you need to know when
+## the surfaces are made; the tiles then come in over the next moments.
+func set_surface(new_surface: NoiseTerrainSurface) -> void:
+	surface = new_surface
+	_surface_change += 1
+	if start_stage == 3:
+		await _start_surface()
+
+
+## The detailed ground's tiles, for the debug pictures and numbers, or null without a surface.
+func get_surface_stream() -> SurfaceStream:
+	return _surface_stream
+
+
+func _start_surface() -> void:
+	if _surface_stream != null:
+		_surface_stream.stop()
+		_surface_stream = null
+	if surface == null or (_light and not light_surface) or DisplayServer.get_name() == "headless": # Tiles are drawn on the graphics card.
+		if _own_ground:
+			terrain_material.shader = _ground_shader(false)
+		return
+	var used: NoiseTerrainSurface = surface.get_light() if _light else surface
+	print("[NoiseTerrain] surfaces: starting, %d layers, reaching %.0f m, room for %d tiles" % [used.layers.size(), used.reach, used.atlas_slots * used.atlas_slots])
+	var stream: SurfaceStream = SurfaceStream.new()
+	stream.bolThreads = use_threads
+	var change: int = _surface_change
+	await stream.start(used, settings)
+	if change != _surface_change or _closing:
+		stream.stop() # Changed again meanwhile. Once the terrain runs, set_surface() has started the new one itself.
+		if start_stage < 3 and not _closing:
+			await _start_surface()
+		return
+	stream.add_material(terrain_material)
+	if _own_ground:
+		terrain_material.shader = _ground_shader(true)
+	_surface_stream = stream
+	_surface_tiles = used.tiles_per_frame
+
+
+## Bakes the ground tiles the camera needs. Cells come first: tiles get less while the pacer is easing off.
+func _update_surface() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if _surface_stream == null or camera == null:
+		return
+	var most: int = maxi(1, roundi(lerpf(1.0, float(_surface_tiles), _pacer.effort)))
+	_surface_stream.update(camera, _origin_x, _origin_z, most if use_threads else 1, 1 if is_loading() else SurfaceStream.MOST_TASKS)
+
+
+## Colours the fields and gets the hedges and walls ready. Cells hold those out to where they have faded out.
+func _setup_fields(noise: Texture2D) -> void:
+	if fields == null:
+		return
+	fields.apply_to(terrain_material)
+	_field_material = ShaderMaterial.new()
+	_field_material.shader = load(_SHADERS + "field_edge.gdshader")
+	_field_material.set_shader_parameter("detail_noise", noise)
+	_field_material.set_shader_parameter("hedge_color", fields.hedge_color)
+	_field_material.set_shader_parameter("wall_color", fields.wall_color)
+	# A cell shows until its parent takes over, never nearer than the parent's size x lod_distance.
+	# (0.9 leaves room for the cell picker only re-checking every so often.)
+	_field_lod = max_lod
+	while _field_lod > 0 and _fields_reach() < fields.model_distance:
+		_field_lod -= 1
+	var end: float = minf(fields.model_distance, _fields_reach())
+	_field_material.set_shader_parameter("edge_fade", Vector2(end * 0.7, end))
+	print("[NoiseTerrain] fields: hedges on %.0f%% of borders, walls on %.0f%%, drawn to %.0f m" % [
+		fields.hedge_chance * 100.0, fields.wall_chance * 100.0, end])
+
+
+func _fields_reach() -> float:
+	return settings.cell_size / float(1 << _field_lod) * 2.0 * lod_distance * 0.9
+
+
+## The material of the hedges and walls, or null without fields. NoiseTerrainSky gives it the clouds.
+func get_field_material() -> ShaderMaterial:
+	return _field_material
 
 
 ## True when a land recipe's script has its own tree_moisture() (a script's method list holds
@@ -1666,6 +2078,107 @@ static func _has_own_tree_moisture(recipe: Resource) -> bool:
 		if method.name == "tree_moisture":
 			found += 1
 	return found > 1
+
+
+## Darkens the ground's points (UV.y, 0 to 1) round a tree at x, z in the cell, softly towards the edge.
+## Where trees stand close together it adds up, but never past fully dark.
+static func _shade_ground(shades: PackedVector2Array, x: float, z: float, reach: float, least: float, n: int, step: float) -> void:
+	if reach <= 0.0:
+		return
+	var r: float = maxf(reach, least)
+	var most: float = reach * reach / (r * r) # A patch made wider is made fainter.
+	for j: int in range(maxi(ceili((z - r) / step), 0), mini(floori((z + r) / step), n) + 1):
+		for i: int in range(maxi(ceili((x - r) / step), 0), mini(floori((x + r) / step), n) + 1):
+			var dx: float = float(i) * step - x
+			var dz: float = float(j) * step - z
+			var inside: float = 1.0 - (dx * dx + dz * dz) / (r * r)
+			if inside > 0.0:
+				var at: int = j * (n + 1) + i
+				shades[at].y = 1.0 - (1.0 - shades[at].y) * (1.0 - most * inside * inside)
+
+
+## The longest shadow in heights of its tree, on ground that falls away from the sun a little. drop: see _build().
+func _longest_cast(drop: float) -> float:
+	return minf(1.0 / maxf(drop - 0.25, 0.01), tree_cast_longest)
+
+
+## Whether trees may stand near a cell that has none itself, on the side its long shadows come from. reach = the
+## longest shadow. Looks at a few places only: wetness changes slowly.
+func _trees_beside(s: NoiseTerrainSettings, ox: float, oz: float, size: float, reach: Vector2) -> bool:
+	var from: Vector2 = Vector2(ox - maxf(reach.x, 0.0), oz - maxf(reach.y, 0.0))
+	var room: Vector2 = Vector2(size, size) + reach.abs()
+	var across: int = clampi(ceili(room.x / 24.0), 2, 12)
+	var down: int = clampi(ceili(room.y / 24.0), 2, 12)
+	for j: int in down + 1:
+		for i: int in across + 1:
+			if s.tree_moisture(from.x + room.x * float(i) / float(across), from.y + room.y * float(j) / float(down)) >= 0.43:
+				return true
+	return false
+
+
+## Lays the shadow of a tree's crown at `foot` in the cell on the ground's points (0 to 1): an oval, stretched
+## away from the sun. crown = its middle, half its height and its radius in metres; drop = how far sunlight comes
+## down towards the ground in a metre along it.
+static func _cast_shadow(shades: PackedVector2Array, foot: Vector2, crown: Vector3, way: Vector2, drop: float, least: float, n: int, step: float) -> void:
+	if crown.z <= 0.0:
+		return
+	var middle: Vector2 = foot + way * crown.x / drop
+	var long: float = sqrt(crown.z * crown.z + crown.y * crown.y / (drop * drop))
+	var wide: float = maxf(crown.z, least)
+	var most: float = crown.z / wide # A shadow made wider is made fainter.
+	long = maxf(long, least)
+	var reach_x: float = sqrt(way.x * way.x * long * long + way.y * way.y * wide * wide)
+	var reach_z: float = sqrt(way.y * way.y * long * long + way.x * way.x * wide * wide)
+	for j: int in range(maxi(ceili((middle.y - reach_z) / step), 0), mini(floori((middle.y + reach_z) / step), n) + 1):
+		for i: int in range(maxi(ceili((middle.x - reach_x) / step), 0), mini(floori((middle.x + reach_x) / step), n) + 1):
+			var off: Vector2 = Vector2(float(i), float(j)) * step - middle
+			var along: float = off.dot(way) / long
+			var across: float = off.cross(way) / wide
+			var inside: float = 1.0 - along * along - across * across
+			if inside > 0.0:
+				var at: int = j * (n + 1) + i
+				shades[at].x = 1.0 - (1.0 - shades[at].x) * (1.0 - most * minf(inside * 1.8, 1.0))
+
+
+## Where a tree's crown is, in the mesh's own units: its middle, half its height and its radius.
+static func _crown_of(mesh: Mesh) -> Vector3:
+	if mesh == null:
+		return Vector3.ZERO
+	var out: PackedFloat32Array = PackedFloat32Array() # How far out each point is,
+	var up: PackedFloat32Array = PackedFloat32Array() # and how high.
+	var widest: float = 0.0
+	for s: int in mesh.get_surface_count():
+		for v: Vector3 in mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			out.append(Vector2(v.x, v.z).length())
+			up.append(v.y)
+			widest = maxf(widest, out[-1])
+	var low: float = INF
+	var high: float = -INF
+	for v: int in up.size():
+		high = maxf(high, up[v])
+		if out[v] > widest * 0.5: # (A trunk is narrower.)
+			low = minf(low, up[v])
+	if low > high:
+		return Vector3.ZERO
+	low = maxf(low, 0.0)
+	return Vector3((low + high) * 0.5, (high - low) * 0.5, widest * 0.85)
+
+
+## Tells the shade under trees where real tree shadows fade out, in metres in front of the camera, so
+## that one takes over from the other. 0, 0 = there are none: shade from right up close.
+## NoiseTerrainSky calls this for its sun; call it yourself if you don't use that node.
+## tree_shade_near, at 0 or more, is used instead of what is given here.
+func set_tree_shadow_range(from: float, to: float) -> void:
+	if _tree_fade.is_empty() or terrain_material == null:
+		return
+	# Only models cast shadows, so there are none past the last model.
+	var end: float = minf(to, _tree_fade.model_end) if tree_shadows else 0.0
+	if tree_shade_near >= 0.0:
+		end = tree_shade_near
+		from = end * 0.8
+	var range_now: Vector2 = Vector2(minf(from, end * 0.8), end) if end > 0.0 else Vector2.ZERO
+	if terrain_material.get_shader_parameter("tree_shade_from") != range_now:
+		terrain_material.set_shader_parameter("tree_shade_from", range_now)
 
 
 ## Works out the distances the tree shaders fade over, from the cell sizes, so each change
@@ -1712,7 +2225,22 @@ func _setup_tree_fades() -> void:
 		m.set_shader_parameter("far_fade_start", _tree_fade.far_start)
 		m.set_shader_parameter("far_fade_end", _tree_fade.far_end)
 		m.set_shader_parameter("grow_rate", tree_grow_rate)
+		m.set_shader_parameter("tree_variety", tree_variety)
 		m.set_shader_parameter("swap_seconds", swap_seconds)
+	_push_fake_shadows()
+	# A cell that can still split is never nearer than its size x lod_distance.
+	_tree_shade_lod = max_lod
+	while _tree_shade_lod > _tree_top_lod and settings.cell_size / float(1 << (_tree_shade_lod - 1)) * lod_distance < tree_shade_distance:
+		_tree_shade_lod -= 1
+	_tree_tallest = 0.0
+	for kind: TreeKind in _tree_kinds:
+		var room: AABB = kind.model.get_aabb() if kind.model != null else AABB()
+		kind.shade_reach = (room.size.x + room.size.z) * 0.25 * tree_shade_size
+		kind.crown = _crown_of(kind.model)
+		_tree_tallest = maxf(_tree_tallest, kind.height)
+	terrain_material.set_shader_parameter("tree_shade_strength", tree_shade_strength if trees else 0.0)
+	terrain_material.set_shader_parameter("tree_shade_distance", tree_shade_distance)
+	set_tree_shadow_range(0.0, 0.0) # Until a NoiseTerrainSky, or you, says otherwise.
 	# Far forest painted on the ground matches the trees too, unless the material has its own colour.
 	if _tree_ground.has("canopy") and terrain_material.get_shader_parameter("forest_color") == null:
 		terrain_material.set_shader_parameter("forest_color", _tree_ground.canopy)
@@ -1735,15 +2263,130 @@ func _make_water() -> void:
 func _fade_materials() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = _tree_materials.duplicate()
 	out.append(terrain_material)
+	if _field_material != null:
+		out.append(_field_material)
+	return out
+
+
+## Fills _tree_kinds from the terrain's own tree and tree_mix, and gives back the model each is made from.
+func _list_tree_kinds() -> Array[Mesh]:
+	var sources: Array[Mesh] = [tree_mesh if tree_mesh != null else ImpostorTestTrees.preset(int(tree_preset))]
+	var own: TreeKind = TreeKind.new()
+	own.height = tree_height
+	_tree_kinds = [own]
+	_tree_materials = []
+	var total: float = 0.0
+	for more: NoiseTerrainTree in tree_mix:
+		if more == null or more.share <= 0.0:
+			continue
+		var kind: TreeKind = TreeKind.new()
+		kind.height = more.height
+		kind.shadows = more.shadows
+		total += more.share
+		kind.until = total
+		sources.append(more.mesh if more.mesh != null else ImpostorTestTrees.preset(int(more.preset)))
+		_tree_kinds.append(kind)
+	if total > 1.0: # Shares of more than all the trees: keep their proportions.
+		for i: int in range(1, _tree_kinds.size()):
+			_tree_kinds[i].until /= total
+	for i: int in sources.size():
+		if tree_sun_shade:
+			_tree_kinds[i].sun_shade = _find_sun_shade(sources[i])
+		_tree_kinds[i].model = _prepare_tree_model(sources[i], _tree_kinds[i].sun_shade)
+		_tree_kinds[i].card = _make_tree_card()
+		_tree_kinds[i].card_material = ShaderMaterial.new()
+		_tree_kinds[i].card_material.shader = load(_SHADERS + "tree_billboard.gdshader")
+		_tree_materials.append(_tree_kinds[i].card_material)
+	print("[NoiseTerrain] tree models: %d kind(s), %s" % [sources.size(), ("built-in " + TreePreset.keys()[tree_preset].to_lower().replace("_", " ")) if tree_mesh == null else "your tree_mesh"])
+	return sources
+
+
+## How a tree shades itself: from the cache, or worked out now.
+func _find_sun_shade(source: Mesh) -> Array[PackedFloat32Array]:
+	var started: int = Time.get_ticks_msec()
+	var cache_key: String = _bake_cache.key("sun shade", source, {}) if cache_tree_bakes else ""
+	var shade: Array[PackedFloat32Array] = _bake_cache.load_sun_shade(cache_key)
+	var from: String = "loaded from the cache"
+	if shade.is_empty():
+		from = "worked out"
+		shade = TreeSunShade.bake(source)
+		_bake_cache.save_sun_shade(cache_key, shade)
+	print("[NoiseTerrain] tree sun shade: %s in %.2f s" % [from, float(Time.get_ticks_msec() - started) / 1000.0])
+	return shade
+
+
+## Which kind the tree on this spot of the finest grid is: the same at every level of detail.
+func _tree_kind_at(fx: int, fz: int) -> int:
+	if _tree_kinds.size() == 1:
+		return 0
+	var roll: float = _hash(fx, fz, 18)
+	for i: int in range(1, _tree_kinds.size()):
+		if roll < _tree_kinds[i].until:
+			return i
+	return 0
+
+
+## Splits a cell's trees into one buffer for each kind.
+func _sort_by_kind(all: PackedFloat32Array, kind_of: PackedByteArray) -> Array[PackedFloat32Array]:
+	if _tree_kinds.size() == 1:
+		return [all]
+	var out: Array[PackedFloat32Array] = []
+	for i: int in _tree_kinds.size():
+		var mine: PackedFloat32Array = PackedFloat32Array()
+		for t: int in kind_of.size():
+			if kind_of[t] == i:
+				mine.append_array(all.slice(t * _tree_stride, (t + 1) * _tree_stride))
+		out.append(mine)
+	return out
+
+
+## How many kinds of tree there are: the terrain's own (0), then those in tree_mix. Known once it has started.
+func get_tree_kinds() -> int:
+	return _tree_kinds.size()
+
+
+## Trees that you place yourself, such as an avenue along a road, drawn like the terrain's own: models
+## up close, cards further out, thinning with distance. places are in the space of the node you add the
+## result to, each with the tree's height in metres as its scale; they may lean. A tree's rank (0 to 1) says
+## how far out it shows: under 0.25 to twice as far as those above it, under 0.06 to four times.
+## Add it once the terrain has started. Null when there are no places.
+func plant_trees(kind: int, places: Array[Transform3D], ranks: PackedFloat32Array, shadows: bool = true) -> Node3D:
+	if places.is_empty() or kind < 0 or kind >= _tree_kinds.size():
+		return null
+	var buffer: PackedFloat32Array = PackedFloat32Array()
+	buffer.resize(places.size() * _tree_stride)
+	var box: AABB = AABB(places[0].origin, Vector3.ZERO)
+	for i: int in places.size():
+		var b: int = i * _tree_stride
+		var place: Transform3D = places[i]
+		for row: int in 3:
+			buffer[b + row * 4] = place.basis.x[row]
+			buffer[b + row * 4 + 1] = place.basis.y[row]
+			buffer[b + row * 4 + 2] = place.basis.z[row]
+			buffer[b + row * 4 + 3] = place.origin[row]
+		if _tree_stride == 20: # White, see _ready().
+			for k: int in range(12, 16):
+				buffer[b + k] = 1.0
+		buffer[b + _tree_stride - 4] = ranks[i]
+		buffer[b + _tree_stride - 3] = fposmod(place.origin.x * 0.713 + place.origin.z * 0.391, 1.0) # Tint.
+		box = box.expand(place.origin + place.basis.y * 1.5).expand(place.origin)
+	var spread: float = _tree_tallest
+	var out: Node3D = Node3D.new()
+	out.add_child(_tree_instance(buffer, box.grow(spread), _tree_kinds[kind].card, _tree_kinds[kind].card_material, false))
+	if tree_draw != TreeDraw.CARDS_ONLY:
+		out.add_child(_tree_instance(buffer, box.grow(spread), _tree_kinds[kind].model, null, shadows and tree_shadows and _tree_kinds[kind].shadows))
 	return out
 
 
 ## A copy of the tree mesh where every surface draws with the fading tree shader, filled in
-## from that surface's own material.
-func _prepare_tree_model(source: Mesh) -> ArrayMesh:
+## from that surface's own material. sun_shade: see TreeSunShade; it may be empty.
+func _prepare_tree_model(source: Mesh, sun_shade: Array[PackedFloat32Array]) -> ArrayMesh:
 	var mesh: ArrayMesh = ArrayMesh.new()
 	for i: int in source.get_surface_count():
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(i))
+		if sun_shade.is_empty():
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(i))
+		else:
+			TreeSunShade.add_surface(mesh, source.surface_get_arrays(i), sun_shade[i])
 		var original: Material = source.surface_get_material(i)
 		if original == null and source is PrimitiveMesh:
 			original = (source as PrimitiveMesh).material
@@ -1751,7 +2394,6 @@ func _prepare_tree_model(source: Mesh) -> ArrayMesh:
 		mesh.surface_set_material(i, material)
 		if not _tree_materials.has(material):
 			_tree_materials.append(material)
-	print("[NoiseTerrain] tree model: %d surface(s), %s" % [mesh.get_surface_count(), ("built-in " + TreePreset.keys()[tree_preset].to_lower().replace("_", " ")) if tree_mesh == null else "your tree_mesh"])
 	return mesh
 
 
@@ -1781,19 +2423,35 @@ func _tree_surface_material(original: Material, index: int) -> ShaderMaterial:
 
 ## Renders a side view of the tree (with its own materials, flat white light, so the image
 ## holds plain colours) into the card texture, so distant cards look like the model.
-func _bake_tree_card(source: Mesh) -> void:
+func _bake_tree_card(source: Mesh, kind: TreeKind) -> void:
 	var aabb: AABB = source.get_aabb()
 	var top: float = maxf(aabb.end.y, 0.05)
 	var half: float = maxf(maxf(absf(aabb.position.x), absf(aabb.end.x)), maxf(absf(aabb.position.z), absf(aabb.end.z)))
 	half = maxf(half, 0.02)
-	_tree_card_material.set_shader_parameter("width", half * 2.0)
-	_tree_card_material.set_shader_parameter("card_height", top)
+	kind.card_material.set_shader_parameter("width", half * 2.0)
+	kind.card_material.set_shader_parameter("card_height", top)
 	if not bake_tree_cards or DisplayServer.get_name() == "headless":
 		print("[NoiseTerrain] tree cards: drawn conifer shape (no bake)")
 		return
-	print("[NoiseTerrain] tree cards: baking from the tree model...")
 	var height_px: int = 256
 	var width_px: int = clampi(roundi(height_px * half * 2.0 / top), 16, 512)
+	var cache_key: String = _bake_cache.key("card", source, {"width": width_px, "height": height_px}) if cache_tree_bakes else ""
+	var image: Image = _bake_cache.load_card(cache_key)
+	var from: String = "loaded from the cache,"
+	if image == null:
+		from = "baked"
+		image = await _render_tree_card(source, top, width_px, height_px)
+		if image == null:
+			return
+		_bake_cache.save_card(cache_key, image)
+	kind.card_material.set_shader_parameter("card_texture", ImageTexture.create_from_image(image))
+	kind.card_material.set_shader_parameter("use_card_texture", true)
+	print("[NoiseTerrain] tree cards: %s %dx%d from the tree model" % [from, width_px, height_px])
+
+
+## The side view for _bake_tree_card(), or null if it can't be rendered.
+func _render_tree_card(source: Mesh, top: float, width_px: int, height_px: int) -> Image:
+	print("[NoiseTerrain] tree cards: baking from the tree model...")
 	var viewport: SubViewport = SubViewport.new()
 	viewport.size = Vector2i(width_px, height_px)
 	viewport.own_world_3d = true
@@ -1829,7 +2487,7 @@ func _bake_tree_card(source: Mesh) -> void:
 	viewport.queue_free()
 	if image == null or image.is_empty():
 		print("[NoiseTerrain] tree cards: bake failed, using the drawn conifer shape")
-		return
+		return null
 	image.convert(Image.FORMAT_RGBA8)
 	# Fill the clear pixels with the tree's average colour, so mipmaps don't darken the edges.
 	var sum: Color = Color(0, 0, 0, 0)
@@ -1842,7 +2500,7 @@ func _bake_tree_card(source: Mesh) -> void:
 				count += 1
 	if count < 10:
 		print("[NoiseTerrain] tree cards: the bake came out empty, using the drawn conifer shape")
-		return
+		return null
 	var average: Color = sum / float(count)
 	for y: int in image.get_height():
 		for x: int in image.get_width():
@@ -1850,49 +2508,64 @@ func _bake_tree_card(source: Mesh) -> void:
 			if c.a <= 0.5:
 				image.set_pixel(x, y, Color(average.r, average.g, average.b, 0.0))
 	image.generate_mipmaps()
-	_tree_card_material.set_shader_parameter("card_texture", ImageTexture.create_from_image(image))
-	_tree_card_material.set_shader_parameter("use_card_texture", true)
-	print("[NoiseTerrain] tree cards: baked %dx%d from the tree model" % [width_px, height_px])
+	return image
 
 
 ## Replaces the flat card with an octahedral impostor of the tree model, if impostor_layout is
 ## set and there is a display to bake with. The impostor keeps the card's fades.
-func _bake_tree_impostor(source: Mesh) -> void:
+func _bake_tree_impostor(source: Mesh, kind: TreeKind) -> void:
 	if impostor_layout == ImpostorLayout.OFF:
 		return
 	if DisplayServer.get_name() == "headless":
 		print("[NoiseTerrain] tree impostors: no display, using the flat card")
 		return
-	print("[NoiseTerrain] tree impostors: baking %d views..." % [impostor_views * impostor_views])
-	var baker: TreeImpostorBaker = TreeImpostorBaker.new()
-	baker.views = impostor_views
-	baker.tile_size = impostor_tile_size
-	baker.slices = impostor_slices
-	baker.triangles = impostor_triangles
-	baker.collapse_empty = impostor_collapse_empty
-	baker.blend_padding = impostor_blend
-	baker.bake_normals = impostor_normal_map
-	var imp: TreeImpostor = await baker.bake(source, self)
+	var cache_key: String = ""
+	var sunny: bool = impostor_normal_map and not kind.sun_shade.is_empty()
+	if cache_tree_bakes:
+		var bake_settings: Dictionary = {"views": impostor_views, "tile": impostor_tile_size, "slices": impostor_slices,
+			"triangles": impostor_triangles, "collapse": impostor_collapse_empty, "blend": impostor_blend, "normals": impostor_normal_map}
+		if sunny: # (Only then, so that bakes from before there was such a thing still count.)
+			bake_settings.sun = true
+		cache_key = _bake_cache.key("impostor", source, bake_settings)
+		if cache_key.is_empty():
+			print("[NoiseTerrain] tree cache: this tree has a material that can't be checked for changes, so it is baked at every start")
+	var imp: TreeImpostor = _bake_cache.load_impostor(cache_key)
+	var from: String = "loaded from the cache"
 	if imp == null:
-		print("[NoiseTerrain] tree impostors: bake failed, using the flat card")
-		return
+		from = "baked"
+		print("[NoiseTerrain] tree impostors: baking %d views..." % [impostor_views * impostor_views])
+		var baker: TreeImpostorBaker = TreeImpostorBaker.new()
+		baker.views = impostor_views
+		baker.tile_size = impostor_tile_size
+		baker.slices = impostor_slices
+		baker.triangles = impostor_triangles
+		baker.collapse_empty = impostor_collapse_empty
+		baker.blend_padding = impostor_blend
+		baker.bake_normals = impostor_normal_map
+		if sunny:
+			baker.sun_shade = kind.sun_shade
+		imp = await baker.bake(source, self)
+		if imp == null:
+			print("[NoiseTerrain] tree impostors: bake failed, using the flat card")
+			return
+		_bake_cache.save_impostor(cache_key, imp)
 	var layout: int = int(impostor_layout) - 1
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = load(_SHADERS + "tree_impostor.gdshader")
 	imp.apply(material, layout, impostor_blend)
-	_tree_materials.erase(_tree_card_material)
-	_tree_card_material = material
+	_tree_materials.erase(kind.card_material)
+	kind.card_material = material
 	_tree_materials.push_front(material)
-	_tree_card = imp.make_mesh(layout)
-	_tree_impostor = imp
-	print("[NoiseTerrain] tree impostors: %s, %d views about %.0f degrees apart, atlas %d px%s, %d triangles per tree, baked in %.1f s" % [
+	kind.card = imp.make_mesh(layout)
+	kind.impostor = imp
+	print("[NoiseTerrain] tree impostors: %s, %d views about %.0f degrees apart, atlas %d px%s, %d triangles per tree, %s in %.2f s" % [
 		imp.layouts[layout].name, imp.frame_count(), imp.view_step_degrees(), imp.views * imp.tile_size,
-		" + normal map" if imp.normal_atlas != null else "", imp.triangle_count(layout), imp.bake_seconds])
+		(" + normal map" if imp.normal_atlas != null else "") + (" + sun shade" if imp.sun_atlas != null else ""), imp.triangle_count(layout), from, imp.bake_seconds])
 
 
-## The baked impostor, or null when distant trees use the flat card.
-func get_tree_impostor() -> TreeImpostor:
-	return _tree_impostor
+## The baked impostor of one kind of tree (0 = the terrain's own), or null when it uses the flat card.
+func get_tree_impostor(kind: int = 0) -> TreeImpostor:
+	return _tree_kinds[kind].impostor
 
 
 static func _make_tree_model() -> Mesh:

@@ -1,13 +1,14 @@
 shader_type spatial;
 // Colours the ground from height, slope and the climate values stored per vertex
 // (COLOR.r = moisture, COLOR.g = forest cover; COLOR.b is spare, see
-// NoiseTerrainSettings.ground_extra), and adds the cloud shadows.
+// NoiseTerrainSettings.ground_extra; COLOR.a = farm fields, if there are any), and adds the cloud shadows.
 // Where there is forest, the ground gets a darker forest-floor tint at every distance, and
 // takes on the canopy colour as the trees thin out with distance (see tree_fade.gdshaderinc).
 
 #include "clouds.gdshaderinc"
 #include "tree_fade.gdshaderinc"
 #include "cell_ease.gdshaderinc"
+#include "fields.gdshaderinc"
 
 uniform sampler2D detail_noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -27,9 +28,16 @@ uniform vec3 rock_color : source_color = vec3(0.36, 0.33, 0.30);
 uniform vec3 rock_dry_color : source_color = vec3(0.55, 0.33, 0.22);
 uniform vec3 snow_color : source_color = vec3(0.93, 0.95, 0.98);
 
+#ifdef SURFACE_DETAIL
+// NoiseTerrain includes surface_lookup.gdshaderinc above, if its `surface` is set.
+uniform int surface_debug = 0; // The order of DebugView in noise_terrain_surface.gd.
+#endif
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float sun_shade;
+varying float under_trees; // Shade from the trees round this point.
+varying float tree_shadow; // Long shadows of trees, for past the real ones.
 
 // How many levels coarser the shown cell across each edge is (z-, z+, x-, x+); set per cell
 // by NoiseTerrain. Each edge has 8 numbers of 4 bits, one for every eighth of it. Edge points move
@@ -79,6 +87,16 @@ vec4 shape_look(vec4 stored, float levels, vec4 own) {
 }
 
 void vertex() {
+	under_trees = UV.y;
+	tree_shadow = UV2.x;
+	if (UV.y > 0.0 || UV2.x > 0.0) { // UV2.y holds three whole numbers: level, shade left, shadow left.
+		float m = tree_metric((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		float level = floor(UV2.y / 65536.0);
+		float shade_left = floor(mod(UV2.y, 65536.0) / 256.0) / 255.0;
+		float shadow_left = mod(UV2.y, 256.0) / 255.0;
+		under_trees = tree_shade_left(UV.y, shade_left, level, m);
+		tree_shadow = tree_shade_left(UV2.x, shadow_left, level, m);
+	}
 #ifdef SWAP_FADE
 	in_cell = VERTEX.xz;
 #endif
@@ -147,6 +165,16 @@ void fragment() {
 	float n_mid = texture(detail_noise, xz / 128.0).r;
 	float n_big = texture(detail_noise, xz / 1024.0).r;
 
+#ifdef SURFACE_DETAIL
+	vec3 n_land = n;
+	vec4 detail;
+	vec4 relief;
+	float detail_level;
+	float detailed = surface_sample(xz, detail, relief, detail_level);
+	// The tiles are laid from above, so they are stretched on cliffs.
+	detailed *= smoothstep(0.55, 0.38, 1.0 - n.y);
+#endif
+
 	// Fine bumps close to the camera.
 	vec3 bump = texture(detail_normal, xz / 32.0).rgb * 2.0 - 1.0;
 	n = normalize(n + vec3(bump.x, 0.0, bump.y) * 0.35 * smoothstep(500.0, 30.0, dist));
@@ -159,6 +187,23 @@ void fragment() {
 	vec3 sand = mix(desert_color_a, desert_color_b, n_big);
 	vec3 grass = mix(grass_dry_color, grass_lush_color, smoothstep(0.4, 0.75, moist)) * (0.8 + 0.4 * n_mid);
 	vec3 colour = mix(sand, grass, smoothstep(0.34, 0.46, moist));
+#ifdef SURFACE_DETAIL
+	float detail_light = dot(detail.rgb, vec3(0.2126, 0.7152, 0.0722)) / SURFACE_GREY;
+	if (OUTPUT_IS_SRGB) { // The Compatibility renderer: all colours here are sRGB.
+		detail.rgb = surface_to_srgb(detail.rgb);
+		detail_light = pow(detail_light, 1.0 / 2.2);
+	}
+	colour = mix(colour, mix(colour * detail_light, detail.rgb, detail.a), detailed);
+	float relief_shown = detailed; // Farmland, beach and snow bury the stones.
+	if (fields_on) {
+		relief_shown *= 1.0 - COLOR.a;
+	}
+#endif
+	if (fields_on) {
+		FieldLook field = field_look(xz + world_origin);
+		vec3 farmed = mix(field.ground * (0.82 + 0.36 * n_fine), field.border * (0.7 + 0.6 * n_fine), field.border_share);
+		colour = mix(colour, farmed, COLOR.a);
+	}
 	// Forest: the same weighting the trees are placed with, so tint and trees match.
 	float trees_here = pow(clamp(forest, 0.0, 1.0), 0.6);
 	colour = mix(colour, forest_floor_color * (0.75 + 0.5 * n_mid), trees_here * forest_floor_strength);
@@ -166,20 +211,42 @@ void fragment() {
 	colour = mix(colour, forest_color * (0.7 + 0.6 * n_mid), canopy * 0.9);
 	colour = mix(colour, beach_color, smoothstep(sea_level + 6.0, sea_level + 1.5, h + (n_mid - 0.5) * 3.0));
 
+#ifdef SURFACE_DETAIL
+	relief_shown *= 1.0 - 0.8 * smoothstep(sea_level + 6.0, sea_level + 1.5, h + (n_mid - 0.5) * 3.0);
+#endif
+
 	vec3 rock = mix(rock_dry_color, rock_color, smoothstep(0.3, 0.5, moist)) * (0.65 + 0.7 * n_fine * n_mid * 2.0);
 	colour = mix(colour, rock, smoothstep(0.2, 0.38, slope + (n_mid - 0.5) * 0.14));
 
 	float snow = smoothstep(snow_line - 200.0, snow_line + 200.0, h + (n_big - 0.5) * 500.0) * smoothstep(0.55, 0.3, slope + (n_mid - 0.5) * 0.2);
 	colour = mix(colour, snow_color, snow);
+	colour *= tree_shade(under_trees, world_pos, -VERTEX.z);
 	colour *= mix(1.0, 0.55, smoothstep(sea_level, sea_level - 5.0, h)); // Wet ground under water.
 
 	ALBEDO = colour;
 	ROUGHNESS = mix(0.95, 0.55, snow);
 	SPECULAR = 0.2;
+#ifdef SURFACE_DETAIL
+	relief_shown *= 1.0 - 0.8 * snow;
+	// Where stones lie, theirs are the fine bumps.
+	n = normalize(n_land + vec3(bump.x, 0.0, bump.y) * 0.35 * smoothstep(500.0, 30.0, dist) * (1.0 - relief_shown * detail.a));
+	n = normalize(vec3(n.x / n.y - relief.x * relief_shown, 1.0, n.z / n.y - relief.y * relief_shown));
+	ROUGHNESS = mix(ROUGHNESS, relief.z, relief_shown);
+	AO = mix(1.0, relief.w, relief_shown);
+	AO_LIGHT_AFFECT = 0.7;
+	if (surface_debug == 1) {
+		ALBEDO = mix(ALBEDO, surface_level_colour(int(floor(detail_level))) * 0.5, 0.75 * detailed);
+	} else if (surface_debug == 2) {
+		vec2 spot;
+		int level = int(floor(detail_level));
+		ALBEDO = mix(ALBEDO, surface_find(xz, level, spot).z == level ? vec3(0.0, 0.3, 0.0) : vec3(0.8, 0.0, 0.0), 0.75 * step(length(xz - surface_centre), surface_reach));
+	}
+#endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
 	vec3 world = world_pos + vec3(world_origin.x, 0.0, world_origin.y);
 	sun_shade = 1.0 - cloud_shadow_strength * cloud_shadow_at(world, normalize(sun_direction), TIME);
+	sun_shade *= tree_cast_light(tree_shadow, world_pos, -VERTEX.z);
 }
 
 void light() {
