@@ -181,6 +181,7 @@ func _check_scene(intSeed: int) -> void:
 		GameSettings.intLastSeason = GameSettings.enmSeason
 		var matGround := nodMain.nodTerrain.terrain_material as ShaderMaterial
 		_expect(is_equal_approx(float(matGround.get_shader_parameter("season_lift")), float(Seasons.look(GameSettings.enmSeason).snow_lift)), "%s: the ground's snow line" % strName)
+		_expect(nodMain.nodTerrain.tree_mix.size() == 2 and nodMain.nodTerrain.tree_mix[0].mesh == Undergrowth.mesh_of(Undergrowth.Kind.YOUNG, GameSettings.enmSeason), "%s: young firs and bushes in the woods" % strName)
 		var intFrames := 0
 		while intFrames < 3000 and not (nodMain.nodTrain.visible and SaveGame.exists()):
 			await physics_frame

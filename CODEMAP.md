@@ -64,6 +64,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 - `farmland.gd` (`Farmland`): the field grid, what grows in each field, hedges, and the season's colours. Mirrored in `snow_terrain.gdshader` (`farm_field()`); change both together.
 - `broadleaf.gd` (`Broadleaf`): the blossom, green, gold or bare trees round the edges of the conifer clumps near the camera (`shaders/broadleaf.gdshader`).
+- `undergrowth.gd` (`Undergrowth`): the young firs and bushes among the conifers: models, seasons' colours, how many (`NoiseTerrain.tree_mix`; the title screen scatters its own). Static.
 - `building_sites.gd` (`BuildingSites`): where the buildings stand, picked from the seed on the natural ground (thread-safe, trees keep off them), and the village round a big station (`RailStation.is_big()`).
 - `buildings.gd` (`Buildings`): the scene node that draws those near the camera: plinths, paint, roof snow, lit windows, clock hands. The title screen uses it too.
 - `placeholders/`: the models, made by `tools/build_buildings.gd`.
@@ -100,8 +101,10 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
 | Fields | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
 | Seasonal parcels, decorations | `season_props.gd` (`DIC_CARGO`, `DIC_DECOR`), `career.gd` (`DIC_CARGO_VALUE`), `folk.gd` (`DIC_WHY`), `tools/build_decor.gd` | `season_check` |
-| Season colours, snow line, day length, weather | `seasons.gd` (`ARR_SEASONS`), `weather.gd` (`DIC_KINDS`), `broadleaf.gd` (`DIC_COLOURS`), `snowy_tree.gd` (`DIC_CAPS`) | `season_check`, `screenshot -- --season=N --weather=N --hour=N` |
+| Season colours, snow line, day length, weather | `seasons.gd` (`ARR_SEASONS`), `weather.gd` (`DIC_KINDS`), `broadleaf.gd` and `undergrowth.gd` (`DIC_COLOURS`), `snowy_tree.gd` (`DIC_CAPS`) | `season_check`, `screenshot -- --season=N --weather=N --hour=N` |
 | Where buildings stand, how many, village stations | `building_sites.gd`, `RailStation.FLT_BIG_SHARE` | `scenery_check` |
+| Small trees and bushes in the woods: share, height, colours | `undergrowth.gd` (constants at the top) | `season_check`, `screenshot` |
+| Long shadows of far trees | `tree_cast_strength`, `tree_cast_longest` on the NoiseTerrain in `main.tscn` | `screenshot -- --time=0` |
 | Snow, grass and rock colours | `snow_terrain.gdshader` settings in `main.tscn` | `screenshot` |
 | Ground builds slowly | `SnowMountainSettings.thread_copy()` and the `thread_view()`s of `line_ground.gd`, `farmland.gd`, `building_sites.gd` | `scenery_check`, `route_check` |
 | Stutter during the ride | `railway.gd`, `line_view.gd`, `buildings.gd` | `frame_time_check` |

@@ -129,6 +129,7 @@ func _enter_tree() -> void:
 		resWorld.apply_thaw(nodTerrain.terrain_material as ShaderMaterial)
 		resWorld.apply_season(nodTerrain.terrain_material as ShaderMaterial)
 		nodTerrain.tree_mesh = SnowyTree.for_season(resWorld.enmSeason)
+		nodTerrain.tree_mix = Undergrowth.mix(resWorld.enmSeason)
 		nodTerrain.forest_floor_color = Seasons.forest_floor(resWorld.enmSeason)
 		nodTerrain.view_cells = GameSettings.ARR_DETAIL_VIEW_CELLS[GameSettings.intDetail]
 	if nodRailway != null:
