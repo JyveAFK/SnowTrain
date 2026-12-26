@@ -13,6 +13,11 @@ extends SubViewportContainer
 ## Drop it in: you don't; the cab controls (ThrottleControl, ReverserControl, PointsControl)
 ## make one each. It ignores the mouse: the control it sits in takes the clicks.
 
+## Frames drawn after something changes (a few, so the lever has settled into the picture).
+const INT_DRAW_FRAMES := 3
+## A lever moving less than this (of 1) isn't worth drawing again: about 0.03 degrees.
+const FLT_LEVER_STEP := 0.0008
+
 ## Where the camera sits and looks (m, in the model's space), and its field of view.
 var vc3CameraAt := Vector3(1.25, 0.45, 0.0)
 var vc3LookAt := Vector3(0.0, 0.25, 0.0)
@@ -25,6 +30,33 @@ var nodLever: Node3D
 var _svpView: SubViewport
 var _camView: Camera3D
 var _basLeverRest := Basis.IDENTITY
+var _fltDrawn := INF # The lever value drawn last.
+var _intDraw := INT_DRAW_FRAMES # Frames still to draw; then the picture stays as it is.
+var _bolMoving := false # Your own model has an animation or particles: draw every frame.
+
+
+func _ready() -> void:
+	# Also while paused: the window can change size behind the menu, and that clears the picture.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_svpView.process_mode = Node.PROCESS_MODE_PAUSABLE
+	resized.connect(_draw_again)
+	visibility_changed.connect(_draw_again)
+
+
+## Draws the model only while something about it changes: a lever standing still costs nothing.
+## (The container turns drawing every frame back on when it is shown, hence every frame here.)
+func _process(_fltDelta: float) -> void:
+	if _bolMoving:
+		return
+	if _intDraw > 0:
+		_intDraw -= 1
+		_svpView.render_target_update_mode = SubViewport.UPDATE_ONCE
+	elif _svpView.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		_svpView.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _draw_again() -> void:
+	_intDraw = INT_DRAW_FRAMES
 
 
 ## Makes the view for a model id (call before adding it to the tree, or right after).
@@ -67,6 +99,8 @@ func setup(strModelId: String) -> void:
 		nodLever = nodModel.find_child("Lever", true, false) as Node3D
 		if nodLever != null:
 			_basLeverRest = nodLever.transform.basis
+		for strMoving: String in ["AnimationPlayer", "GPUParticles3D", "CPUParticles3D"]:
+			_bolMoving = _bolMoving or nodModel.is_class(strMoving) or not nodModel.find_children("*", strMoving, true, false).is_empty()
 	aim()
 
 
@@ -77,9 +111,12 @@ func aim() -> void:
 	_camView.fov = fltFov
 	_camView.position = vc3CameraAt
 	_camView.look_at_from_position(vc3CameraAt, vc3LookAt, Vector3.UP)
+	_draw_again()
 
 
 ## Leans the lever: -1 to 1 of fltMaxAngle (positive: its top towards -Z, right on screen).
 func set_lever(fltValue: float) -> void:
-	if nodLever != null:
+	if nodLever != null and absf(fltValue - _fltDrawn) > FLT_LEVER_STEP:
+		_fltDrawn = fltValue
+		_draw_again()
 		nodLever.transform.basis = _basLeverRest * Basis(Vector3.RIGHT, -fltValue * fltMaxAngle)
