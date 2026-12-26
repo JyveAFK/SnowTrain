@@ -1,7 +1,8 @@
 extends SceneTree
 ## Runs game/main.tscn headless for a while with the lever at full power: checks the line
 ## gets planned before the ground is built, track chunks appear round the train, the train
-## moves off and keeps planning ahead, and the cars sit on the rails. Exits 1 on a failure.
+## moves off and keeps planning ahead, the train moves on every frame of a fast screen, and
+## the cars sit on the rails. Exits 1 on a failure.
 ## godot --headless --path . -s tools/scene_check.gd [-- --seconds=60]
 
 var _intFailed := 0
@@ -46,13 +47,32 @@ func _run() -> void:
 	_expect(fltMoved > fltSeconds * 1.5, "train moves under power")
 	_expect(intLaid >= 10, "track chunks laid round the train")
 	_expect(nodRailway.objRoute.get_length() >= nodTrain.get_distance() + nodRailway.fltPlanAhead - 100.0, "line kept planned ahead")
+	await _check_smooth(nodTrain)
 	var vc3Loco := nodTerrain.to_world(nodTrain.arrCars[0].global_position)
-	var fltLocoMid := nodTrain.get_distance() - nodTrain.arrCars[0].fltLength * 0.5
+	var fltLocoMid := nodTrain.get_shown_distance() - nodTrain.arrCars[0].fltLength * 0.5
 	var vc3Rail := nodRailway.objRoute.sample_point(fltLocoMid) + Vector3.UP * TrackMesh.FLT_RAIL_TOP
 	print("[scene_check] loco middle is %.2f m from the rail top under it" % vc3Loco.distance_to(vc3Rail))
 	_expect(vc3Loco.distance_to(vc3Rail) < 0.3, "loco on the rails")
 	print("[scene_check] %s" % ["all checks passed" if _intFailed == 0 else "%d checks FAILED" % _intFailed])
 	quit(1 if _intFailed > 0 else 0)
+
+
+## On a screen faster than the physics ticks (60 a second) the train still moves every frame.
+func _check_smooth(nodTrain: Train) -> void:
+	var intMaxWas := Engine.max_fps
+	Engine.max_fps = 144
+	var intStill := 0
+	var intFrames := 0
+	var fltWas := nodTrain.get_shown_distance()
+	for intI: int in 200:
+		await process_frame
+		var fltNow := nodTrain.get_shown_distance()
+		if intI >= 50:
+			intFrames += 1
+			intStill += int(absf(fltNow - fltWas) < 0.001)
+		fltWas = fltNow
+	Engine.max_fps = intMaxWas
+	_expect(nodTrain.get_speed() > 1.0 and intStill <= floori(intFrames * 0.03), "train moves every frame at 144 a second (still in %d of %d)" % [intStill, intFrames])
 
 
 func _expect(bolOk: bool, strWhat: String) -> void:

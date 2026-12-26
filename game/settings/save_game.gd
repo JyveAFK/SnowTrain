@@ -11,6 +11,8 @@ extends RefCounted
 
 const INT_VERSION := 1
 const STR_PLAYERS := "user://journey.cfg"
+## Added to a file's name while a new one is written beside it (save_file()).
+const STR_NEW := ".new"
 
 ## Where the journey is kept (the checks in tools/ point it at a file of their own).
 static var strPath: String = STR_PLAYERS
@@ -25,7 +27,7 @@ static func is_players_own() -> bool:
 
 
 static func exists() -> bool:
-	return FileAccess.file_exists(strPath)
+	return FileAccess.file_exists(strPath) or FileAccess.file_exists(strPath + STR_NEW)
 
 
 ## The saved journey, or an empty dictionary when there is none (or it can't be read).
@@ -35,7 +37,7 @@ static func exists() -> bool:
 ## saved_at (text).
 static func read() -> Dictionary:
 	var cfgFile := ConfigFile.new()
-	if cfgFile.load(strPath) != OK:
+	if not load_file(cfgFile, strPath):
 		return {}
 	if int(cfgFile.get_value("journey", "version", 0)) != INT_VERSION:
 		return {}
@@ -49,8 +51,11 @@ static func read() -> Dictionary:
 
 ## Forgets the saved journey (its career finished it).
 static func clear() -> void:
-	if bolEnabled and exists():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(strPath))
+	if not bolEnabled:
+		return
+	for strOld: String in [strPath, strPath + STR_NEW]:
+		if FileAccess.file_exists(strOld):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(strOld))
 
 
 static func write(dicJourney: Dictionary) -> void:
@@ -61,9 +66,31 @@ static func write(dicJourney: Dictionary) -> void:
 	for strKey: String in dicJourney:
 		cfgFile.set_value("journey", strKey, dicJourney[strKey])
 	cfgFile.set_value("journey", "saved_at", Time.get_datetime_string_from_system(false, true))
-	var intErr := cfgFile.save(strPath)
+	var intErr := save_file(cfgFile, strPath)
 	if intErr != OK:
 		push_warning("SaveGame: could not save %s (%s)" % [strPath, error_string(intErr)])
+
+
+## Saves a file so that a crash part way never loses the last one: written beside it first,
+## read back, and only then put in its place.
+static func save_file(cfgFile: ConfigFile, strFile: String) -> Error:
+	var strNew := strFile + STR_NEW
+	var intErr := cfgFile.save(strNew)
+	if intErr != OK:
+		return intErr
+	if FileAccess.get_file_as_string(strNew) != cfgFile.encode_to_text():
+		return ERR_FILE_CORRUPT # (A full disk, say.) The last one stays.
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(strNew), ProjectSettings.globalize_path(strFile))
+
+
+## Reads a file save_file() wrote, or the new one beside it when the game stopped just before
+## that took its place. False when neither can be read.
+static func load_file(cfgFile: ConfigFile, strFile: String) -> bool:
+	for strTry: String in [strFile, strFile + STR_NEW]:
+		cfgFile.clear()
+		if FileAccess.file_exists(strTry) and cfgFile.load(strTry) == OK and not cfgFile.get_sections().is_empty():
+			return true
+	return false
 
 
 ## A line for the title screen: "Snowbrook (seed 3, Alpine)".

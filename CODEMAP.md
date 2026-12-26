@@ -29,7 +29,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 ## `game/`: the train and the journey
 
-- `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go. `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
+- `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go (drawn between physics ticks, `get_shown_distance()`). `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
 - `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
 - `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels.
 - `arrival/`: `arrival_scene.gd` (the platform cutscene), `walker.gd` (one person's queue of actions).

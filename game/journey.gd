@@ -159,6 +159,7 @@ func _start() -> void:
 			Folk.fill_passenger(arrPassengers[intI], _intSeed, intI)
 		for intI: int in arrParcels.size():
 			Folk.fill_parcel(arrParcels[intI], _intSeed, intI)
+		_mend_destinations()
 		var dicSavedVisits: Dictionary = dicStart.get("visits", {})
 		for varKey: Variant in dicSavedVisits:
 			dicVisits[int(varKey)] = int(dicSavedVisits[varKey])
@@ -372,8 +373,8 @@ func waiting_at(intIndex: int) -> Dictionary:
 				arrCargo.append(_parcel(rngWho, intIndex, objStation.arrCargoTo[rngWho.randi() % objStation.arrCargoTo.size()]))
 			_dicWaiting[intIndex] = {"passengers": arrWho, "parcels": arrCargo}
 			return _dicWaiting[intIndex]
-		# A short line only has so many stations.
-		var intStations := objRoute.get_station_count() if objRoute.is_finished() else 0
+		# A short line only has so many stations (known before it is laid to its end).
+		var intStations := objRoute.get_station_count() if objRoute.is_finished() else objRoute.intEndStation + 1
 		var intWho := rngWho.randi_range(2, 7)
 		var intWhat := -1 # Not picked yet.
 		var bolCreeping := Career.is_creeping(dicCareer)
@@ -412,11 +413,37 @@ func _keep_near(intFrom: int, intTo: int) -> int:
 			if intKey < RailBranch.INT_SPUR_BASE:
 				intFurthest = maxi(intFurthest, intKey)
 		intOut = mini(intOut, intFurthest + 1)
-	if intOut < intFrom:
-		var objTo := objRoute.get_station(intOut)
-		if objTo != null and objTo.is_siding() and not objRoute.get_branch(objTo.intBranch).is_station_loop():
-			intOut = intFrom + 1
+	if intOut < intFrom and _is_dead_end(intOut):
+		intOut = intFrom + 1
+		if objRoute.intEndStation >= 0 and intOut > objRoute.intEndStation:
+			intOut = _open_station_before(intFrom) # The end of the line: there is no next one.
 	return intOut
+
+
+## True for a station in a siding that only rejoins the line at one end.
+func _is_dead_end(intIndex: int) -> bool:
+	var objRoute := nodRailway.objRoute
+	var objStation := objRoute.get_station(intIndex)
+	return objStation != null and objStation.is_siding() and not objRoute.get_branch(objStation.intBranch).is_station_loop()
+
+
+## The nearest station before intFrom that isn't in a dead-end siding (the first one never is).
+func _open_station_before(intFrom: int) -> int:
+	var intOut := intFrom - 1
+	while intOut > 0 and _is_dead_end(intOut):
+		intOut -= 1
+	return maxi(intOut, 0)
+
+
+## Journeys saved before 26 Dec 2026 can have loads for a station past the end of a short line:
+## gives them one they can get off at.
+func _mend_destinations() -> void:
+	var intEnd := nodRailway.objRoute.intEndStation
+	if intEnd < 0:
+		return
+	for dicLoad: Dictionary in arrPassengers + arrParcels:
+		if int(dicLoad.get("to", 0)) > intEnd:
+			dicLoad["to"] = _open_station_before(int(dicLoad.get("from", intEnd)))
 
 
 ## Where someone (or something) from station intFrom is going: one station on (60%) or two

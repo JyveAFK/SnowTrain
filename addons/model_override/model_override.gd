@@ -57,6 +57,12 @@ static var _strOtherFolder: String = ""
 static var _cfgMap: ConfigFile = null
 ## id -> PackedScene or Mesh, loaded once.
 static var _dicCache: Dictionary = {}
+## Only while the game runs (in the editor files come and go): ids none of your models match,
+## the placeholder paths, and the placeholder scenes. So a model is looked for on disk once,
+## not each time one is made. reload() forgets them.
+static var _dicNoModel: Dictionary = {}
+static var _dicPlaceholderPaths: Dictionary = {}
+static var _dicPlaceholderScenes: Dictionary = {}
 ## Warnings already printed, so a missing model warns once, not once per instance.
 static var _dicWarned: Dictionary = {}
 static var _objNotifier: ModelOverrideNotifier = null
@@ -118,12 +124,12 @@ static func make_folders() -> Error:
 	return OK
 
 
-## Re-reads the settings and the map and forgets loaded models (after editing files by hand).
+## Re-reads the settings and the map and forgets loaded models (after editing files by hand,
+## or adding a model while the game runs).
 static func reload() -> void:
 	_bolLoaded = false
 	_cfgMap = null
-	_dicCache.clear()
-	_dicWarned.clear()
+	_forget_models()
 	_ensure_loaded()
 	notifier().changed.emit()
 
@@ -156,10 +162,12 @@ static func register_placeholder(strId: String, strScenePath: String) -> Error:
 	var cfgFile := ConfigFile.new()
 	cfgFile.load(STR_PLACEHOLDERS_PATH) # Missing is fine: it is made.
 	cfgFile.set_value(STR_PLACEHOLDER_SECTION, strId, strScenePath)
+	_forget_placeholders()
 	return cfgFile.save(STR_PLACEHOLDERS_PATH)
 
 
 static func unregister_placeholder(strId: String) -> Error:
+	_forget_placeholders()
 	var cfgFile := ConfigFile.new()
 	if cfgFile.load(STR_PLACEHOLDERS_PATH) != OK:
 		return OK
@@ -320,14 +328,21 @@ static func instantiate(strId: String) -> Node3D:
 	var nodModel := instantiate_override(strId)
 	if nodModel != null:
 		return nodModel
-	var strPlaceholder := str(get_registered_placeholders().get(strId, ""))
+	var scnPlaceholder: PackedScene = _dicPlaceholderScenes.get(strId, null)
+	if scnPlaceholder != null:
+		return scnPlaceholder.instantiate() as Node3D
+	if _dicPlaceholderPaths.is_empty() or Engine.is_editor_hint():
+		_dicPlaceholderPaths = get_registered_placeholders()
+	var strPlaceholder := str(_dicPlaceholderPaths.get(strId, ""))
 	if strPlaceholder == "":
 		push_error("ModelOverride: no placeholder registered for \"%s\" in %s, and none of your models matches." % [strId, STR_PLACEHOLDERS_PATH])
 		return null
-	var scnPlaceholder := load(strPlaceholder) as PackedScene
+	scnPlaceholder = load(strPlaceholder) as PackedScene
 	if scnPlaceholder == null:
 		push_error("ModelOverride: placeholder for \"%s\" (%s) didn't load." % [strId, strPlaceholder])
 		return null
+	if not Engine.is_editor_hint():
+		_dicPlaceholderScenes[strId] = scnPlaceholder
 	return scnPlaceholder.instantiate() as Node3D
 
 
@@ -390,6 +405,18 @@ static func apply_extras(nodModel: Node3D, dicEntry: Dictionary) -> void:
 
 # ------------------------------------------------------------------ inside
 
+static func _forget_models() -> void:
+	_dicCache.clear()
+	_dicNoModel.clear()
+	_dicWarned.clear()
+	_forget_placeholders()
+
+
+static func _forget_placeholders() -> void:
+	_dicPlaceholderPaths = {}
+	_dicPlaceholderScenes.clear()
+
+
 static func _ensure_loaded() -> void:
 	if _bolLoaded:
 		return
@@ -417,8 +444,7 @@ static func _save_settings() -> void:
 	# The folder may have changed: read its map, forget models from the old one.
 	_cfgMap = null
 	_bolLoaded = false
-	_dicCache.clear()
-	_dicWarned.clear()
+	_forget_models()
 	_ensure_loaded()
 	notifier().changed.emit()
 
@@ -427,6 +453,7 @@ static func _save_map_and_refresh(strId: String) -> Error:
 	DirAccess.make_dir_recursive_absolute(get_folder())
 	var intErr := _cfgMap.save(get_map_path())
 	_dicCache.erase(strId)
+	_dicNoModel.clear()
 	_dicWarned.clear()
 	notifier().changed.emit()
 	return intErr
@@ -458,6 +485,17 @@ static func _file_exists(strPath: String) -> bool:
 static func _get_template(strId: String, dicEntry: Dictionary) -> Variant:
 	if _dicCache.has(strId):
 		return _dicCache[strId]
+	if _dicNoModel.has(strId):
+		return null
+	var varTemplate: Variant = _load_template(strId, dicEntry)
+	if varTemplate != null:
+		_dicCache[strId] = varTemplate
+	elif not Engine.is_editor_hint():
+		_dicNoModel[strId] = true
+	return varTemplate
+
+
+static func _load_template(strId: String, dicEntry: Dictionary) -> Variant:
 	var strPath := find_override_path(strId)
 	if strPath == "":
 		var strMapped := str(dicEntry["scene"])
@@ -478,8 +516,6 @@ static func _get_template(strId: String, dicEntry: Dictionary) -> Variant:
 			_warn_once(strId, "ModelOverride: %s is a %s, not a scene or mesh. Using the placeholder." % [strPath, resLoaded.get_class()])
 	if varTemplate == null:
 		_warn_once(strId, "ModelOverride: %s didn't load for %s. Using the placeholder." % [strPath, strId])
-		return null
-	_dicCache[strId] = varTemplate
 	return varTemplate
 
 

@@ -74,6 +74,8 @@ var bolHeld := false:
 var _bolPlaced := false
 var _intLastBranch := -1 # The branch the train was last on (its points go back to straight once it's left).
 var _bolStarted := false
+var _fltLastMove := 0.0 # Metres the last physics tick moved it along the path.
+var _fltPlacedAt := 0.0 # Path distance the cars were last placed at.
 
 
 func _ready() -> void:
@@ -122,6 +124,12 @@ func get_distance() -> float:
 	return objDrive.fltDistance
 
 
+## Distance along the path to draw the train at: between where the last two physics ticks put
+## it, so it moves a little every frame however fast the screen is (the ticks are 60 a second).
+func get_shown_distance() -> float:
+	return objDrive.fltDistance - _fltLastMove * (1.0 - Engine.get_physics_interpolation_fraction())
+
+
 ## Unit direction the loco points (towards the front of the train), in world space.
 func get_forward() -> Vector3:
 	if objPath == null:
@@ -130,15 +138,15 @@ func get_forward() -> Vector3:
 
 
 ## Scene position of the bed (centre line) fltBehind metres behind the front of the loco,
-## along the track the train is on (negative: ahead of it).
+## along the track the train is on (negative: ahead of it), as drawn this frame.
 func get_scene_point(fltBehind: float) -> Vector3:
-	return nodRailway.to_scene(objPath.point_at(objDrive.fltDistance - fltBehind))
+	return nodRailway.to_scene(objPath.point_at(get_shown_distance() - fltBehind))
 
 
 ## Unit direction the loco points (towards the front of the train) fltBehind metres behind
-## the front of the loco.
+## the front of the loco, as drawn this frame.
 func get_scene_forward(fltBehind: float) -> Vector3:
-	return objPath.forward_at(objDrive.fltDistance - fltBehind)
+	return objPath.forward_at(get_shown_distance() - fltBehind)
 
 
 ## Rise over run fltBehind metres behind the front of the loco, going the way the loco
@@ -279,6 +287,8 @@ func place_at(intTrack: int, fltFront: float) -> void:
 	objDrive.fltLever = 0.0
 	objDrive.intDirection = 1
 	objDrive.fltDistance = fltFront
+	_fltLastMove = 0.0
+	_fltPlacedAt = fltFront
 	objPath.reset(intTrack, fltFront, 1, fltFront)
 	_lay_path()
 	_intLastBranch = intTrack
@@ -321,12 +331,14 @@ func _physics_process(fltDelta: float) -> void:
 	_lay_path()
 	var fltBefore := objDrive.fltDistance
 	objDrive.step(fltDelta, objPath.grade_at(objDrive.fltDistance - get_train_length() * 0.5))
-	var fltMoved := objDrive.fltDistance - fltBefore
+	_fltLastMove = objDrive.fltDistance - fltBefore
 	_lay_path()
 	_reset_points_behind()
 	_follow_fork()
 	nodRailway.fltFocus = get_main_distance()
-	_place_cars(fltMoved)
+	if not _bolPlaced:
+		_fltPlacedAt = get_shown_distance()
+		_place_cars()
 
 
 ## Once the whole train has come off a branch back onto the main line, that branch's points
@@ -410,15 +422,18 @@ func _start_on_line(objRoute: RailRoute) -> void:
 
 
 func _process(_fltDelta: float) -> void:
-	# Keep the cars on the line after a floating-origin shift between physics frames.
+	# Every frame, for smooth motion between physics ticks (and after a floating-origin shift).
 	if _bolPlaced and nodRailway != null and nodRailway.bolReady:
-		_place_cars(0.0)
+		_place_cars()
 
 
-func _place_cars(fltMoved: float) -> void:
+## Puts the cars on the line at get_shown_distance(), their wheels turned to match.
+func _place_cars() -> void:
+	var fltFront := get_shown_distance()
+	var fltMoved := fltFront - _fltPlacedAt
+	_fltPlacedAt = fltFront
 	var vc3Up := Vector3.UP * TrackMesh.FLT_RAIL_TOP
-	global_position = nodRailway.to_scene(objPath.point_at(objDrive.fltDistance) + vc3Up)
-	var fltFront := objDrive.fltDistance
+	global_position = nodRailway.to_scene(objPath.point_at(fltFront) + vc3Up)
 	for objCar: TrainCar in arrCars:
 		var fltMid := fltFront - objCar.fltLength * 0.5
 		var vc3A := objPath.point_at(fltMid + objCar.fltBogieSpacing * 0.5)
