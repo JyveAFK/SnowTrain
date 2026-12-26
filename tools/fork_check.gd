@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks valley forks and the other kinds of line headless. Four parts, one or more at a time
+## Checks valley forks and the other kinds of line headless. Five parts, one or more at a time
 ## with --part= (they don't depend on each other, so run them side by side):
 ## - plan: on the line alone: a fork turns up, its sides share everything up to the points, stay
 ##   apart and end in one parcels station each; the ground is levelled under both; saved and laid
@@ -9,6 +9,9 @@ extends SceneTree
 ##   takes it once more, passes the first station there (the other side is cut), runs into the
 ##   spur up to the buffer stop, calls at its station (parcels only) and backs out; the
 ##   journey saved there carries on there.
+## - lost: a journey saved at a spur's station whose saved line no longer fits: planned afresh with
+##   the same planner it carries on at that station; on a line that has no such fork any more it
+##   starts at the ordinary station nearest to it, and saves that.
 ## - shuttle: to the end of a short valley line, where it calls and drives back.
 ## - lake: across the place where a closed line's distances start again, both ways, and calls.
 ## A journey file of its own is used for each part (your saved journey is never touched).
@@ -24,7 +27,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var strParts := "plan,fork,shuttle,lake"
+	var strParts := "plan,fork,lost,shuttle,lake"
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--part="):
 			strParts = strArg.trim_prefix("--part=")
@@ -43,6 +46,8 @@ func _run() -> void:
 				await _check_plan()
 			"fork":
 				await _check_fork()
+			"lost":
+				await _check_lost()
 			"shuttle":
 				await _check_shuttle()
 			"lake":
@@ -154,11 +159,12 @@ func _check_saved(resWorld: SnowMountainSettings, objLine: RailLine, strWhat: St
 
 # ---------------------------------------------------------------- in the main scene
 
-func _start_main(intSeed: int, bolContinue: bool, enmShape: RailLine.Shape) -> SnowTrainMain:
+func _start_main(intSeed: int, bolContinue: bool, enmShape: RailLine.Shape, bolForks: bool = true) -> SnowTrainMain:
 	GameSettings.intWorldSeed = intSeed
 	GameSettings.intMountainType = _intMountains
 	GameSettings.bolContinue = bolContinue
 	var nodMain: SnowTrainMain = load("res://game/main.tscn").instantiate()
+	nodMain.nodRailway.bolForks = bolForks
 	root.add_child(nodMain)
 	# (By the clock: the line is planned on a worker thread meanwhile.)
 	var intStart := Time.get_ticks_msec()
@@ -263,6 +269,44 @@ func _check_fork() -> void:
 	_expect(nodTrain.get_lead_track() == -1 and _on_rails(nodTrain, nodMain.nodRailway.objRoute), "backed out onto the main line")
 	nodMain.queue_free()
 	await process_frame
+
+
+func _check_lost() -> void:
+	var arrMade := await _make(RailLine.Shape.ENDLESS, _intSeed)
+	var objLine: RailLine = arrMade[0]
+	while objLine.arrForks.is_empty() and objLine.objRoute.get_length() < 60000.0:
+		objLine.plan_step()
+	_expect(not objLine.arrForks.is_empty(), "a valley fork to lose")
+	if objLine.arrForks.is_empty():
+		return
+	var objFork := objLine.arrForks[0]
+	var intNumber := objFork.get_number()
+	objLine.decide()
+	var dicLine := objLine.get_line()
+	dicLine.check = int(dicLine.check) + 1 # As if from another version of the planner.
+	for bolStillThere: bool in [true, false]:
+		SaveGame.write({"seed": _intSeed, "mountains": _intMountains, "station": intNumber, "direction": 1, "shape": 0, "season": 0,
+			"passengers": [], "parcels": [], "line": dicLine})
+		var nodMain := await _start_main(_intSeed, true, RailLine.Shape.ENDLESS, bolStillThere)
+		var nodRailway := nodMain.nodRailway
+		_expect(nodRailway.bolReady and not nodRailway.bolLineReplayed, "the line was planned afresh, and that came to an end")
+		if not nodRailway.bolReady:
+			return # (Leaving would wait for the planning.)
+		await _frames(30)
+		var objHere := nodMain.nodJourney.objHere
+		_expect(objHere != null, "the train stands at a station")
+		if objHere != null and bolStillThere:
+			_expect(objHere.intIndex == intNumber and nodMain.nodTrain.get_lead_track() == intNumber, "the same fork again: at the spur's station")
+		elif objHere != null:
+			print("[fork_check] the spur left at %.0f m; now at %s, %.0f m" % [objFork.fltAt, objHere.strName, objHere.fltStart])
+			var bolNearest := objHere.intIndex < RailBranch.INT_SPUR_BASE
+			for intI: int in nodRailway.objRoute.get_station_count():
+				bolNearest = bolNearest and absf(objHere.fltStart - objFork.fltAt) <= absf(nodRailway.objRoute.get_station(intI).fltStart - objFork.fltAt)
+			_expect(bolNearest, "no such fork: at the ordinary station nearest to it")
+			_expect(int(SaveGame.read().get("station", -1)) == objHere.intIndex, "and the journey is saved there")
+			_expect(_on_rails(nodMain.nodTrain, nodRailway.objRoute), "every car is on its rails")
+		nodMain.queue_free()
+		await process_frame
 
 
 func _check_shuttle() -> void:
