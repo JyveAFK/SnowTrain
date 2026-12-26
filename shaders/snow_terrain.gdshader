@@ -30,6 +30,9 @@ shader_type spatial;
 //
 // Over tunnel portals the ground is cut away (tunnel_cutout.gdshaderinc, from TerrainTunnel).
 //
+// The shade round far trees is stored per vertex too (UV.y and UV2.y), and shows where the sun's
+// real shadows end, as in the addon's terrain shader. Its colour is tree_shade_color.
+//
 // The snow and grass patterns are read at the true world position (world_origin, wrapped
 // every PATTERN_WRAP metres, which all their scales divide), so they don't jump when the
 // floating origin moves.
@@ -142,6 +145,7 @@ group_uniforms;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float sun_shade;
+varying float under_trees; // Shade from the trees round this point (UV.y, NoiseTerrain's tree_shade_* settings).
 
 // How many levels coarser the shown cell across each edge is, 4 bits for every eighth of an edge;
 // set per cell by NoiseTerrain (see terrain.gdshader in the addon, whose vertex() this follows
@@ -304,6 +308,12 @@ void vertex() {
 		VERTEX.y += drop > 4 ? CUSTOM2[drop - 5] : (drop > 0 ? CUSTOM0[drop - 1] : 0.0);
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	under_trees = 0.0;
+	if (UV.y > 0.0) { // UV2.y holds three whole numbers: level, shade left, shadow left (unused here).
+		float level = floor(UV2.y / 65536.0);
+		float shade_left = floor(mod(UV2.y, 65536.0) / 256.0) / 255.0;
+		under_trees = tree_shade_left(UV.y, shade_left, level, tree_metric(world_pos));
+	}
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
@@ -457,6 +467,9 @@ void fragment() {
 
 	// A little glitter on the snow in the sun, close up.
 	float glint = step(0.9985, hash12(mod(floor(xz * 9.0), vec2(PATTERN_WRAP * 9.0)))) * smoothstep(25.0, 3.0, dist) * snowy * (1.0 - rock_mix) * (1.0 - ice) * (1.0 - trodden);
+
+	// Past the sun's real shadows, the ground round each tree is darkened instead.
+	colour *= tree_shade(under_trees, world_pos, -VERTEX.z);
 
 	ALBEDO = colour;
 	ROUGHNESS = mix(mix(mix(mix(0.95, snow_roughness, snowy), 0.95, trodden), 0.95, rock_mix), mix(mix(ice_roughness, 0.9, max(drifted, open_water)), 0.08, wet), ice);
