@@ -586,6 +586,25 @@ every ground, crossing and station check passes.
   Railway frames over 8 ms, three 30 s runs each: 8, 8, 4 before; 5, 15, 6 after.
 - Not checked: a real graphics card, an actual web export.
 
+## Done (code review fixes, 26 Dec 2026)
+
+- **Smooth train:** `Train` still drives on physics ticks (60 a second), but draws the cars at
+  `get_shown_distance()`, between the last two ticks, every frame. Cameras use `get_scene_point()` /
+  `get_scene_forward()`, which follow it. Physics jitter fix is 0 in the project settings, as Godot
+  advises for this. Before, at 144 frames a second the train jumped 30 cm, then stood still a frame or two.
+- **Short lines:** `Journey._keep_near()` could send loads past the last station (to avoid a dead-end
+  siding behind); it now picks the nearest open station back. `waiting_at()` knows the line's length
+  before it is laid to its end, and `_mend_destinations()` repairs journeys already saved.
+- **Sun shadows** reach 600 m, not 1500 m (`main.tscn`). Pictures from the chase camera, at the start in
+  midday sun and at 5.2 km in golden hour, look all but the same. About 16% less frame time on a software renderer.
+- **ModelOverride** (its PR of the same day): what it found is remembered while the game runs. A model
+  added while the game runs needs `ModelOverride.reload()`.
+- **Saves:** `SaveGame.save_file()` writes `<file>.new`, reads it back, then renames it over the last one;
+  `load_file()` falls back to the new one. The journey and the career both use them.
+- **Cab levers:** `CabModelView` draws only for a few frames after something changes, unless your own
+  model has an animation or particles.
+- Not checked: a real graphics card, an actual web export.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
