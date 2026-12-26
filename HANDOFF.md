@@ -627,6 +627,18 @@ time over winter woods and 39% less in summer hills (software renderer, 5 frames
 - The edge stitching in the addon's `vertex()` did not change this time.
 - Not checked: a real graphics card, an actual web export.
 
+## Done (streaky snow on steep slopes, 26 Dec 2026)
+
+The snow, grass and "where rock shows" patterns were read from straight above, so they stretched down steep faces.
+`snow_terrain.gdshader` now reads the two smaller ones (`n_fine`, `n_mid`) and the bumps from the sides as well, blended by
+the normal (`side_weights()`, `side_noise()`), like the rock.
+
+- Ground gentler than 25 to 35 degrees skips it: same picture, same cost. Steep faces have the same share of rock and
+  snow, but the patches lie in different places.
+- A view filled by a steep face took 7% longer a frame in Forward+, 16% in Compatibility (software renderer, one view, rough).
+- The big patterns (1 km and up) still come from above; their stretch doesn't show.
+- Not checked: a real graphics card, an actual web export.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

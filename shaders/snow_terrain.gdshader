@@ -33,6 +33,9 @@ shader_type spatial;
 // The shade round far trees is stored per vertex too (UV.y and UV2.y), and shows where the sun's
 // real shadows end, as in the addon's terrain shader. Its colour is tree_shade_color.
 //
+// On steep faces the smaller snow and grass patterns are read from the sides as well as from
+// above (side_noise()), so they don't stretch into streaks down the slope.
+//
 // The snow and grass patterns are read at the true world position (world_origin, wrapped
 // every PATTERN_WRAP metres, which all their scales divide), so they don't jump when the
 // floating origin moves.
@@ -292,6 +295,26 @@ float tri_noise(vec3 p, vec3 n, float scale) {
 	return texture(detail_noise, p.zy / scale).r * w.x + texture(detail_noise, p.xz / scale).r * w.y + texture(detail_noise, p.xy / scale).r * w.z;
 }
 
+// How much of a pattern is read from the sides (x: along world x, y: along world z), and from
+// above (z). The sides count for nothing up to 25 to 35 degrees, so gentle ground looks just as
+// it does read from above alone, and most of it on the steep faces.
+vec3 side_weights(vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= w.x + w.y + w.z;
+	w.xz = max(w.xz - 0.05, 0.0);
+	return vec3(w.xz, w.y) / (w.x + w.y + w.z);
+}
+
+// `top` (the noise at p.xz / scale) with the noise read from the sides blended in by
+// side_weights(). Mixing evens noise out, so its contrast is put back. `dx` and `dy` are the
+// derivatives of p: this is called in a branch.
+float side_noise(float top, vec3 p, vec3 dx, vec3 dy, vec3 w, float scale) {
+	float x_side = textureGrad(detail_noise, p.zy / scale, dx.zy / scale, dy.zy / scale).r;
+	float z_side = textureGrad(detail_noise, p.xy / scale, dx.xy / scale, dy.xy / scale).r;
+	float mixed = x_side * w.x + z_side * w.y + top * w.z;
+	return clamp(0.5 + (mixed - 0.5) / length(w), 0.0, 1.0);
+}
+
 void vertex() {
 	// UV.x: which edge the point is on (1 to 4) and how far along it, or which corner it is (5 to 8).
 	int edge = int(UV.x);
@@ -328,6 +351,16 @@ void fragment() {
 	float n_mid = texture(detail_noise, xz / 128.0).r;
 	float n_big = texture(detail_noise, xz / 1024.0).r;
 	float n_huge = texture(detail_noise, xz / PATTERN_WRAP).r;
+	// Steep faces: read the smaller patterns from the sides too, or they stretch into streaks.
+	vec3 pattern_pos = vec3(xz.x, world_pos.y, xz.y);
+	vec3 pattern_dx = dFdx(world_pos);
+	vec3 pattern_dy = dFdy(world_pos);
+	vec3 sides = side_weights(n);
+	bool steep = sides.x + sides.y > 0.0;
+	if (steep) {
+		n_fine = side_noise(n_fine, pattern_pos, pattern_dx, pattern_dy, sides, 16.0);
+		n_mid = side_noise(n_mid, pattern_pos, pattern_dx, pattern_dy, sides, 128.0);
+	}
 
 	// The trodden band beside the railway (COLOR.r below 0.43), only near enough to draw well.
 	float trodden = (1.0 - smoothstep(trodden_moisture, 0.43, COLOR.r)) * smoothstep(trodden_fade_distance, trodden_fade_distance * 0.6, dist);
@@ -355,8 +388,15 @@ void fragment() {
 	float snowy = max(above, patches);
 
 	// Soft drifts in the snow, rougher bumps in the grass, close to the camera.
-	vec3 bump = texture(detail_normal, xz / mix(32.0, 24.0, snowy)).rgb * 2.0 - 1.0;
-	n = normalize(n + vec3(bump.x, 0.0, bump.y) * mix(0.35, 0.18, snowy) * (1.0 - ice) * smoothstep(400.0, 20.0, dist));
+	float bump_scale = mix(32.0, 24.0, snowy);
+	vec3 bump_top = texture(detail_normal, xz / bump_scale).rgb * 2.0 - 1.0;
+	vec3 bump = vec3(bump_top.x, 0.0, bump_top.y);
+	if (steep) {
+		vec2 bump_x = textureGrad(detail_normal, pattern_pos.zy / bump_scale, pattern_dx.zy / bump_scale, pattern_dy.zy / bump_scale).rg * 2.0 - 1.0;
+		vec2 bump_z = textureGrad(detail_normal, pattern_pos.xy / bump_scale, pattern_dx.xy / bump_scale, pattern_dy.xy / bump_scale).rg * 2.0 - 1.0;
+		bump = bump * sides.z + vec3(0.0, bump_x.y, bump_x.x) * sides.x + vec3(bump_z.x, bump_z.y, 0.0) * sides.y;
+	}
+	n = normalize(n + bump * mix(0.35, 0.18, snowy) * (1.0 - ice) * smoothstep(400.0, 20.0, dist));
 
 	// Snow: fresh powder where it is "wet" (snowfall), packed and bluer where it is dry.
 	vec3 snow = mix(snow_packed_color, snow_color, smoothstep(0.25, 0.7, moist)) * (0.94 + 0.08 * n_mid);
