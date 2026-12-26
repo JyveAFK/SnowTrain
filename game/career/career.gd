@@ -118,7 +118,7 @@ static func setup() -> void:
 		return
 	_strLoaded = strPath
 	var cfgFile := ConfigFile.new()
-	var bolRead := cfgFile.load(strPath) == OK and int(cfgFile.get_value("career", "version", 0)) == INT_VERSION
+	var bolRead := SaveGame.load_file(cfgFile, strPath) and int(cfgFile.get_value("career", "version", 0)) == INT_VERSION
 	if not bolRead:
 		cfgFile.clear()
 	intJourney = maxi(int(cfgFile.get_value("career", "journey", 1)), 1)
@@ -145,7 +145,7 @@ static func save() -> void:
 	cfgFile.set_value("career", "parcels", intParcels)
 	cfgFile.set_value("career", "distance", fltDistance)
 	cfgFile.set_value("career", "best_points", fltBestPoints)
-	var intErr := cfgFile.save(strPath)
+	var intErr := SaveGame.save_file(cfgFile, strPath)
 	if intErr != OK:
 		push_warning("Career: could not save %s (%s)" % [strPath, error_string(intErr)])
 
