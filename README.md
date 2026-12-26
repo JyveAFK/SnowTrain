@@ -528,7 +528,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   `game/season/placeholders/`.
 - `build_buildings.gd`: rebuilds the building placeholders in `game/scenery/placeholders/`.
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned
-  before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails.
+  before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails,
+  the train moving on every frame at 144 a second.
 - `camera_check.gd`: C cycles chase -> front -> rear -> fly -> chase; the chase view swung right
   round the train keeps its distance, looks at the train and keeps every car in view.
 - `junction_check.gd`: counts sidings and passing loops on the route and checks the train's
@@ -548,7 +549,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `journey_check.gd`: stations and saving in the main scene, with its own save file: a new
   journey calls at the first station, stopping past a platform gives a hint, calling at the
   next one lets its passengers off and saves, Continue starts there with the same load, and a
-  journey saved 6 stations along (facing backwards) carries on from there (`-- --seed=7 --far=6`).
+  journey saved 6 stations along (facing backwards) carries on from there (`-- --seed=7 --far=6`). A crash while
+  saving loses nothing, and every load on a short line can be delivered.
 - `continue_check.gd`: plans a line, saves its choices and lays it again from them: the same
   line, much faster; other settings or damaged choices are noticed (`-- --km=40 --seed=1`).
 - `fork_check.gd`: valley forks and the other kinds of line, in four parts that can run side by

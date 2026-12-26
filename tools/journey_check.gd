@@ -8,7 +8,8 @@ extends SceneTree
 ## the same way, with the same load, standing ready; and a journey saved far along the line
 ## (--far=N stations, default 6) is carried on from there. Also: the card gives the next
 ## platform's length; running right past a station counts one missed (overrunning a platform
-## and backing up to it doesn't); the time of day for any hour matches the presets at theirs.
+## and backing up to it doesn't); the time of day for any hour matches the presets at theirs; a crash
+## while saving loses no journey; on short lines every load can be delivered.
 ## godot --headless --path . -s tools/journey_check.gd [-- --seed=7 --far=6]
 
 const STR_TEST_PATH := "user://journey_check.cfg"
@@ -46,6 +47,9 @@ func _run() -> void:
 	_expect(float(GameSettings.time_at_hour(2.0).energy) < 0.3 and float(GameSettings.time_at_hour(23.5).energy) < 0.3, "night is dark")
 	var fltClock := GameSettings.start_hour(GameSettings.INT_TIME_CLOCK)
 	_expect(fltClock >= 0.0 and fltClock < 24.0, "clock time of day reads %.2f h" % fltClock)
+
+	_check_safe_save()
+	await _check_short_lines()
 
 	# ---- A new journey.
 	var nodMain := await _start_main()
@@ -151,6 +155,64 @@ func _run() -> void:
 	GameSettings.intMountainType = dicSettings.type
 	print("[journey_check] %s" % ("all passed" if _intFailed == 0 else "%d FAILED" % _intFailed))
 	quit(1 if _intFailed > 0 else 0)
+
+
+## A crash while saving: the last journey, or the new one, is still there.
+func _check_safe_save() -> void:
+	var strNew := STR_TEST_PATH + SaveGame.STR_NEW
+	SaveGame.write({"seed": 1, "station": 3})
+	SaveGame.write({"seed": 1, "station": 4})
+	_expect(int(SaveGame.read().get("station", -1)) == 4 and not FileAccess.file_exists(strNew), "a save takes the last one's place")
+	var filHalf := FileAccess.open(strNew, FileAccess.WRITE)
+	filHalf.store_string("[journey]\n\nversion=1\nsee")
+	filHalf.close()
+	_expect(int(SaveGame.read().get("station", -1)) == 4, "stopped while writing: the last journey is still there")
+	SaveGame.write({"seed": 1, "station": 5})
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(STR_TEST_PATH), ProjectSettings.globalize_path(strNew))
+	_expect(SaveGame.exists() and int(SaveGame.read().get("station", -1)) == 5, "stopped before it took its place: the new journey is read")
+	SaveGame.clear()
+	_expect(not SaveGame.exists() and SaveGame.read().is_empty(), "cleared, both files")
+
+
+## Short there-and-back lines with stations in dead-end sidings, in a career: every load is for
+## another station on the line, also while the line isn't laid to its end yet.
+func _check_short_lines() -> void:
+	for intSeed: int in [6, 62]:
+		var resWorld: SnowMountainSettings = load("res://game/mountains.tres").duplicate(true)
+		GameSettings.configure_world(resWorld, intSeed, 1)
+		await resWorld.prepare()
+		var nodRailway := Railway.new()
+		nodRailway.objRoute = Railway.make_line(resWorld, RailLine.Shape.SHUTTLE, intSeed, Vector2.ZERO, 0.035, 280.0, GameSettings.planner_valley_cost(1)).objRoute
+		var objRoute := nodRailway.objRoute
+		var intLoads := 0
+		var intBad := 0
+		while true:
+			var bolAll := objRoute.is_finished()
+			for intStation: int in objRoute.get_station_count():
+				for intVisit: int in (5 if bolAll else 1):
+					for intNumber: int in [1, 5]:
+						var nodJourney := Journey.new()
+						nodJourney.nodRailway = nodRailway
+						nodJourney.dicCareer = {"journey": intNumber, "levels": {}}
+						nodJourney.intSeats = Career.seats(nodJourney.dicCareer)
+						for intI: int in objRoute.intEndStation + 1:
+							nodJourney.dicVisits[intI] = intVisit
+						var dicWaiting := nodJourney.waiting_at(intStation)
+						for dicLoad: Dictionary in dicWaiting.passengers + dicWaiting.parcels:
+							intLoads += 1
+							intBad += int(dicLoad.to < 0 or dicLoad.to > objRoute.intEndStation or dicLoad.to == intStation)
+						if bolAll and intStation == objRoute.intEndStation:
+							nodJourney.arrParcels = [{"from": intStation, "to": intStation + 1}]
+							nodJourney._mend_destinations()
+							intBad += int(nodJourney.arrParcels[0].to >= intStation or nodJourney._is_dead_end(nodJourney.arrParcels[0].to))
+						nodJourney.free()
+			if bolAll:
+				break
+			var intStations := objRoute.get_station_count()
+			while objRoute.get_station_count() == intStations and not objRoute.is_finished():
+				objRoute.plan_step()
+		_expect(intLoads > 50 and intBad == 0, "short line, seed %d: %d loads, %d that can't be delivered" % [intSeed, intLoads, intBad])
+		nodRailway.free()
 
 
 func _start_main() -> SnowTrainMain:
