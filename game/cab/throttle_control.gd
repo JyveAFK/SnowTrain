@@ -38,10 +38,13 @@ var _bolDragging := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	objView = make_view(self, strModelId, 0.11, 0.93)
+	objView = make_view(self, strModelId, 0.11, 0.8)
 	objView.fltMaxAngle = deg_to_rad(fltMaxAngle)
-	objView.vc3CameraAt = Vector3(1.3, 0.55, 0.05)
-	objView.vc3LookAt = Vector3(0.0, 0.24, 0.0)
+	# Aimed so the upright knob is whole and clear of COAST and its key; the view ends behind
+	# the speed dial, so the model's base doesn't stick out under it.
+	objView.fltFov = 27.1
+	objView.vc3CameraAt = Vector3(1.3, 0.71, 0.05)
+	objView.vc3LookAt = Vector3(0.0, 0.4, 0.0)
 	objView.aim()
 	tooltip_text = "Throttle: drag right for power, left to brake (W / S, X coast, Space brake)"
 
