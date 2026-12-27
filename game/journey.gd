@@ -147,7 +147,7 @@ func _start() -> void:
 		_save()
 		print("[Journey] a new journey from %s" % RailStation.make_name(_intSeed, 0))
 	else:
-		intLastStation = int(dicStart.get("station", 0))
+		intLastStation = nodRailway.get_start_station(int(dicStart.get("station", 0)))
 		arrPassengers = _dictionaries(dicStart.get("passengers", []))
 		arrParcels = _dictionaries(dicStart.get("parcels", []))
 		intDeliveredPassengers = int(dicStart.get("delivered_passengers", 0))

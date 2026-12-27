@@ -12,7 +12,9 @@ extends Node3D
 ## a station far along the line, the line is laid out to there first: from the steering
 ## choices saved with the journey (dicLine, RailRoute.replay()) in about a second, or, when
 ## those are missing or no longer give the same line, planned afresh (the same seed always
-## gives the same line), which takes a few seconds per 10 km.
+## gives the same line), which takes a few seconds per 10 km. When a game update has moved the
+## line and the valley spur it was saved on isn't there any more, it starts at the ordinary station
+## nearest to where the spur was (get_start_station()).
 ##
 ## Stations: the route picks them as it plans (RailRoute, RailStation); this node draws the
 ## ones near the train (Station nodes, children of this one) and says when one appears.
@@ -34,6 +36,10 @@ extends Node3D
 ##
 ## Chunks are built from world positions and placed in scene space, so they follow the
 ## terrain's floating origin.
+
+## Metres past where a saved valley fork was that a line planned afresh is searched for it (more than
+## RailLine.FLT_SIDE_MOST, so one in the same place is always found).
+const FLT_SPUR_SEARCH := 9000.0
 
 ## Sent once the first stretch of line is planned and the train can be placed.
 signal route_ready
@@ -130,6 +136,8 @@ var intPlanToStation := 0
 var dicLine := {}
 ## True when the line was laid from dicLine; false when it had to be planned.
 var bolLineReplayed := false
+## The spur station the journey was saved at when the line has no such spur any more, or -1.
+var intLostSpur := -1
 ## Metres planned so far while starting up, and how far it is going (for a loading read-out).
 var fltStartPlanned := 0.0
 var fltStartTarget := 0.0
@@ -215,6 +223,8 @@ func _begin() -> void:
 	if intPlanToStation > 0 and intPlanToStation < RailBranch.INT_SPUR_BASE:
 		# Roughly where that station is, for the read-out (2.5 km a station on average).
 		fltStartTarget = float(intPlanToStation) * 3800.0 + fltPlanAhead
+	elif intPlanToStation >= RailBranch.INT_SPUR_BASE:
+		fltStartTarget = _saved_spur_at() + fltPlanAhead
 	_intPlanTask = WorkerThreadPool.add_task(_plan_first_stretch, false, "SnowTrain first stretch of line")
 
 
@@ -261,6 +271,35 @@ func _replay_line() -> bool:
 	return true
 
 
+## About where the points of the spur the journey was saved on were (m), from the saved line; the
+## end of that line when it doesn't say.
+func _saved_spur_at() -> float:
+	var arrRecords: Array = dicLine.get("forks", [])
+	var intFork := intPlanToStation - RailBranch.INT_SPUR_BASE
+	var bytChoices: PackedByteArray = dicLine.get("choices", PackedByteArray())
+	var intChoices := int((arrRecords[intFork] as Dictionary).get("at", 0)) if intFork < arrRecords.size() else bytChoices.size()
+	return float(intChoices * RailRoute.INT_COMMIT) * RailRoute.FLT_STEP
+
+
+## The spur the journey was saved on isn't on this line: start at the ordinary station nearest to
+## where it was.
+func _give_up_spur() -> void:
+	var fltAt := _saved_spur_at()
+	var intNearest := 0
+	for intI: int in objRoute.get_station_count():
+		if absf(objRoute.get_station(intI).fltStart - fltAt) < absf(objRoute.get_station(intNearest).fltStart - fltAt):
+			intNearest = intI
+	print("[Railway] no valley spur %d on this line any more: starting at station %d" % [intPlanToStation, intNearest])
+	intLostSpur = intPlanToStation
+	intPlanToStation = intNearest
+
+
+## Where a journey saved at station intSaved carries on: there, or at the station picked instead
+## when that was a valley spur this line no longer has.
+func get_start_station(intSaved: int) -> int:
+	return intPlanToStation if intLostSpur >= 0 and intSaved == intLostSpur else intSaved
+
+
 ## On a worker thread (nothing reads the route meanwhile: the terrain is held): plans as far
 ## as the start station and fltPlanAhead past it, starting with the saved line if there is one.
 func _plan_first_stretch() -> void:
@@ -270,6 +309,9 @@ func _plan_first_stretch() -> void:
 	var intNextKm := (floori(fltStartPlanned / 5000.0) + 1) * 5
 	while true:
 		objRoute = objLine.objRoute
+		if intPlanToStation >= RailBranch.INT_SPUR_BASE and objRoute.get_station(intPlanToStation) == null \
+				and not objLine.is_trying_fork() and objRoute.get_length() > _saved_spur_at() + FLT_SPUR_SEARCH:
+			_give_up_spur()
 		var objStation := objRoute.get_station(intPlanToStation)
 		var fltTo := objStation.fltEnd + fltPlanAhead if objStation != null else INF
 		if not objLine.needs_step(fltTo) or (objRoute.is_finished() and objStation == null):

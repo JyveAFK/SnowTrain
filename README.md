@@ -553,9 +553,10 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   saving loses nothing, and every load on a short line can be delivered.
 - `continue_check.gd`: plans a line, saves its choices and lays it again from them: the same
   line, much faster; other settings or damaged choices are noticed (`-- --km=40 --seed=1`).
-- `fork_check.gd`: valley forks and the other kinds of line, in four parts that can run side by
-  side (`-- --part=plan`, `fork`, `shuttle` or `lake`): the line alone, saved and laid again;
-  taking either side of a fork, the spur and its parcels; to the end of a valley line and back;
+- `fork_check.gd`: valley forks and the other kinds of line, in five parts that can run side by
+  side (`-- --part=plan`, `fork`, `lost`, `shuttle` or `lake`): the line alone, saved and laid again;
+  taking either side of a fork, the spur and its parcels; carrying on from a spur the line no
+  longer has; to the end of a valley line and back;
   round a lake line past where its distances start again.
 - `station_stats.gd`: plans the line for 12 seeds and prints how much is in big earthworks,
   the gaps between stations and the cutting at each platform (`-- --km=20 --seeds=1-12 --mountains=1`).

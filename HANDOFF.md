@@ -644,6 +644,17 @@ time over winter woods and 39% less in summer hills (software renderer, 5 frames
 - The edge stitching in the addon's `vertex()` did not change this time.
 - Not checked: a real graphics card, an actual web export.
 
+## Done (Continue at a lost valley spur, 26 Dec 2026)
+
+- A journey saved at a spur's station whose saved line no longer fits (a planner change) was planned afresh until a
+  fork with that number turned up: for ever when there was none, and leaving the ride froze too.
+- `Railway._plan_first_stretch()` now looks `FLT_SPUR_SEARCH` (9 km) past where the saved fork was (its "at" in the
+  save, so older saves work too), then starts at the ordinary station nearest to that. `Train` and `Journey` ask
+  `Railway.get_start_station()`; the journey is saved there at once. The load aboard is kept.
+- A fork that is still in the same place is always found again, and the train stands at its spur as before.
+
+Checks: `fork_check -- --part=lost` (new part).
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

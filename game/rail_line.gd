@@ -95,6 +95,11 @@ func needs_step(fltTo: float) -> bool:
 	return _next_route(fltTo) != null
 
 
+## True while a place for a fork is being tried out.
+func is_trying_fork() -> bool:
+	return _objTry != null
+
+
 func _next_route(fltTo: float) -> RailRoute:
 	if _objTry != null:
 		return objRoute if _objTry.objB == null else _objTry.objB

@@ -403,7 +403,7 @@ func _lay_path() -> void:
 func _start_on_line(objRoute: RailRoute) -> void:
 	objPath = TrainPath.new(objRoute)
 	objPath.dicPoints = nodRailway.dicPoints
-	var objStation := objRoute.get_station(intStartStation) if intStartStation >= 0 else null
+	var objStation := objRoute.get_station(nodRailway.get_start_station(intStartStation)) if intStartStation >= 0 else null
 	var fltFront := maxf(fltStartDistance, get_train_length() + RailBranch.FLT_BUFFER)
 	var intTrack := -1
 	if objStation != null:
