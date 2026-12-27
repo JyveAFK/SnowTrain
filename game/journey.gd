@@ -40,6 +40,7 @@ signal step_taken(strWhat: String, dicItem: Dictionary)
 
 enum Phase { TRAVELLING, CALLING, READY }
 
+const INT_LOOKS := 5471 # Sets the looks' random numbers apart from who waits and where they go.
 const INT_SEATS := 72 # Three carriages of 24.
 const INT_PARCEL_ROOM := 12
 ## Fewest and most parcels waiting for a train that carries only parcels.
@@ -62,6 +63,12 @@ const ARR_PARCEL_KINDS: Array[String] = ["parcel", "sack of mail", "milk churn",
 ## Share of passengers going back a station rather than on.
 @export_range(0.0, 0.5) var fltBackShare: float = 0.12
 
+@export_group("Passengers")
+## Height of the shortest person, as a share of the model's own height (1 = as you made it).
+@export_range(0.5, 1.5, 0.01) var fltShortest: float = 0.9
+## Height of the tallest. Set both to 1 and everyone is as tall as their model.
+@export_range(0.5, 1.5, 0.01) var fltTallest: float = 1.1
+
 
 ## A saved journey to carry on from (SaveGame.read()); empty: a new journey.
 var dicStart := {}
@@ -73,7 +80,7 @@ var intParcelRoom := INT_PARCEL_ROOM
 var fltPoints := 0.0
 
 ## Aboard: passengers {"from", "to" (station indexes), "name", "coat" (0..6), "why", "met"
-## (someone waits for them)}, parcels {"from", "to", "kind", "for" (who it's for)}.
+## (someone waits for them), "model", "pick", "tall" (PassengerLook)}, parcels {"from", "to", "kind", "for" (who it's for)}.
 var arrPassengers: Array[Dictionary] = []
 var arrParcels: Array[Dictionary] = []
 var intDeliveredPassengers := 0
@@ -100,6 +107,9 @@ var _dicPassing := {} # Station index -> true while the train is passing it with
 
 
 func _ready() -> void:
+	PassengerLook.fltShortest = fltShortest
+	PassengerLook.fltTallest = fltTallest
+	PassengerLook.load_models()
 	if nodRailway != null:
 		nodRailway.station_shown.connect(_on_station_shown)
 		nodRailway.sides_changed.connect(_on_sides_changed)
@@ -157,6 +167,8 @@ func _start() -> void:
 		# Saves from before passengers had names: give them theirs.
 		for intI: int in arrPassengers.size():
 			Folk.fill_passenger(arrPassengers[intI], _intSeed, intI)
+		# And from before 27 Dec 2026, when they all looked the same: a look each.
+		PassengerLook.give_looks(arrPassengers, hash(Vector3i(_intSeed, intLastStation, INT_LOOKS)))
 		for intI: int in arrParcels.size():
 			Folk.fill_parcel(arrParcels[intI], _intSeed, intI)
 		_mend_destinations()
@@ -405,6 +417,7 @@ func waiting_at(intIndex: int) -> Dictionary:
 		for intI: int in intWho:
 			arrWho.append({"from": intIndex, "to": _keep_near(intIndex, pick_destination(rngWho, intIndex, fltBack, intStations, objRoute.bolLoop)), "name": Folk.first_name(rngWho),
 				"coat": rngWho.randi() % Folk.INT_COATS, "why": Folk.reason(rngWho), "met": rngWho.randf() < 0.6})
+		PassengerLook.give_looks(arrWho, hash(Vector4i(_intSeed, intIndex, int(dicVisits.get(intIndex, 0)), INT_LOOKS)))
 		var arrWhat: Array[Dictionary] = []
 		if intWhat < 0:
 			intWhat = rngWho.randi_range(0, 2)

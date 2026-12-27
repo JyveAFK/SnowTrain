@@ -24,8 +24,8 @@ extends Node
 ## it. A carriage without door markers uses its middle (and the van the last carriage's last door).
 ##
 ## People and props are ModelOverride ids, so your own models are used where you have them:
-## station/passenger (passengers, greeters and the people parcels are for; their "Coat" mesh
-## is tinted), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard. A model's AnimationPlayer with
+## station/passenger and station/passenger_1 to _8 (passengers, greeters and the people parcels
+## are for; PassengerLook picks the model, height and coat), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard. A model's AnimationPlayer with
 ## "walk", "idle", "hug" or "wave" is played (Walker).
 ##
 ## Drop it in: a Node in the main scene with this script; point it at the Journey, Train,
@@ -40,7 +40,6 @@ signal journey_completed
 const FLT_KEYS_AFTER := 0.6 # s before Space or Enter carry on (Space is the brake too).
 const STR_PORTER := "people/porter"
 const STR_GUARD := "people/guard"
-const STR_PERSON := Station.STR_PASSENGER
 
 @export var nodJourney: Journey
 @export var nodTrain: Train
@@ -372,12 +371,19 @@ func _place_camera() -> void:
 	camPlatform.make_current()
 
 
-func _walker(strId: String, vc3At: Vector3, intCoat: int = -1) -> Walker:
-	var nodModel := ModelOverride.instantiate(strId)
+## A walker for one of the staff (a ModelOverride id).
+func _walker(strId: String, vc3At: Vector3) -> Walker:
+	return _walk_model(ModelOverride.instantiate(strId), vc3At)
+
+
+## A walker for a passenger, or someone from PassengerLook.someone().
+func _person(dicWho: Dictionary, vc3At: Vector3) -> Walker:
+	return _walk_model(PassengerLook.make(dicWho), vc3At)
+
+
+func _walk_model(nodModel: Node3D, vc3At: Vector3) -> Walker:
 	if nodModel == null:
 		nodModel = Node3D.new()
-	if intCoat >= 0:
-		Station.dress(nodModel, Station.ARR_COATS[intCoat % Station.ARR_COATS.size()])
 	var objWalker := Walker.new()
 	objWalker.fltPace = fltPace
 	_nodCast.add_child(objWalker)
@@ -398,7 +404,7 @@ func _cast_getting_off(dicStep: Dictionary, fltDelay: float) -> void:
 	var dicWho: Dictionary = dicStep.item
 	var vc3Door := _arrDoors[_rngScene.randi() % _arrDoors.size()]
 	var vc3Out := _out_at(vc3Door)
-	var objWho := _walker(STR_PERSON, vc3Door - vc3Out * 0.3, int(dicWho.get("coat", 0)))
+	var objWho := _person(dicWho, vc3Door - vc3Out * 0.3)
 	objWho.visible = false
 	_intBusy += 1
 	var vc3Step := vc3Door + vc3Out * 1.2
@@ -409,7 +415,7 @@ func _cast_getting_off(dicStep: Dictionary, fltDelay: float) -> void:
 	if bool(dicWho.get("met", false)):
 		var vc3Meet := vc3Step + vc3Out * 1.6 + _along() * _rngScene.randf_range(-1.5, 1.5)
 		var vc3From := _nodStation.platform_point(_objStation.get_middle() + _rngScene.randf_range(-20.0, 20.0), Station.FLT_BACK - 1.0)
-		var objGreeter := _walker(STR_PERSON, vc3From, _rngScene.randi() % Station.ARR_COATS.size())
+		var objGreeter := _person(PassengerLook.someone(_rngScene, dicWho), vc3From)
 		objGreeter.face(vc3Meet)
 		var strKey := str(objWho.get_instance_id())
 		_intBusy += 1
@@ -440,15 +446,14 @@ func _cast_getting_on(dicStep: Dictionary, fltDelay: float) -> void:
 	var nodModel := _nodStation.take_waiting_node(dicWho)
 	var objWho: Walker
 	if nodModel != null:
-		var vc3At := _nodCast.to_local(nodModel.global_position)
-		# The station stood it facing the track; the walker turns it from here (keep its scale).
-		nodModel.transform = Transform3D(Basis.from_scale(nodModel.transform.basis.get_scale()), Vector3.ZERO)
-		objWho = Walker.new()
-		objWho.fltPace = fltPace
-		_nodCast.add_child(objWho)
-		objWho.setup(nodModel, vc3At)
+		# The station stood it facing the track; the walker turns it from here, so back to its own
+		# transform (its height, and your model map's turn and offset), standing on the same spot.
+		var trnOwn: Transform3D = nodModel.get_meta(PassengerLook.STR_META_OWN, Transform3D.IDENTITY)
+		var vc3At := _nodCast.to_local((nodModel.global_transform * trnOwn.affine_inverse()).origin)
+		nodModel.transform = trnOwn
+		objWho = _walk_model(nodModel, vc3At)
 	else:
-		objWho = _walker(STR_PERSON, _vc3Exit, int(dicWho.get("coat", 0)))
+		objWho = _person(dicWho, _vc3Exit)
 	var vc3Door := _nearest_door(objWho.position)
 	_intBusy += 1
 	objWho.wait(fltDelay).walk_to(vc3Door + _out_at(vc3Door) * 0.8).walk_to(vc3Door) \
@@ -470,7 +475,7 @@ func _cast_porter(arrJobs: Array[Dictionary]) -> void:
 		var dicStep := dicJob
 		if str(dicJob.what) == "unload":
 			var vc3For := _nodStation.platform_point(_objStation.get_middle() + _rngScene.randf_range(-25.0, 25.0), Station.FLT_BACK - 1.6)
-			var objFor := _walker(STR_PERSON, vc3For, _rngScene.randi() % Station.ARR_COATS.size())
+			var objFor := _person(PassengerLook.someone(_rngScene), vc3For)
 			objFor.face(_vc3Van)
 			var vc3Hand := vc3For + (_vc3Van - vc3For).normalized() * 0.9
 			objPorter.then(func() -> void: objPorter.hold(ModelOverride.instantiate(SeasonProps.parcel_id(dicJob.item)))) \

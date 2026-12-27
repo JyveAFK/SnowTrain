@@ -10,7 +10,9 @@ extends SceneTree
 ## platform; the house's floor is level with it and its plinth reaches down to the ground),
 ## and -Z faces the track (the stop board's -Z faces the train coming towards it).
 ## Markers: the name board has a Label3D "NameText" (or a Marker3D "Name" where the name
-## goes); the passenger's coat is a MeshInstance3D "Coat" (tinted per passenger).
+## goes); the passenger's coat is a MeshInstance3D "Coat" (tinted per passenger). Your own
+## passengers can go in station/passenger and station/passenger_1 to _8, about 1.7 m tall with
+## the feet at the origin: the game mixes them and varies their heights (PassengerLook).
 ## Re-running this overwrites the scenes.
 ## godot --headless --path . -s tools/build_station.gd
 
