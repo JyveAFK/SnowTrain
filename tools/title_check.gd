@@ -29,7 +29,7 @@ func _run() -> void:
 			intTitleFrames += 1
 		_expect(nodTitle._resWorld != null and nodTitle._resWorld.seed == 11 + intType, "title view built for %s" % GameSettings.ARR_MOUNTAIN_NAMES[intType])
 		_expect(nodTitle.nodCars.visible, "train placed")
-		_expect(nodTitle._mmiTrees.multimesh != null, "trees scattered")
+		_expect(nodTitle._arrTreeNodes.all(func(mmiKind: MultiMeshInstance3D) -> bool: return mmiKind.multimesh != null and mmiKind.multimesh.instance_count > 0), "trees scattered, tall and small")
 		var fltRail := nodTitle._objRoute.sample_point(nodTitle._fltFront).y
 		var fltLoco := nodTitle._arrCars[0].global_position.y
 		_expect(absf(fltLoco - (fltRail + TrackMesh.FLT_RAIL_TOP)) < 0.5, "loco on the rails (%.1f m, rails %.1f m)" % [fltLoco, fltRail])

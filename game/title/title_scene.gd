@@ -68,7 +68,7 @@ const FLT_BUILDINGS := 2500.0
 var _nodTitle: TitleMenu
 var _mshGround: MeshInstance3D
 var _mshTrack: MeshInstance3D
-var _mmiTrees: MultiMeshInstance3D
+var _arrTreeNodes: Array[MultiMeshInstance3D] = [] # One for each Undergrowth.Kind.
 var _matGround: ShaderMaterial
 var _arrCars: Array[TrainCar] = []
 var _nodStation: Station
@@ -125,9 +125,11 @@ func _ready() -> void:
 	_mshTrack = MeshInstance3D.new()
 	_mshTrack.name = "Track"
 	add_child(_mshTrack)
-	_mmiTrees = MultiMeshInstance3D.new()
-	_mmiTrees.name = "Trees"
-	add_child(_mmiTrees)
+	for strKind: String in Undergrowth.Kind.keys():
+		var mmiKind := MultiMeshInstance3D.new()
+		mmiKind.name = "Trees" + strKind.capitalize()
+		add_child(mmiKind)
+		_arrTreeNodes.append(mmiKind)
 	_nodBroadleaf = Broadleaf.new()
 	_nodBroadleaf.name = "Broadleaf"
 	add_child(_nodBroadleaf)
@@ -276,7 +278,9 @@ func _build_job(dicJob: Dictionary) -> void:
 			arrIndex.append_array([intA, intC, intB, intB, intC, intD])
 
 	# Trees: the same clumps as the ride (tree_moisture, forest_cover), kept off the line.
-	var arrTrees: Array[Transform3D] = []
+	var arrTrees: Array[Array] = [] # A list of Transform3D for each Undergrowth.Kind.
+	for intKind: int in Undergrowth.Kind.size():
+		arrTrees.append([])
 	var rngTrees := RandomNumberGenerator.new()
 	rngTrees.seed = hash(dicJob.seed)
 	var intHalf := int(fltTreeRadius / fltTreeSpacing)
@@ -302,8 +306,11 @@ func _build_job(dicJob: Dictionary) -> void:
 			var fltCover := NoiseTerrain.forest_cover(resWorld, fltMoist, fltH, 15.0 / sqrt(fltSx * fltSx + fltSz * fltSz + 225.0))
 			if fltCover <= 0.02 or fltRoll > pow(fltCover, 0.6):
 				continue
+			var enmKind := Undergrowth.pick(fposmod(fltTurn * 977.0, 1.0)) # (A roll of its own, so the other trees stay put.)
 			var fltScale := lerpf(vc2TreeHeight.x, vc2TreeHeight.y, fltSize) * fltTreeScale
-			arrTrees.append(Transform3D(Basis(Vector3.UP, fltTurn).scaled(Vector3.ONE * fltScale), Vector3(vc2Off.x, fltH - 0.3, vc2Off.y)))
+			if enmKind != Undergrowth.Kind.TALL:
+				fltScale = Undergrowth.height_of(enmKind) * lerpf(0.7, 1.3, fltSize)
+			arrTrees[enmKind].append(Transform3D(Basis(Vector3.UP, fltTurn).scaled(Vector3.ONE * fltScale), Vector3(vc2Off.x, fltH - 0.3, vc2Off.y)))
 
 	# The broadleaf trees round the edges of the clumps, square by square.
 	var dicSquares := {}
@@ -377,18 +384,20 @@ func _show_build(dicBuilt: Dictionary) -> void:
 	var dicSquares: Dictionary = dicBuilt.broadleaf
 	for vc2iSquare: Vector2i in dicSquares:
 		_nodBroadleaf.show_square(vc2iSquare, dicSquares[vc2iSquare])
-	var arrTrees: Array[Transform3D] = dicBuilt.trees
-	if mshTree != null:
+	var arrTrees: Array[Array] = dicBuilt.trees
+	var intTrees := 0
+	for intKind: int in arrTrees.size():
 		var mmNew := MultiMesh.new()
 		mmNew.transform_format = MultiMesh.TRANSFORM_3D
-		mmNew.mesh = mshTree
-		mmNew.instance_count = arrTrees.size()
-		for intI: int in arrTrees.size():
-			mmNew.set_instance_transform(intI, arrTrees[intI])
-		_mmiTrees.multimesh = mmNew
+		mmNew.mesh = mshTree if intKind == Undergrowth.Kind.TALL else Undergrowth.mesh_of(intKind as Undergrowth.Kind, GameSettings.enmSeason)
+		mmNew.instance_count = arrTrees[intKind].size()
+		for intI: int in arrTrees[intKind].size():
+			mmNew.set_instance_transform(intI, arrTrees[intKind][intI] as Transform3D)
+		_arrTreeNodes[intKind].multimesh = mmNew
+		intTrees += arrTrees[intKind].size()
 	_place_train()
 	print("[Title] seed %d, %s: view built in %.2f s (%d trees)" % [_intBuiltSeed,
-		GameSettings.ARR_MOUNTAIN_NAMES[_intBuiltType].get_slice(":", 0), dicBuilt.seconds, arrTrees.size()])
+		GameSettings.ARR_MOUNTAIN_NAMES[_intBuiltType].get_slice(":", 0), dicBuilt.seconds, intTrees])
 
 
 func _place_train() -> void:

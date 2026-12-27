@@ -32,6 +32,7 @@ shader_type spatial;
 //
 // The shade round far trees is stored per vertex too (UV.y and UV2.y), and shows where the sun's
 // real shadows end, as in the addon's terrain shader. Its colour is tree_shade_color.
+// Their long shadows (UV2.x) take over there too, and only take sunlight away.
 //
 // The snow and grass patterns are read at the true world position (world_origin, wrapped
 // every PATTERN_WRAP metres, which all their scales divide), so they don't jump when the
@@ -146,6 +147,7 @@ varying vec3 world_pos;
 varying vec3 world_normal;
 varying float sun_shade;
 varying float under_trees; // Shade from the trees round this point (UV.y, NoiseTerrain's tree_shade_* settings).
+varying float tree_shadow; // Their long shadows, sunlight taken away (UV2.x, tree_cast_* settings).
 
 // How many levels coarser the shown cell across each edge is, 4 bits for every eighth of an edge;
 // set per cell by NoiseTerrain (see terrain.gdshader in the addon, whose vertex() this follows
@@ -309,10 +311,14 @@ void vertex() {
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	under_trees = 0.0;
-	if (UV.y > 0.0) { // UV2.y holds three whole numbers: level, shade left, shadow left (unused here).
+	tree_shadow = 0.0;
+	if (UV.y > 0.0 || UV2.x > 0.0) { // UV2.y holds three whole numbers: level, shade left, shadow left.
+		float m = tree_metric(world_pos);
 		float level = floor(UV2.y / 65536.0);
 		float shade_left = floor(mod(UV2.y, 65536.0) / 256.0) / 255.0;
-		under_trees = tree_shade_left(UV.y, shade_left, level, tree_metric(world_pos));
+		float shadow_left = mod(UV2.y, 256.0) / 255.0;
+		under_trees = tree_shade_left(UV.y, shade_left, level, m);
+		tree_shadow = tree_shade_left(UV2.x, shadow_left, level, m);
 	}
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
 }
@@ -479,6 +485,7 @@ void fragment() {
 
 	vec3 world = world_pos + vec3(world_origin.x, 0.0, world_origin.y);
 	sun_shade = 1.0 - cloud_shadow_strength * cloud_shadow_at(world, normalize(sun_direction), TIME);
+	sun_shade *= tree_cast_light(tree_shadow, world_pos, -VERTEX.z);
 }
 
 void light() {

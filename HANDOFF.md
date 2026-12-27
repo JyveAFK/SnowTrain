@@ -605,6 +605,23 @@ every ground, crossing and station check passes.
   model has an animation or particles.
 - Not checked: a real graphics card, an actual web export.
 
+## Done (long shadows of far trees, mixed woods, 26 Dec 2026)
+
+Two more of the addon's options, asked for by Jyve. The addon itself is unchanged.
+
+- **Long shadows:** `tree_cast_strength` is 0.85 in `main.tscn`. Past the sun's real shadows (300 m) trees lay a shadow
+  away from the sun, up to five times their height, out to 1.5 km. It is worked out per ground point as cells are
+  built (`UV2.x`, `UV2.y`), and `snow_terrain.gdshader` takes it off the sunlight as the addon's `terrain.gdshader` does.
+- When the sun has moved 3 degrees the ground out to about 1.5 km is built again in the background, once nothing else
+  waits: about 7 s here on 2 threads, every few minutes when time passes. Longest frame while it did: 8 ms (headless).
+- **Mixed woods:** `Undergrowth` gives `tree_mix` young firs (24%, about 6 m) and bushes (16%, about 2.6 m) in the
+  season's colours. They take tall trees' places, so there are as many trees as before but fewer tall ones. Bushes cast
+  no sun shadow, real or painted. The title screen scatters the same mix.
+- Ground building, headless, one run each, so rough: 37.5 ms a cell before, 38.7 with both at midday, 49.3 in golden hour
+  (low sun, longer shadows). With the web's LIGHT profile 7.8 before, 8.0 in golden hour.
+- The first start in each season makes the pictures of two more trees (3 s here with software rendering), then keeps them.
+- Not checked: a real graphics card, an actual web export (the Compatibility renderer was, on the desktop build).
+
 ## Done (NoisyTerrain update: far trees, 26 Dec 2026)
 
 `addons/noise_terrain` is NoisyTerrain main at f673272 (its PR 43), copied unchanged. Jyve picked four things from it:
@@ -623,7 +640,7 @@ time over winter woods and 39% less in summer hills (software renderer, 5 frames
 
 - `tree_variety` is 0 in `main.tscn`: the addon's default of 1 tints whole trees, the snow on them too.
 - Left out: farm fields (we have `Farmland`), detailed ground (120 to 545 MB, mostly under snow), `kept_cells` (our
-  ground depends on the line laid), long fake shadows and mixed trees. All are off by default in the addon.
+  ground depends on the line laid), and at first the long fake shadows and mixed trees (now on, section above).
 - The edge stitching in the addon's `vertex()` did not change this time.
 - Not checked: a real graphics card, an actual web export.
 
@@ -631,7 +648,7 @@ time over winter woods and 39% less in summer hills (software renderer, 5 frames
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
   is under 0.43 when a world has no `tree_moisture()` of its own; the clumps here come from it.
-- Conifers use one model everywhere (snow-laden in winter), also below the snow line.
+- Conifers use the same models everywhere (snow-laden in winter), also below the snow line.
 - The [ / ] snow line keys only move the ground colour; trees keep to `tree_line`.
 - Tested here with Godot 4.8-stable on a software renderer (lavapipe), so frame rates in
   the shots mean nothing; the first full build takes about 2.5 minutes there.
