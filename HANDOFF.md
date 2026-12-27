@@ -308,8 +308,9 @@ no miss for an overrun, and the time of day at each preset's hour.
   no colours reads the custom data as its colours; the owner's own web build didn't show it.
   Fixed by the NoisyTerrain update below.
 
-Checks: `continue_check`; `journey_check` also checks both ways of continuing. Its two "first
-station" checks fail in the container, before and after this change.
+Checks: `continue_check`; `journey_check` also checks both ways of continuing. Its "first
+station" checks failed in the container because the check gave up after about 50 s, loading included;
+since 27 Dec 2026 it waits up to 200 s for a call to end.
 
 ## Done (farmland and buildings, 21 Dec 2026)
 
