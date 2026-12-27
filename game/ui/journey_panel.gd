@@ -3,7 +3,8 @@ extends Control
 ## A small card at the bottom of the screen for the journey: the next stop and how far,
 ## help stopping by the platform, who is getting on and off while calling at a station,
 ## "All aboard!" when done, and what is aboard, the next platform's length (short, normal or
-## long) and a note for a while after running past a station without calling. To keep the
+## long), that the journey can be completed at the next station once it has gone far enough,
+## and a note for a while after running past a station without calling. To keep the
 ## track in view it opens in full only for a few seconds when there is something new, and
 ## whenever it is helping (calling, stopping, nowhere to go); in between it is one slim line
 ## with the next stop. Tab hides it
@@ -29,6 +30,8 @@ var _fltMissedShown := 0.0 # Seconds left showing the "missed" note.
 const FLT_MISSED_TIME := 8.0
 ## Metres from the next stop where the card opens to help you stop.
 const FLT_STOP_HELP := 700.0
+## Shown between stations once the journey has gone far enough (Journey.can_complete()).
+const STR_COMPLETE := "Complete journey at next station"
 const FLT_FADE_RATE := 2.5 # Of the card, per second, as it turns into the slim line.
 
 var _strSlim := "" # The slim line ("" when there is none), set by describe().
@@ -103,7 +106,7 @@ func _process(fltDelta: float) -> void:
 ## Counts down how long the whole card stays open, starting again when what it is about
 ## changes (a call, the next stop, a missed station, the driver's mate). True: slim will do.
 func _wants_slim(fltDelta: float) -> bool:
-	var strNews := "%s|%d|%s|%s" % [nodJourney.enmPhase == Journey.Phase.CALLING, _intNextStop, _fltMissedShown > 0.0,
+	var strNews := "%s|%d|%s|%s|%s" % [nodJourney.enmPhase == Journey.Phase.CALLING, _intNextStop, _fltMissedShown > 0.0, nodJourney.can_complete(),
 		nodMate.describe() if nodMate != null else ""]
 	if strNews != _strNews or _bolHelping:
 		_strNews = strNews
@@ -183,6 +186,9 @@ func describe() -> Array[String]:
 			var strNext := _next_stop(objTrain, intDirection)
 			if strNext != "":
 				arrLines.append(strNext)
+			# (With the arrival scenes on, its card has said so.)
+			if not GameSettings.bolArrivalScene and nodJourney.get_distance_left() > 0.0:
+				arrLines.append(nodJourney.describe_distance_left())
 		_:
 			var arrFit := _fit_hint(objTrain)
 			if not arrFit.is_empty():
@@ -204,6 +210,9 @@ func describe() -> Array[String]:
 						arrLines.append("Ease to a stop by the STOP board (%s), all the train beside the platform" % _distance(fltTo))
 					elif intOff + intParcels > 0:
 						arrLines.append("%s for there" % _aboard(intOff, intParcels))
+					if nodJourney.can_complete():
+						arrLines.append(STR_COMPLETE)
+						_strSlim += "   ·   " + STR_COMPLETE
 	if _fltMissedShown > 0.0 and nodJourney.objLastMissed != null:
 		arrLines.append("Missed %s (noted for the score card: %d missed)" % [nodJourney.objLastMissed.strName, nodJourney.intMissedStations])
 	var strAboard := "Aboard: %s" % _aboard(nodJourney.arrPassengers.size(), nodJourney.arrParcels.size())

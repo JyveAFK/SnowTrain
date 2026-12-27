@@ -32,7 +32,8 @@ extends Node3D
 ##
 ## Career: a new journey takes the career's train and upgrades (Career.snapshot()) unless a free
 ## ride was picked; a saved one keeps those it set off with. Score and tickets on the pause menu
-## opens CareerPages, where the journey can be finished and the next one started.
+## opens the score (CareerPages). A journey is completed at a station (ArrivalScene): the upgrades
+## then open over the platform, and New journey there starts the next one.
 ##
 ## Drop it in: this script on the main scene's root; point the exports at the scene's own
 ## nodes. Untick `bolUseChoices` to run the scene exactly as set in the editor (the tools in
@@ -172,6 +173,8 @@ func _ready() -> void:
 		nodMusic.carry_on()
 		if nodJourney != null:
 			nodJourney.call_started.connect(func(_objStation: RailStation) -> void: nodMusic.resolve())
+	if nodJourney != null and nodJourney.nodArrival != null:
+		nodJourney.nodArrival.journey_completed.connect(_complete_journey)
 	if nodButtons != null:
 		nodButtons.pause_pressed.connect(func() -> void:
 			if _nodConfirm == null and _nodMenu == null:
@@ -346,7 +349,30 @@ func _open_menu() -> void:
 	_set_paused(true)
 
 
-## The score and upgrades pages, in place of the pause menu.
+## The journey was completed at a station: its points become tickets, and the upgrades open over the
+## platform. (As _nodMenu, so Esc doesn't pause; the train is held meanwhile.)
+func _complete_journey() -> void:
+	Career.finish(nodJourney)
+	GameSettings.bolFreeRide = false # (It may have been picked for new journeys since this one set off.)
+	GameSettings.intWorldSeed = randi() % 100000
+	GameSettings.save_settings()
+	_nodMenu = CanvasLayer.new()
+	_nodMenu.layer = 20
+	add_child(_nodMenu)
+	var nodShade := ColorRect.new()
+	nodShade.color = Color(0.02, 0.04, 0.08, 0.35)
+	nodShade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	nodShade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_nodMenu.add_child(nodShade)
+	var nodPages := CareerPages.new()
+	_nodMenu.add_child(nodPages)
+	nodPages.set_off.connect(func() -> void:
+		GameSettings.bolContinue = false
+		_leave()
+		get_tree().reload_current_scene())
+
+
+## The score page, in place of the pause menu.
 func _open_score(nodLayer: CanvasLayer, nodMenu: TitleMenu) -> void:
 	nodMenu.visible = false
 	var nodPages := CareerPages.new()
@@ -355,12 +381,6 @@ func _open_score(nodLayer: CanvasLayer, nodMenu: TitleMenu) -> void:
 	nodPages.closed.connect(func() -> void:
 		nodPages.queue_free()
 		nodMenu.visible = true)
-	nodPages.set_off.connect(func() -> void:
-		_leave()
-		get_tree().reload_current_scene())
-	nodPages.title_pressed.connect(func() -> void:
-		_leave()
-		get_tree().change_scene_to_file(STR_TITLE_SCENE))
 
 
 func _close_menu() -> void:

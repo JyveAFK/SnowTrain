@@ -12,8 +12,8 @@ extends Control
 ## in these mountains" (press twice, it replaces the saved journey). Back to the last station
 ## (`strBackTo`) sends `back_pressed`.
 ##
-## The Ride row picks the career (Career) or a free ride for new journeys. The title screen has an
-## Upgrades button once there has been something to spend; a career ride has Score and tickets.
+## The Ride row picks the career (Career) or a free ride for new journeys. In a career
+## ride there is Score and tickets; upgrades are only bought at a station.
 ##
 ## The bottom right corner shows the version (Project Settings > Application > Config > Version):
 ## the number of the pull request the game was built from.
@@ -35,10 +35,8 @@ signal back_pressed
 signal options_shown(bolShown: bool)
 ## The time of day or the real-time tick box changed.
 signal time_changed
-## In a career ride: the score page, where the journey can be finished.
+## In a career ride: the score page.
 signal score_pressed
-## On the title screen: the upgrades page.
-signal upgrades_pressed
 ## Career or free ride was picked (GameSettings.bolFreeRide).
 signal ride_changed
 ## Something on the options card changed (already saved).
@@ -159,8 +157,6 @@ func _ready() -> void:
 		optRide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		optRide.clip_text = true
 		hbxRide.add_child(optRide)
-		if Career.intTickets > 0 or not Career.dicLevels.is_empty():
-			hbxRide.add_child(Ui.button("Upgrades", func() -> void: upgrades_pressed.emit()))
 		vbxMenu.add_child(Ui.row("Ride", hbxRide, 160.0))
 
 	_btnDrive = Ui.button("All aboard" if _dicSave.is_empty() else "New journey", _on_new_journey, 60.0 if _dicSave.is_empty() else 50.0)

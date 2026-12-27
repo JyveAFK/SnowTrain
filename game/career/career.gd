@@ -6,9 +6,11 @@ extends RefCounted
 ## at last a cargo van.
 ##
 ## On a journey, deliveries and first calls at new stations earn points. Once the train has
-## driven reset_distance() the player may finish the journey (never must): the points turn into
+## driven reset_distance() the player may complete the journey (never must): the points turn into
 ## tickets, which buy upgrades (DIC_UPGRADES) for every journey after. The upgrades page tells
-## the player only what kind of thing an upgrade does, never how much: most are tiny.
+## the player only what kind of thing an upgrade does, never how much: most are tiny. Completing
+## and spending are only offered at a station (ArrivalScene); bolChoosing keeps that the player was
+## still at the upgrades when the game was closed, and the title screen goes back to them.
 ##
 ## A journey keeps the career it set off with (snapshot(), saved with it), so an upgrade counts
 ## from the next journey and Continue always finds the same train. A free ride has an empty
@@ -103,6 +105,8 @@ static var bolEnabled: bool = true
 static var intJourney := 1
 static var intTickets := 0
 static var dicLevels := {}
+## A journey was completed and the next one hasn't set off yet: the upgrades page is open.
+static var bolChoosing := false
 ## Over every finished journey.
 static var intPassengers := 0
 static var intParcels := 0
@@ -123,6 +127,7 @@ static func setup() -> void:
 		cfgFile.clear()
 	intJourney = maxi(int(cfgFile.get_value("career", "journey", 1)), 1)
 	intTickets = maxi(int(cfgFile.get_value("career", "tickets", 0)), 0)
+	bolChoosing = bool(cfgFile.get_value("career", "choosing", false))
 	intPassengers = int(cfgFile.get_value("career", "passengers", 0))
 	intParcels = int(cfgFile.get_value("career", "parcels", 0))
 	fltDistance = float(cfgFile.get_value("career", "distance", 0.0))
@@ -141,6 +146,7 @@ static func save() -> void:
 	cfgFile.set_value("career", "journey", intJourney)
 	cfgFile.set_value("career", "tickets", intTickets)
 	cfgFile.set_value("career", "levels", dicLevels)
+	cfgFile.set_value("career", "choosing", bolChoosing)
 	cfgFile.set_value("career", "passengers", intPassengers)
 	cfgFile.set_value("career", "parcels", intParcels)
 	cfgFile.set_value("career", "distance", fltDistance)
@@ -251,10 +257,17 @@ static func finish(nodJourney: Journey) -> int:
 	intParcels += nodJourney.intDeliveredParcels
 	fltDistance += nodJourney.fltDistanceDriven
 	fltBestPoints = maxf(fltBestPoints, nodJourney.fltPoints)
+	bolChoosing = true
 	save()
 	SaveGame.clear()
 	print("[Career] finished with %.0f points: %d tickets, on to journey %d" % [nodJourney.fltPoints, intEarned, intJourney])
 	return intEarned
+
+
+## New journey was pressed on the upgrades page.
+static func set_off() -> void:
+	bolChoosing = false
+	save()
 
 
 # ------------------------------------------------------------------ the shop

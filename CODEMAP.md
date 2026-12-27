@@ -32,7 +32,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go (drawn between physics ticks, `get_shown_distance()`). `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
 - `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
 - `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels.
-- `arrival/`: `arrival_scene.gd` (the platform cutscene), `walker.gd` (one person's queue of actions).
+- `arrival/`: `arrival_scene.gd` (the platform cutscene, and staying there until the player carries on), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey), `walker.gd` (one person's queue of actions).
 - `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
 
 ## `game/career/`: the long game
@@ -41,7 +41,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `train_maker.gd` (`TrainMaker`): puts the career's cars under the `Train` (and in the title view) before the ride starts.
 - `drivers_mate.gd` (`DriversMate`): station brakes and the mate that drives the whole journey, through the train's one lever.
 - `cafe_break.gd` (`CafeBreak`): the driver's coffee every few stations.
-- `ui/career_pages.gd` (`CareerPages`): the score page and the upgrades page.
+- `ui/career_pages.gd` (`CareerPages`): the score page (pause menu) and the upgrades page (at the station where a journey was completed).
 
 ## `game/`: world, choices, screens, sound
 
@@ -94,6 +94,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | How Continue lays the line again | `RailLine.lay()`, `RailRoute.replay()`, `Railway.dicLine` | `continue_check`, `fork_check` |
 | Something made from code is missing in an export | `model_placeholders.cfg`, `export_files.gd` | the exported game |
 | Station cutscene | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
+| Completing a journey: the card, the confirm, the way to the upgrades | `station_panel.gd`, `arrival_scene.gd`, `SnowTrainMain._complete_journey()` | `career_check -- --part=station` |
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |

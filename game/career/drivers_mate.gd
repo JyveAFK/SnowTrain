@@ -78,6 +78,8 @@ func _physics_process(fltDelta: float) -> void:
 		return
 	if nodTrain.bolHeld:
 		_fltSet = NAN
+		if nodJourney.enmPhase != Journey.Phase.TRAVELLING:
+			_bolCalled = true # (The arrival scene holds the train for the whole call.)
 		return
 	var objDrive := nodTrain.objDrive
 	if not is_nan(_fltSet) and absf(objDrive.fltLever - _fltSet) > 0.002:
@@ -92,6 +94,7 @@ func _physics_process(fltDelta: float) -> void:
 		_bolCalled = false
 		if not is_nan(_fltSet):
 			_let_go()
+		objStopFor = null
 		_objPassing = null
 		_fltWaited = 0.0
 	if objStopFor == null:

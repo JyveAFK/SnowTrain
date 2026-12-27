@@ -656,6 +656,20 @@ time over winter woods and 39% less in summer hills (software renderer, 5 frames
 
 Checks: `fork_check -- --part=lost` (new part).
 
+## Done (completing journeys at stations, 27 Dec 2026)
+
+- **Only at a station:** the arrival scene's card (`StationPanel`) keeps the view on the platform until Continue
+  this journey is pressed. The call itself ends (and saves) when everyone is aboard, so `Journey` is READY while the
+  card still waits; `ArrivalScene.closed` says when it is over (`CafeBreak` waits for it).
+- **Completing:** `ArrivalScene.journey_completed` -> `SnowTrainMain._complete_journey()` -> `Career.finish()`, then the
+  upgrades over the platform. `Career.bolChoosing` is saved, so the title screen goes back to them if the game was
+  closed there. Upgrades are nowhere else; the pause menu's page is the score only.
+- **Scenes off:** the card comes up after the call only once the journey can be completed. Free rides are as before.
+- **Driver's mate:** carries on after `fltMateWait` (10 s). It also never planned its departure after the first
+  arrival scene (it only noticed calls the train wasn't held for), so it drove at the buffers of a siding first: fixed.
+
+Checks: `career_check -- --part=station` and `--part=matestops` (new parts).
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

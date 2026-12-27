@@ -69,9 +69,12 @@ you have reached and one new one, so you shuttle back and forth and creep on. De
 points (more for longer trips and finer cargo), and so does each new station.
 
 Once you have driven far enough (15 km on the first journey, 5 km more on each, 50 km at most)
-**Esc > Score and tickets** lets you **finish the journey**; there is never any need to. The
-points become tickets, you spend them on the **upgrades** page (it says what kind of bonus each
-is, not how much), and the next journey starts on a new seed with a better train: a bigger
+the card at the bottom says **Complete journey at next station**, and from then on the card at every
+station offers it; there is never any need to. **Complete journey** asks once, then the
+points become tickets, you spend them on the **upgrades** page while still at that station (it says
+what kind of bonus each is, not how much), and **New journey** starts on a new seed with a better
+train. Tickets you don't spend are kept, and closing the game at the upgrades brings you back to
+them. **Esc > Score and tickets** only shows the score. The trains, in order: a bigger
 engine, the big green engine, the first carriage and passengers, a second and third, then a cargo
 van. A journey keeps the train and upgrades it set off with. Upgrades include:
 
@@ -85,6 +88,7 @@ van. A journey keeps the train and upgrades it set off with. Upgrades include:
 The career is kept in `user://career.cfg`. Journeys saved before there were careers carry on as
 free ones. Trains, prices and points are tables at the top of `game/career/career.gd`.
 
+![The card at a station](docs/station_card.jpg)
 ![The score](docs/career_score.jpg)
 ![Upgrades](docs/career_upgrades.jpg)
 ![A coffee at the end of the platform](docs/career_cafe.jpg)
@@ -100,10 +104,13 @@ kept in the save (for the score card in the last milestone).
 to the platform. Passengers for here step off, one at a time; one who's being met hugs the
 friend waiting for them, others wave and walk off. The waiting people walk to the carriage
 doors and get on. The porter carries each parcel for here to whoever it's for (they wave),
-then loads the waiting parcels. The guard blows the whistle ("Peeep!"), the camera goes back
-to your view and the train is yours again. The levers do nothing while it plays. Space, Enter,
-C or a click skips it. Options > "Station arrival scenes" turns it off (the old quick call
-comes back). The people are ModelOverride ids `station/passenger`, `people/porter` and
+then loads the waiting parcels. The guard blows the whistle ("Peeep!"). The view stays at the
+station until you press **Continue this journey** (or Space or Enter), at any time; then the train
+is yours again. Until the journey can be completed the card says how far there is to go. While the
+driver's mate has the train it carries on by itself 10 seconds after everyone is aboard. On a free ride there
+is no card to press: the camera goes back by itself, and Space, Enter, C or a click skips the scene.
+The levers do nothing while it plays. Options > "Station arrival scenes" turns it off (the old quick call
+comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger`, `people/porter` and
 `people/guard` (placeholders by `tools/build_people.gd`); they walk, hug and wave by
 bobbing and leaning, or play `walk`, `idle`, `hug` and `wave` from an AnimationPlayer in
 your model.
@@ -343,7 +350,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
 | `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera, route map. |
 | `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
-| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run. Untick `bolEnabled` (or the option) for quick calls. |
+| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long the driver's mate waits. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in above the reverser, stacked up the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
 | `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
