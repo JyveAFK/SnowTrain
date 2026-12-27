@@ -437,7 +437,7 @@ func _on_add_gitignore() -> void:
 
 
 func _on_rescan() -> void:
-	ModelOverride.reload()
+	ModelOverride.read_again()
 
 
 func _on_make_folders() -> void:

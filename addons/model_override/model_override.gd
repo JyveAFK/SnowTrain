@@ -59,7 +59,7 @@ static var _cfgMap: ConfigFile = null
 static var _dicCache: Dictionary = {}
 ## Only while the game runs (in the editor files come and go): ids none of your models match,
 ## the placeholder paths, and the placeholder scenes. So a model is looked for on disk once,
-## not each time one is made. reload() forgets them.
+## not each time one is made. read_again() forgets them.
 static var _dicNoModel: Dictionary = {}
 static var _dicPlaceholderPaths: Dictionary = {}
 static var _dicPlaceholderScenes: Dictionary = {}
@@ -125,8 +125,9 @@ static func make_folders() -> Error:
 
 
 ## Re-reads the settings and the map and forgets loaded models (after editing files by hand,
-## or adding a model while the game runs).
-static func reload() -> void:
+## or adding a model while the game runs). Not called reload(): scripts have a reload() of their
+## own, and ModelOverride.reload() runs that one, which loses the settings and every listener.
+static func read_again() -> void:
 	_bolLoaded = false
 	_cfgMap = null
 	_forget_models()
