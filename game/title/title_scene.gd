@@ -148,7 +148,9 @@ func _ready() -> void:
 		_make_train()
 		if _objRoute != null:
 			_place_train())
-	_nodTitle.upgrades_pressed.connect(_on_upgrades.bind(nodLayer))
+	Career.setup()
+	if Career.bolEnabled and Career.bolChoosing:
+		_back_to_upgrades(nodLayer)
 	_apply_time_of_day(true)
 	_start_build()
 
@@ -165,14 +167,15 @@ func _make_train() -> void:
 		nodSmoke.fltWorkWithoutTrain = fltSmokeWork
 
 
-## The upgrades page, in place of the menu.
-func _on_upgrades(nodLayer: CanvasLayer) -> void:
+## The game was closed at the upgrades of a completed journey: back to them, in place of the menu.
+func _back_to_upgrades(nodLayer: CanvasLayer) -> void:
 	_nodTitle.visible = false
 	var nodPages := CareerPages.new()
 	nodLayer.add_child(nodPages)
-	nodPages.closed.connect(func() -> void:
+	nodPages.set_off.connect(func() -> void:
 		nodPages.queue_free()
-		_nodTitle.visible = true)
+		GameSettings.bolContinue = false
+		_on_drive())
 
 
 func _exit_tree() -> void:

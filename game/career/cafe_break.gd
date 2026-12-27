@@ -58,8 +58,14 @@ func _on_call_ended(objStation: RailStation) -> void:
 		return # Moved off early.
 	var nodStation := nodRailway.get_station_node(objStation.intIndex)
 	if nodStation != null:
-		# (After the arrival scene has put its camera back.)
-		_start.call_deferred(nodStation)
+		_start_when_free.call_deferred(nodStation)
+
+
+## Once the arrival scene has put its camera back and the player has chosen to carry on.
+func _start_when_free(nodStation: Station) -> void:
+	if nodJourney.nodArrival != null and nodJourney.nodArrival.is_playing():
+		await nodJourney.nodArrival.closed
+	_start(nodStation)
 
 
 func _start(nodStation: Station) -> void:

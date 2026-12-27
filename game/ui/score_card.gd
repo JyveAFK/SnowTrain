@@ -30,7 +30,7 @@ static func make(nodJourney: Journey, nodTrain: Train) -> PanelContainer:
 		vbxCard.add_child(HSeparator.new())
 		if not nodJourney.dicCareer.is_empty():
 			vbxCard.add_child(line("Points", str(floori(nodJourney.fltPoints)), 26))
-			vbxCard.add_child(line("Finishing would earn", CareerPages.tickets(Career.tickets_for(nodJourney.fltPoints)), 18))
+			vbxCard.add_child(line("Completing would earn", CareerPages.tickets(Career.tickets_for(nodJourney.fltPoints)), 18))
 		vbxCard.add_child(line("Passengers carried", str(nodJourney.intDeliveredPassengers)))
 		vbxCard.add_child(line("Parcels delivered", str(nodJourney.intDeliveredParcels)))
 		vbxCard.add_child(line("Distance driven", "%.1f km" % (nodJourney.fltDistanceDriven / 1000.0)))

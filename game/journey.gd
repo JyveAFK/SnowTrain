@@ -294,6 +294,21 @@ func get_calls() -> int:
 	return intCalls
 
 
+## Metres still to drive before the journey can be completed (0 on a free ride, which never is).
+func get_distance_left() -> float:
+	return maxf(Career.reset_distance(dicCareer) - fltDistanceDriven, 0.0) if not dicCareer.is_empty() else 0.0
+
+
+## True once the journey can be completed, at any station (ArrivalScene, StationPanel).
+func can_complete() -> bool:
+	return not dicCareer.is_empty() and get_distance_left() <= 0.0
+
+
+## For the cards at a station: how far there is to go until then.
+func describe_distance_left() -> String:
+	return "Only %.1f km until end of journey" % maxf(get_distance_left() / 1000.0, 0.1)
+
+
 ## Points for something delivered here (strKind empty: a passenger), in a career.
 func _earn(dicItem: Dictionary, strKind: String) -> void:
 	if dicCareer.is_empty():

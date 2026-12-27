@@ -4,13 +4,20 @@ extends Node
 ## cuts to the platform (camPlatform). Passengers for here step off and walk away, some met
 ## by someone who hurries over for a hug; the porter carries each parcel from the guard's van
 ## to the person it's for, who waves; the people waiting walk to the doors and climb aboard,
-## and the porter loads the parcels waiting. Then the guard blows the whistle and the view
-## cuts back to the camera you were using, ready to go. Space, Enter, C or a click skips it.
+## and the porter loads the parcels waiting. Then the guard blows the whistle.
 ##
-## Each step is taken (Journey.take_step()) as it happens, so the counts on the card follow
-## along; skipping takes the rest at once (Journey.finish_call()). The train is held while it
+## In a career the view then stays on the platform until Continue this journey is pressed on the
+## card (StationPanel; Space or Enter do too), which can be done at any time. Once the train has gone
+## far enough the card also has Complete journey: journey_completed is sent, and the main scene shows
+## the upgrades over the platform. While the driver's mate has the train it carries on by itself
+## after fltMateWait. On a free ride the view cuts back to your camera after the whistle, and
+## Space, Enter, C or a click skips the scene.
+##
+## Each step is taken (Journey.take_step()) as it happens, so the counts follow along; carrying on
+## early takes the rest at once (Journey.finish_call()). The train is held while it
 ## plays (Train.bolHeld). Off in the options (GameSettings.bolArrivalScene): the Journey takes
-## the steps on its own timer as before.
+## the steps on its own timer, and only when the journey can be completed does the card come up
+## after them, over the view you have.
 ##
 ## Doors: each carriage's Door1, Door2, ... markers (TrainCar.get_doors(); the last
 ## carriage's VanDoor marker for the guard's van), each taken to the platform edge level with
@@ -25,6 +32,12 @@ extends Node
 ## Railway and a Camera3D of its own (camPlatform, not current). The Journey's nodArrival
 ## points back at it.
 
+## The scene is over and the train is the player's (or the mate's) again.
+signal closed
+## The player chose to complete the journey here. The scene stays as it is, without its card.
+signal journey_completed
+
+const FLT_KEYS_AFTER := 0.6 # s before Space or Enter carry on (Space is the brake too).
 const STR_PORTER := "people/porter"
 const STR_GUARD := "people/guard"
 const STR_PERSON := Station.STR_PASSENGER
@@ -37,6 +50,8 @@ const STR_PERSON := Station.STR_PASSENGER
 @export var nodHud: CanvasLayer
 ## Optional: the loading screen; a call at the start of the ride waits until it has gone.
 @export var nodLoading: Node
+## Optional: while the driver's mate has the train, it carries on by itself (fltMateWait).
+@export var nodMate: DriversMate
 
 @export_group("Pacing")
 ## Speeds the whole scene up (2 = twice as fast).
@@ -47,6 +62,8 @@ const STR_PERSON := Station.STR_PASSENGER
 @export var fltWhistleTime: float = 1.8
 ## Longest the scene may run (s); then it finishes on its own.
 @export var fltLongest: float = 40.0
+## Seconds the driver's mate waits, once everyone is aboard, before carrying on without a click.
+@export var fltMateWait: float = 10.0
 
 ## Off: no scene (the Journey times the steps itself), whatever the option says (the
 ## headless checks turn it off).
@@ -74,16 +91,24 @@ var _vc3CamTo := Vector3.ZERO
 var _vc3CamLook := Vector3.ZERO
 var _rngScene := RandomNumberGenerator.new()
 var _bolHudWas := true
-var _cnvCaption: CanvasLayer
-var _lblCaption: Label
-var _lblName: Label
+var _pnlStation: StationPanel
+var _bolAllAboard := false # Every step is taken and the call is over; the card waits for a button.
+var _bolCompleted := false # The journey was completed here: nothing left to do.
+var _bolClosing := false
+var _fltShown := 0.0 # Seconds the card has been up.
+var _fltMateLeft := 0.0
 
 
 func _ready() -> void:
 	if nodJourney != null:
 		nodJourney.call_started.connect(_on_call_started)
 		nodJourney.step_taken.connect(_on_step_taken)
-	_make_caption()
+		nodJourney.call_ended.connect(_on_call_ended)
+	_pnlStation = StationPanel.new()
+	add_child(_pnlStation)
+	_pnlStation.continue_pressed.connect(skip)
+	_pnlStation.asking.connect(_all_aboard)
+	_pnlStation.complete_pressed.connect(_complete)
 
 
 ## True while the scene is playing (or about to, waiting for its station to be drawn).
@@ -103,9 +128,34 @@ func _on_call_started(objStation: RailStation) -> void:
 	_start(objStation, nodStation)
 
 
-func _start(objStation: RailStation, nodStation: Station) -> void:
+## A call without the scene (the option is off): the card still comes up once the journey can be
+## completed, over the view there is.
+func _on_call_ended(objStation: RailStation) -> void:
+	if not bolEnabled or _bolPlaying or _bolClosing or not nodJourney.can_complete() or nodTrain.get_speed() > Journey.FLT_STILL:
+		return
+	_nodStation = null
+	_open(objStation)
+	_bolAllAboard = true
+	_pnlStation.say("All aboard!")
+
+
+## Holds the train and puts the card up in place of the HUD.
+func _open(objStation: RailStation) -> void:
 	_bolPlaying = true
 	_objStation = objStation
+	_bolAllAboard = false
+	_bolCompleted = false
+	_fltShown = 0.0
+	_fltMateLeft = fltMateWait
+	nodTrain.bolHeld = true
+	if nodHud != null:
+		_bolHudWas = nodHud.visible
+		nodHud.visible = false
+	_pnlStation.open(nodJourney, objStation.strName)
+
+
+func _start(objStation: RailStation, nodStation: Station) -> void:
+	_open(objStation)
 	_nodStation = nodStation
 	nodStation.build_pieces(INF) # Everything up now, waiting people included.
 	nodStation.bolWaitingHeld = true # The cast takes them over; the rest stay as they are.
@@ -114,13 +164,6 @@ func _start(objStation: RailStation, nodStation: Station) -> void:
 	_fltWhistleAt = -1.0
 	_intBusy = 0
 	_dicMeeting.clear()
-	nodTrain.bolHeld = true
-	if nodHud != null:
-		_bolHudWas = nodHud.visible
-		nodHud.visible = false
-	_lblName.text = objStation.strName
-	_lblCaption.text = "Space, Enter or a click: skip"
-	_cnvCaption.visible = true
 	_nodCast = Node3D.new()
 	_nodCast.name = "ArrivalCast"
 	nodStation.add_child(_nodCast)
@@ -164,9 +207,18 @@ func _process(fltDelta: float) -> void:
 	if not _bolPlaying:
 		return
 	_fltClock += fltDelta * fltPace
-	var fltT := smoothstep(0.0, 14.0, _fltClock)
-	camPlatform.global_position = _nodStation.to_global(_vc3CamFrom.lerp(_vc3CamTo, fltT))
-	camPlatform.look_at(_nodStation.to_global(_vc3CamLook), Vector3.UP)
+	if is_instance_valid(_nodStation):
+		var fltT := smoothstep(0.0, 14.0, _fltClock)
+		camPlatform.global_position = _nodStation.to_global(_vc3CamFrom.lerp(_vc3CamTo, fltT))
+		camPlatform.look_at(_nodStation.to_global(_vc3CamLook), Vector3.UP)
+	if _bolCompleted:
+		return
+	if _fltShown < FLT_KEYS_AFTER and _fltShown + fltDelta >= FLT_KEYS_AFTER:
+		_pnlStation.take_focus()
+	_fltShown += fltDelta
+	if _bolAllAboard:
+		_wait_for_mate(fltDelta)
+		return
 	if nodTrain.get_speed() > Journey.FLT_STILL or nodJourney.enmPhase != Journey.Phase.CALLING:
 		_finish() # Something moved the train or ended the call: wrap up.
 		return
@@ -174,7 +226,40 @@ func _process(fltDelta: float) -> void:
 		_fltWhistleAt = _fltClock
 		_blow_whistle()
 	elif _fltWhistleAt >= 0.0 and _fltClock - _fltWhistleAt >= fltWhistleTime:
+		if _pnlStation.has_buttons():
+			_all_aboard()
+		else:
+			_finish()
+
+
+## Everyone's aboard and the card waits: the driver's mate, when driving, carries on after a while.
+func _wait_for_mate(fltDelta: float) -> void:
+	if nodMate == null or not nodMate.bolDriving or _pnlStation.is_asking():
+		_fltMateLeft = fltMateWait
+		_pnlStation.say_mate("")
+		return
+	_fltMateLeft -= fltDelta
+	if _fltMateLeft <= 0.0:
 		_finish()
+	else:
+		_pnlStation.say_mate("Your mate carries on in %d s" % ceili(_fltMateLeft))
+
+
+## Ends the call (the steps left at once, journey saved) but stays on the platform.
+func _all_aboard() -> void:
+	if _bolAllAboard:
+		return
+	_bolAllAboard = true
+	nodJourney.finish_call()
+	_pnlStation.say("All aboard!")
+
+
+## The points are about to become tickets: the main scene takes over from here.
+func _complete() -> void:
+	_bolCompleted = true
+	_pnlStation.visible = false
+	print("[ArrivalScene] the journey is completed at %s" % _objStation.strName)
+	journey_completed.emit()
 
 
 func _unhandled_input(evtInput: InputEvent) -> void:
@@ -186,19 +271,26 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 		bolSkip = intKey == KEY_SPACE or intKey == KEY_ENTER or intKey == KEY_KP_ENTER or intKey == KEY_C
 	elif evtInput is InputEventMouseButton and (evtInput as InputEventMouseButton).pressed:
 		bolSkip = (evtInput as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
-	if bolSkip:
-		get_viewport().set_input_as_handled()
-		skip()
+	if not bolSkip:
+		return
+	get_viewport().set_input_as_handled()
+	if _pnlStation.has_buttons():
+		# The keys are the Continue button's, when it hasn't the focus; a click elsewhere and C do nothing.
+		if not (evtInput is InputEventKey) or (evtInput as InputEventKey).keycode == KEY_C \
+				or _fltShown < FLT_KEYS_AFTER or _pnlStation.is_asking():
+			return
+	skip()
 
 
 ## Ends the scene now: every step left is taken at once and the view cuts back.
 func skip() -> void:
-	if _bolPlaying:
+	if _bolPlaying and not _bolCompleted:
 		_finish()
 
 
 func _finish() -> void:
 	_bolPlaying = false
+	_bolClosing = true
 	if _nodStation != null and is_instance_valid(_nodStation):
 		_nodStation.bolWaitingHeld = false
 	if _nodCast != null and is_instance_valid(_nodCast):
@@ -207,12 +299,14 @@ func _finish() -> void:
 	nodTrain.bolHeld = false
 	if nodHud != null:
 		nodHud.visible = _bolHudWas
-	_cnvCaption.visible = false
+	_pnlStation.visible = false
 	if _camBefore != null and is_instance_valid(_camBefore):
 		_camBefore.make_current()
 	_camBefore = null
 	nodJourney.finish_call()
+	_bolClosing = false
 	print("[ArrivalScene] all aboard at %s" % _objStation.strName)
+	closed.emit()
 
 
 # ------------------------------------------------------------------ the cast
@@ -423,40 +517,7 @@ func _blow_whistle() -> void:
 
 # ------------------------------------------------------------------ captions
 
-func _make_caption() -> void:
-	_cnvCaption = CanvasLayer.new()
-	_cnvCaption.name = "ArrivalCaption"
-	_cnvCaption.layer = 5
-	_cnvCaption.visible = false
-	add_child(_cnvCaption)
-	var ctlRoot := Control.new()
-	ctlRoot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ctlRoot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ctlRoot.theme = Ui.theme()
-	_cnvCaption.add_child(ctlRoot)
-	var pnlCard := PanelContainer.new()
-	var sbxCard := Ui.card_style(0.66)
-	sbxCard.set_content_margin_all(12)
-	sbxCard.content_margin_left = 28
-	sbxCard.content_margin_right = 28
-	pnlCard.add_theme_stylebox_override("panel", sbxCard)
-	pnlCard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pnlCard.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	pnlCard.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	pnlCard.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	pnlCard.offset_bottom = -24.0
-	ctlRoot.add_child(pnlCard)
-	var vbxIn := VBoxContainer.new()
-	pnlCard.add_child(vbxIn)
-	_lblName = Ui.text("", 26)
-	_lblName.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbxIn.add_child(_lblName)
-	_lblCaption = Ui.text("", 18)
-	_lblCaption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbxIn.add_child(_lblCaption)
-
-
-## A line about what just happened, on the caption card.
+## A line about what just happened, on the card.
 func _on_step_taken(strWhat: String, dicItem: Dictionary) -> void:
 	if not _bolPlaying:
 		return
@@ -471,7 +532,7 @@ func _on_step_taken(strWhat: String, dicItem: Dictionary) -> void:
 			strLine = "%s gets on for %s" % [strWho, nodJourney.station_name(int(dicItem.get("to", 0)))]
 		"load":
 			strLine = "A %s for %s goes in the van" % [str(dicItem.get("kind", "parcel")), nodJourney.station_name(int(dicItem.get("to", 0)))]
-	_lblCaption.text = strLine + "\nSpace, Enter or a click: skip"
+	_pnlStation.say(strLine)
 
 
 # ------------------------------------------------------------------ helpers

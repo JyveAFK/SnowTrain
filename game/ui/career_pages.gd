@@ -1,28 +1,24 @@
 class_name CareerPages
 extends Control
 ## The career's two pages (Career):
-## - The score: this journey's points and what earned them, the tickets that finishing it now
-##   would earn, and (once it has gone far enough) the button that finishes it.
-## - The upgrades: spend tickets, see what the next train is, pick the mountains and set off.
+## - The score: this journey's points and what earned them, and the tickets they would make.
+## - The upgrades, once a journey was completed at a station: spend tickets, see what the next
+##   train is, pick the mountains and set off. New journey is the only way on.
 ##   Each upgrade says only what kind of bonus it is, never how much.
 ##
-## Drop it in: the main scene's pause menu makes one with nodJourney set (it opens on the
-## score); the title screen one without (just the upgrades). Listen for `closed`, `set_off`
-## and `title_pressed`.
+## Drop it in: with nodJourney set it is the score (the main scene's pause menu; listen for
+## `closed`), without it the upgrades (the main scene after ArrivalScene.journey_completed, and
+## the title screen when the game was closed there, Career.bolChoosing; listen for `set_off`).
 
-## Back to where it was opened from (never after the journey was finished).
+## Back to where it was opened from (the score only).
 signal closed
 ## Start the next journey (the seed and mountains are in GameSettings).
 signal set_off
-signal title_pressed
 
-## The ride's journey, or null on the title screen.
+## The ride's journey for the score, or null for the upgrades.
 var nodJourney: Journey
 
 var _pnlCard: PanelContainer
-var _btnFinish: Button
-var _bolFinished := false
-var _bolSure := false
 
 
 func _ready() -> void:
@@ -68,33 +64,12 @@ func _show_score() -> void:
 	vbxCard.add_child(ScoreCard.line("Points", str(floori(nodJourney.fltPoints)), 30))
 	vbxCard.add_child(HSeparator.new())
 	var intEarns := Career.tickets_for(nodJourney.fltPoints)
-	vbxCard.add_child(ScoreCard.line("Finishing now earns", tickets(intEarns), 26))
+	vbxCard.add_child(ScoreCard.line("Completing now earns", tickets(intEarns), 26))
 	vbxCard.add_child(ScoreCard.line("One more ticket at", "%d points" % ceili(Career.points_for_next(nodJourney.fltPoints)), 18))
-	var fltLeft := Career.reset_distance(dicCareer) - nodJourney.fltDistanceDriven
-	if fltLeft > 0.0:
-		vbxCard.add_child(_centred("Drive %.1f km more and you can finish this journey." % maxf(fltLeft / 1000.0, 0.1), 18))
-	else:
-		vbxCard.add_child(_centred("Finishing takes you to new mountains with a better train.\nStay as long as you like: the points keep coming.", 18))
-	var btnFinish := Ui.button("Finish this journey", _on_finish, 56.0)
-	btnFinish.disabled = fltLeft > 0.0
-	_btnFinish = btnFinish
-	vbxCard.add_child(btnFinish)
+	vbxCard.add_child(_centred("Journeys are completed at a station, once they have gone far enough.\nThe points become tickets for upgrades there.", 18))
 	var btnBack := Ui.button("Back", func() -> void: closed.emit(), 46.0)
 	vbxCard.add_child(btnBack)
 	_focus.call_deferred(btnBack)
-
-
-## Asks once (press again), then the points become tickets.
-func _on_finish() -> void:
-	if not _bolSure:
-		_bolSure = true
-		_btnFinish.text = "Leave this line for good? Press again"
-		return
-	Career.finish(nodJourney)
-	_bolFinished = true
-	GameSettings.intWorldSeed = randi() % 100000
-	GameSettings.save_settings()
-	_show_upgrades()
 
 
 # ------------------------------------------------------------------ the upgrades
@@ -114,29 +89,17 @@ func _show_upgrades() -> void:
 	for strId: String in Career.DIC_UPGRADES:
 		grdAll.add_child(_upgrade(strId))
 	vbxCard.add_child(HSeparator.new())
-	if _bolFinished:
-		vbxCard.add_child(_centred("Journey %d: %s" % [Career.intJourney, Career.stage(Career.intJourney).name], 24))
-		vbxCard.add_child(_centred("The season turns to %s" % Seasons.ARR_NAMES[GameSettings.next_season()].to_lower(), 18))
-		var optMountains := Ui.options(GameSettings.ARR_MOUNTAIN_NAMES, GameSettings.intMountainType, func(intI: int) -> void:
-			GameSettings.intMountainType = intI
-			GameSettings.save_settings())
-		vbxCard.add_child(Ui.row("New mountains", optMountains))
-	else:
-		vbxCard.add_child(_centred("Upgrades count from your next new journey.", 18))
-	var hbxButtons := HBoxContainer.new()
-	hbxButtons.add_theme_constant_override("separation", 12)
-	var btnFirst: Button
-	if _bolFinished:
-		btnFirst = Ui.button("All aboard", func() -> void: set_off.emit(), 56.0)
-		hbxButtons.add_child(btnFirst)
-		hbxButtons.add_child(Ui.button("Title screen", func() -> void: title_pressed.emit(), 56.0))
-	else:
-		btnFirst = Ui.button("Back", func() -> void: closed.emit(), 50.0)
-		hbxButtons.add_child(btnFirst)
-	for nodButton: Node in hbxButtons.get_children():
-		(nodButton as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbxCard.add_child(hbxButtons)
-	_focus.call_deferred(btnFirst)
+	vbxCard.add_child(_centred("Journey %d: %s" % [Career.intJourney, Career.stage(Career.intJourney).name], 24))
+	vbxCard.add_child(_centred("The season turns to %s. Tickets you don't spend are kept." % Seasons.ARR_NAMES[GameSettings.next_season()].to_lower(), 18))
+	var optMountains := Ui.options(GameSettings.ARR_MOUNTAIN_NAMES, GameSettings.intMountainType, func(intI: int) -> void:
+		GameSettings.intMountainType = intI
+		GameSettings.save_settings())
+	vbxCard.add_child(Ui.row("New mountains", optMountains))
+	var btnGo := Ui.button("New journey", func() -> void:
+		Career.set_off()
+		set_off.emit(), 56.0)
+	vbxCard.add_child(btnGo)
+	_focus.call_deferred(btnGo)
 
 
 ## One upgrade: its name, what kind of bonus, a pip for each level, and the button.
@@ -191,7 +154,7 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 			or (evtInput as InputEventKey).keycode != KEY_ESCAPE:
 		return
 	get_viewport().set_input_as_handled()
-	if not _bolFinished:
+	if nodJourney != null:
 		closed.emit()
 
 

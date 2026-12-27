@@ -1,10 +1,15 @@
 extends SceneTree
 ## Checks the career headless, with career and journey files of its own (yours are never
 ## touched). Run it with --fixed-fps so the driving goes faster than real time:
-## godot --headless --fixed-fps 30 --path . -s tools/career_check.gd [-- --part=rules|early|mate|brakes|cafe --seed=3 --mountains=1 --minutes=40]
+## godot --headless --fixed-fps 30 --path . -s tools/career_check.gd [-- --part=rules|early|station|mate|matestops|brakes|cafe --seed=3 --mountains=1 --minutes=40]
 ## - rules: tickets, prices, what an upgrade needs, saving, every stage's train.
 ## - early: journey 1 has the little engine and only parcels, going one station on; deliveries
 ##   earn points; Continue brings the same train; finishing pays tickets and starts journey 2.
+## - station: the arrival scene's card: how far is left, staying until Continue this journey, then
+##   Complete journey, the upgrades over the platform, New journey, and the title screen going back
+##   to the upgrades; the card without the scene (the option off).
+## - matestops: with the arrival scenes on, the mate carries on by itself after a while, at several
+##   stations, sidings too.
 ## - mate: the driver's mate drives a full train by itself for --minutes of the game's time: how
 ##   well it stops, that nothing is missed, and that it gets into and out of sidings.
 ## - brakes: the station brakes finish a stop (level 1) or do all of it (level 2), and power runs
@@ -51,6 +56,10 @@ func _run() -> void:
 		_check_rules()
 	if _strPart == "" or _strPart == "early":
 		await _check_early()
+	if _strPart == "" or _strPart == "station":
+		await _check_station()
+	if _strPart == "" or _strPart == "matestops":
+		await _check_mate_stops()
 	if _strPart == "" or _strPart == "mate":
 		await _check_mate()
 	if _strPart == "" or _strPart == "brakes":
@@ -153,28 +162,19 @@ func _check_early() -> void:
 	_expect(nodMain.nodTrain.arrCars.size() == 1 and is_equal_approx(nodJourney.fltPoints, fltPoints), "Continue: the same engine and points")
 	_expect(is_equal_approx(nodMain.nodTrain.objDrive.fltSpeedLimit, float(Career.stage(1).speed)), "the journey keeps the upgrades it set off with")
 
-	# The score page: too early, then far enough.
+	# The score page only shows the score.
 	var nodPages := CareerPages.new()
 	nodPages.nodJourney = nodJourney
 	root.add_child(nodPages)
 	await process_frame
-	_expect(_button(nodPages, "Finish this journey") != null and _button(nodPages, "Finish this journey").disabled, "too early to finish")
+	_expect(_button(nodPages, "Back") != null and nodPages.find_children("*", "Button", true, false).size() == 1, "the score page has nothing but Back")
 	nodPages.free()
-	nodJourney.fltDistanceDriven = Career.reset_distance(nodJourney.dicCareer) + 1.0
 	nodJourney.fltPoints = 250.0
 	var intHad := Career.intTickets
-	nodPages = CareerPages.new()
-	nodPages.nodJourney = nodJourney
-	root.add_child(nodPages)
-	var btnFinish := _button(nodPages, "Finish this journey")
-	btnFinish.pressed.emit()
-	_expect(Career.intJourney == 1 and SaveGame.exists(), "finishing asks once")
-	btnFinish.pressed.emit()
+	Career.finish(nodJourney)
 	_expect(Career.intJourney == 2 and Career.intTickets == intHad + Career.tickets_for(250.0), "finished: journey 2, %d tickets" % Career.intTickets)
 	_expect(not SaveGame.exists(), "the finished journey isn't saved any more")
-	await process_frame
-	_expect(_button(nodPages, "All aboard") != null, "the upgrades page offers All aboard")
-	nodPages.free()
+	Career.set_off()
 	nodMain.queue_free()
 	await process_frame
 	GameSettings.intWorldSeed = _intSeed
@@ -200,6 +200,132 @@ func _check_early() -> void:
 	_expect(nodMain.nodTrain.arrCars.size() == 4 and nodMain.nodJourney.dicCareer.is_empty(), "a journey from before careers keeps its train")
 	nodMain.queue_free()
 	await process_frame
+	_forget()
+
+
+# ------------------------------------------------------------------ completing at a station
+
+func _check_station() -> void:
+	GameSettings.bolArrivalScene = true
+	var nodMain := await _start_main()
+	var nodJourney := nodMain.nodJourney
+	var nodArrival := nodJourney.nodArrival
+	var nodCard: StationPanel = nodArrival._pnlStation
+	var objRoute := nodMain.nodRailway.objRoute
+	await _until(func() -> bool: return nodCard.visible)
+	_expect(_shown(nodCard, "Continue this journey") != null and _shown(nodCard, "Complete journey") == null, "too early: only Continue this journey")
+	_expect(nodCard._lblJourney.text == "Only 15.0 km until end of journey", nodCard._lblJourney.text)
+	await _until(func() -> bool: return nodJourney.enmPhase == Journey.Phase.READY)
+	_expect(SaveGame.exists(), "everyone aboard and saved")
+	for intI: int in 30 * 30:
+		await process_frame
+	_expect(nodArrival.is_playing() and nodArrival.camPlatform.current and nodMain.nodTrain.bolHeld, "it stays at the station")
+	var evtClick := InputEventMouseButton.new()
+	evtClick.button_index = MOUSE_BUTTON_LEFT
+	evtClick.pressed = true
+	nodArrival._unhandled_input(evtClick)
+	_expect(nodArrival.is_playing(), "a click beside the buttons does nothing")
+	_shown(nodCard, "Continue this journey").pressed.emit()
+	_expect(not nodArrival.is_playing() and nodMain.nodChaseCamera.current and not nodMain.nodTrain.bolHeld and not nodCard.visible, "Continue this journey: back to the train")
+
+	# Past the distance.
+	nodJourney.fltDistanceDriven = Career.reset_distance(nodJourney.dicCareer) + 1.0
+	nodMain.nodTrain.place_at(-1, objRoute.get_station(0).fltEnd + 400.0)
+	nodMain.nodTrain.objDrive.fltSpeed = 5.0
+	await _until(func() -> bool: return nodJourney.enmPhase == Journey.Phase.TRAVELLING)
+	var nodPanel := nodMain.find_child("JourneyPanel", true, false) as JourneyPanel
+	_expect(nodPanel.describe().has("Complete journey at next station") and nodPanel._strSlim.ends_with("Complete journey at next station"), "the bottom card says so: %s" % nodPanel._strSlim)
+	nodJourney.fltPoints = 250.0
+	_place(nodMain, objRoute.get_station(1))
+	await _until(func() -> bool: return nodCard.visible)
+	_expect(_shown(nodCard, "Continue this journey") != null and _shown(nodCard, "Complete journey") != null, "far enough: both buttons")
+	_shown(nodCard, "Complete journey").pressed.emit()
+	_expect(nodJourney.enmPhase == Journey.Phase.READY and nodCard.is_asking() and Career.intJourney == 1, "it asks, with everything delivered (%.0f points)" % nodJourney.fltPoints)
+	_shown(nodCard, "Not yet").pressed.emit()
+	_expect(_shown(nodCard, "Complete journey") != null and nodArrival.is_playing(), "Not yet: still at the station")
+	_shown(nodCard, "Continue this journey").pressed.emit()
+	_expect(not nodArrival.is_playing(), "the player can keep going")
+
+	# The option off: the card comes up after the call, over the train's view.
+	GameSettings.bolArrivalScene = false
+	_place(nodMain, objRoute.get_station(0))
+	await _until(func() -> bool: return nodCard.visible)
+	_expect(_shown(nodCard, "Complete journey") != null and nodMain.nodChaseCamera.current and nodMain.nodTrain.bolHeld, "offered again, without the scene too")
+	_shown(nodCard, "Continue this journey").pressed.emit()
+	_expect(not nodCard.visible and not nodMain.nodTrain.bolHeld, "and carries on from there")
+	GameSettings.bolArrivalScene = true
+	_place(nodMain, objRoute.get_station(1))
+	await _until(func() -> bool: return nodCard.visible)
+	_shown(nodCard, "Complete journey").pressed.emit()
+	var intTickets := Career.tickets_for(nodJourney.fltPoints)
+	_shown(nodCard, "Yes, complete it").pressed.emit()
+	await process_frame
+	_expect(Career.intJourney == 2 and Career.intTickets == intTickets and Career.bolChoosing and not SaveGame.exists(), "completed: %d tickets" % intTickets)
+	_expect(nodArrival.camPlatform.current and nodMain.nodTrain.bolHeld and not nodCard.visible, "the upgrades open over the platform")
+	var evtEsc := InputEventKey.new()
+	evtEsc.keycode = KEY_ESCAPE
+	evtEsc.pressed = true
+	root.push_input(evtEsc)
+	await process_frame
+	_expect(not paused and _shown(nodMain._nodMenu, "New journey") != null, "Esc leaves the upgrades open")
+	nodMain.queue_free()
+	await process_frame
+
+	# Closed there: the title screen goes back to them.
+	Career._strLoaded = ""
+	Career.setup()
+	var nodTitle: Node = load("res://game/title.tscn").instantiate()
+	root.add_child(nodTitle)
+	await process_frame
+	await process_frame
+	_expect(_shown(nodTitle, "New journey") != null and _shown(nodTitle, "Options") == null and _shown(nodTitle, "Back") == null, "the title screen goes back to the upgrades")
+	nodTitle.queue_free()
+	await process_frame
+	Career.set_off()
+	Career._strLoaded = ""
+	Career.setup()
+	_expect(not Career.bolChoosing and Career.intTickets == intTickets, "after New journey they are done, tickets kept")
+	GameSettings.bolArrivalScene = false
+	GameSettings.intWorldSeed = _intSeed
+	_forget()
+
+
+func _check_mate_stops() -> void:
+	Career.intJourney = 7
+	Career.dicLevels = {"auto_stop": 2, "mate": 1}
+	GameSettings.bolArrivalScene = true
+	var nodMain := await _start_main()
+	var nodJourney := nodMain.nodJourney
+	var nodArrival := nodJourney.nodArrival
+	nodJourney.fltDistanceDriven = Career.reset_distance(nodJourney.dicCareer) + 1.0
+	var dicSeen := {"calls": 0, "sidings": 0, "stuck": 0}
+	nodJourney.call_started.connect(func(objStation: RailStation) -> void:
+		dicSeen.calls += 1
+		if objStation.is_siding() and not nodMain.nodRailway.objRoute.get_branch(objStation.intBranch).is_station_loop():
+			dicSeen.sidings += 1)
+	var fltReady := 0.0
+	var fltLongest := 0.0
+	var fltShortest := INF
+	var fltAfter := 0.0
+	var fltLongestAfter := 0.0
+	for intI: int in int(_fltMinutes * 60.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		var fltStep := 1.0 / Engine.physics_ticks_per_second
+		if nodArrival.is_playing() and nodJourney.enmPhase == Journey.Phase.READY:
+			fltReady += fltStep
+		elif fltReady > 0.0:
+			fltLongest = maxf(fltLongest, fltReady)
+			fltShortest = minf(fltShortest, fltReady)
+			fltReady = 0.0
+		fltAfter = fltAfter + fltStep if not nodArrival.is_playing() and nodMain.nodTrain.get_speed() < 0.05 else 0.0
+		fltLongestAfter = maxf(fltLongestAfter, fltAfter)
+	print("[career_check] %d calls, %d in sidings, %.1f km" % [dicSeen.calls, dicSeen.sidings, nodJourney.fltDistanceDriven / 1000.0])
+	_expect(int(dicSeen.calls) >= 3 and nodMain.nodMate.bolDriving, "the mate keeps going, %d calls" % dicSeen.calls)
+	_expect(fltShortest > 9.0 and fltLongest < 11.0, "it waits %.1f to %.1f s at the card" % [fltShortest, fltLongest])
+	_expect(fltLongestAfter < 6.0, "then sets off within %.1f s" % fltLongestAfter)
+	nodMain.queue_free()
+	await process_frame
+	GameSettings.bolArrivalScene = false
 	_forget()
 
 
@@ -322,6 +448,21 @@ func _check_cafe() -> void:
 		await process_frame
 		intFrames += 1
 	_expect(not nodMain.nodCafe.is_playing() and not nodMain.nodTrain.bolHeld and nodMain.nodChaseCamera.current, "then the train is the player's again")
+	# With the arrival scene too: the coffee waits for Continue this journey.
+	var nodArrival := nodJourney.nodArrival
+	nodArrival.bolEnabled = true
+	nodJourney.dicVisits[0] = int(nodJourney.dicVisits[0]) + Career.INT_CAFE_EVERY - 1
+	_place(nodMain, nodMain.nodRailway.objRoute.get_station(2))
+	await _until(func() -> bool: return nodArrival.is_playing() and nodJourney.enmPhase == Journey.Phase.READY)
+	await process_frame
+	await process_frame
+	_expect(not nodMain.nodCafe.is_playing(), "no coffee while the station's card is up")
+	nodArrival.skip()
+	await process_frame
+	await process_frame
+	_expect(nodMain.nodCafe.is_playing() and nodMain.nodTrain.bolHeld and nodMain.nodCafe.camPlatform.current, "the coffee comes after Continue this journey")
+	nodMain.nodCafe.finish()
+	_expect(nodMain.nodChaseCamera.current and not nodMain.nodTrain.bolHeld, "and then the train again")
 	nodMain.queue_free()
 	await process_frame
 	GameSettings.bolArrivalScene = false
@@ -361,6 +502,25 @@ func _call_at(nodMain: SnowTrainMain, objStation: RailStation) -> void:
 		await physics_frame
 	await _wait_ready(nodMain.nodJourney)
 	_expect(nodMain.nodJourney.objHere == objStation, "called at %s" % objStation.strName)
+
+
+## Puts the train at a station's stop board.
+func _place(nodMain: SnowTrainMain, objStation: RailStation) -> void:
+	nodMain.nodTrain.objDrive.fltSpeed = 0.0
+	nodMain.nodTrain.place_at(objStation.intBranch, objStation.stop_at(1) - objStation.fltTrackOffset)
+
+
+func _until(cbDone: Callable) -> void:
+	var intEnd := Time.get_ticks_msec() + 120000
+	while not cbDone.call() and Time.get_ticks_msec() < intEnd:
+		await process_frame
+	_expect(cbDone.call(), "in time")
+
+
+## A button that can be seen, or null.
+func _shown(nodIn: Node, strText: String) -> Button:
+	var btnFound := _button(nodIn, strText)
+	return btnFound if btnFound != null and btnFound.is_visible_in_tree() else null
 
 
 func _button(nodIn: Node, strText: String) -> Button:

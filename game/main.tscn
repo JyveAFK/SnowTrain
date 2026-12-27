@@ -177,7 +177,7 @@ nodTrain = NodePath("../Train")
 nodRailway = NodePath("../Railway")
 nodArrival = NodePath("../Arrival")
 
-[node name="Arrival" type="Node" parent="." node_paths=PackedStringArray("nodJourney", "nodTrain", "nodRailway", "camPlatform", "nodHud", "nodLoading")]
+[node name="Arrival" type="Node" parent="." node_paths=PackedStringArray("nodJourney", "nodTrain", "nodRailway", "camPlatform", "nodHud", "nodLoading", "nodMate")]
 script = ExtResource("23_arrival")
 nodJourney = NodePath("../Journey")
 nodTrain = NodePath("../Train")
@@ -185,6 +185,7 @@ nodRailway = NodePath("../Railway")
 camPlatform = NodePath("../PlatformCamera")
 nodHud = NodePath("../HUD")
 nodLoading = NodePath("../Loading")
+nodMate = NodePath("../DriversMate")
 
 [node name="DriversMate" type="Node" parent="." node_paths=PackedStringArray("nodTrain", "nodJourney")]
 script = ExtResource("28_mate")
