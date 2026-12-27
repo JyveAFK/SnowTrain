@@ -31,7 +31,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 - `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go (drawn between physics ticks, `get_shown_distance()`). `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
 - `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
-- `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels.
+- `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels. `jobs/passenger_look.gd` (`PassengerLook`): which passenger model (`station/passenger`, `station/passenger_1` to `_8`), height and coat each person has, and their figure.
 - `arrival/`: `arrival_scene.gd` (the platform cutscene, and staying there until the player carries on), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey), `walker.gd` (one person's queue of actions).
 - `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
 
@@ -88,6 +88,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Sidings, loops, points | `rail_branch.gd`, `train_path.gd`, `railway.gd` | `junction_check` |
 | How the train drives | `train_drive.gd`, `train.gd` | `scene_check` |
 | Career: trains, prices, points, upgrades | `career.gd` (tables at the top) | `career_check` |
+| How people look: models, heights | `passenger_look.gd`, the Journey node's Passengers group in `main.tscn` | `passenger_check` |
 | Passengers, parcels, saving | `journey.gd`, `folk.gd`, `save_game.gd` | `journey_check` |
 | Valley forks: how often, what suits, spurs | `rail_line.gd` (constants at the top) | `fork_check` |
 | Short valley lines, lake lines, their share of seeds | `RailLine.make()`, `RailRoute.start_loop()`, `GameSettings.line_shape()` | `fork_check` |

@@ -110,10 +110,17 @@ is yours again. Until the journey can be completed the card says how far there i
 driver's mate has the train it carries on by itself 10 seconds after everyone is aboard. On a free ride there
 is no card to press: the camera goes back by itself, and Space, Enter, C or a click skips the scene.
 The levers do nothing while it plays. Options > "Station arrival scenes" turns it off (the old quick call
-comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger`, `people/porter` and
+comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger` (and `station/passenger_1` to `_8`), `people/porter` and
 `people/guard` (placeholders by `tools/build_people.gd`); they walk, hug and wave by
 bobbing and leaning, or play `walk`, `idle`, `hug` and `wave` from an AnimationPlayer in
 your model.
+
+**Different people:** put your own passenger models in any of `station/passenger` and
+`station/passenger_1` to `station/passenger_8`, and the game mixes the ones you've filled (just one
+works too). Everyone is a little shorter or taller than their model: **Shortest** and **Tallest**, in the Journey
+node's Passengers group in `game/main.tscn`, are 0.9 and 1.1 of its height; set both to 1 to
+leave your models as they are. A passenger keeps the same model, height and coat from the platform to
+getting off, saved journeys included.
 
 ![Getting off](docs/arrival_1.jpg)
 ![Getting on](docs/arrival_2.jpg)
@@ -432,7 +439,7 @@ The **Station** node (`game/station/station.gd`) sweeps the platform along the l
 follows a gentle curve, with ramps at the ends) and places the rest through the
 **ModelOverride** addon (`addons/model_override`, from JyveAFK/ModelOverride), so your own
 models replace them: ids `station/building`, `station/name_board`, `station/stop_board`,
-`station/lamp`, `station/bench`, `station/passenger` and `station/parcel`, registered in
+`station/lamp`, `station/bench`, `station/passenger` (and `station/passenger_1` to `_8`) and `station/parcel`, registered in
 `model_placeholders.cfg`. The placeholders are simple shapes made by
 `tools/build_station.gd`; its header gives the origin and facing your models should keep
 (origin at platform-top height, -Z towards the track). The Railway draws stations within

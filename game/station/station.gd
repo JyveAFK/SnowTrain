@@ -38,7 +38,6 @@ const STR_NAME_BOARD := "station/name_board"
 const STR_STOP_BOARD := "station/stop_board"
 const STR_LAMP := "station/lamp"
 const STR_BENCH := "station/bench"
-const STR_PASSENGER := "station/passenger"
 const STR_PARCEL := "station/parcel"
 
 ## Milliseconds a frame spent putting up pieces (models), after the first.
@@ -160,7 +159,7 @@ func is_building() -> bool:
 	return not (_arrTodo.is_empty() and _arrWaitTodo.is_empty())
 
 
-## Shows these passengers ({"coat": 0..6, ...}) and parcels waiting on the platform, each
+## Shows these passengers ({"coat": 0..6, ...}, looks by PassengerLook) and parcels waiting on the platform, each
 ## at its own spot (the same spot every time for the same list).
 func show_waiting(arrWho: Array[Dictionary], arrWhat: Array[Dictionary]) -> void:
 	if bolWaitingHeld:
@@ -188,15 +187,12 @@ func show_waiting(arrWho: Array[Dictionary], arrWhat: Array[Dictionary]) -> void
 		var fltAlong := fltMid + rngSpots.randf_range(-36.0, 36.0)
 		var fltOut := rngSpots.randf_range(FLT_EDGE + 1.2, FLT_BACK - 1.8)
 		var fltTurn := rngSpots.randf_range(-0.7, 0.7)
-		var intCoatPick := rngSpots.randi() % ARR_COATS.size()
 		var dicWho: Dictionary = arrWho[intI]
-		var colCoat := ARR_COATS[int(dicWho.get("coat", intCoatPick)) % ARR_COATS.size()]
 		_arrWaitTodo.append(func() -> void:
-			var nodPerson := _place(STR_PASSENGER, fltAlong, fltOut, 0.0, _nodWaiting)
+			var nodPerson := _stand(PassengerLook.make(dicWho), fltAlong, fltOut, 0.0, _nodWaiting)
 			if nodPerson == null:
 				return
 			nodPerson.rotate_y(fltTurn)
-			dress(nodPerson, colCoat)
 			_dicWaitingNodes[dicWho] = nodPerson)
 	for intI: int in intParcels:
 		var fltTurn := rngSpots.randf_range(-0.2, 0.2)
@@ -245,7 +241,11 @@ func platform_out(fltS: float) -> Vector3:
 ## platform side, standing on the platform. fltFacing 0: -Z faces the track; 1 or -1: -Z
 ## faces a train coming along the line going forwards or backwards.
 func _place(strId: String, fltS: float, fltOff: float, fltFacing: float, nodParent: Node3D = self) -> Node3D:
-	var nodPiece := ModelOverride.instantiate(strId)
+	return _stand(ModelOverride.instantiate(strId), fltS, fltOff, fltFacing, nodParent)
+
+
+## The same for a piece already made (null: nothing to place).
+func _stand(nodPiece: Node3D, fltS: float, fltOff: float, fltFacing: float, nodParent: Node3D) -> Node3D:
 	if nodPiece == null:
 		return null
 	var vc3Fwd := _forward(fltS)

@@ -670,6 +670,15 @@ Checks: `fork_check -- --part=lost` (new part).
 
 Checks: `career_check -- --part=station` and `--part=matestops` (new parts).
 
+## Done (different passengers, 27 Dec 2026)
+
+`PassengerLook` (`game/jobs/passenger_look.gd`): the ids `station/passenger` and `station/passenger_1`
+to `_8`, mixed from the ones with a model of the owner's; heights from the Journey node's `fltShortest`
+and `fltTallest`. The look is in each passenger's dictionary (`model`, `pick`, `tall`), dealt from
+random numbers of its own, so the same seed still has the same people going to the same places.
+Older saves get looks as they load. Getting on also keeps a model map's turn and offset now
+(it used to keep only the scale). Check: `passenger_check` (new).
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
