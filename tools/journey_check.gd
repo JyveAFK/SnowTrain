@@ -13,6 +13,8 @@ extends SceneTree
 ## godot --headless --path . -s tools/journey_check.gd [-- --seed=7 --far=6]
 
 const STR_TEST_PATH := "user://journey_check.cfg"
+## Longest wait for a station call to end (ms).
+const INT_CALL_WAIT_MSEC: int = 200000
 
 var _intFailed := 0
 
@@ -226,11 +228,12 @@ func _start_main() -> SnowTrainMain:
 	return nodMain
 
 
+## Waits for the call to end. The arrival scene only starts once the loading screen has gone (at
+## most LoadingScreen.fltMaxShow, 120 s), so this is real time with room for that on a slow machine.
 func _wait_ready(nodJourney: Journey) -> void:
-	var intFrames := 0
-	while intFrames < 3000 and nodJourney.enmPhase != Journey.Phase.READY:
+	var intStart: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - intStart < INT_CALL_WAIT_MSEC and nodJourney.enmPhase != Journey.Phase.READY:
 		await physics_frame
-		intFrames += 1
 
 
 ## Puts the train (standing still, facing forwards) with its front at fltAt and lets the
