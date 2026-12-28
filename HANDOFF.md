@@ -422,11 +422,30 @@ before: runs with no failing check 13 -> 21; "ground levelled" / "drawn ground c
 sleepers" fails 28 / 27 -> 1 / 1; station yards 7 -> 0. Alpine seed 5 and gorges seed 3:
 every ground, crossing and station check passes.
 
+## Done (bunched crossings, 28 Dec 2026)
+
+26. The look-ahead (`_look()`) carries the bed height it is held to (`_held_bed()`, then
+   `_hold_crossings()` at each old stretch it would cross). One it couldn't be level with, or
+   clear of, so soon after the last costs `FLT_TIGHT_COST`, so the line steers round it.
+27. `_plan_crossings()` plans the beds of all the crossings still to be laid together, not one at
+   a time, and keeps the bed to that plan while another one follows (`_has_next_plan()`).
+28. Running beside old track costs more the closer it is, up to `FLT_ON_TOP_COST` where the beds
+   would overlap. Without this, steering round crossings could send a line in a tight valley back
+   and forth along its old track.
+29. Saved lines stay where they were: a save without `"old_way"` is laid with the old
+   `_plan_crossing()` (`keep_old_way()`), and only what is planned after it gets the new one. So
+   `INT_PLANNER_VERSION` is still 1. Don't change `_plan_crossing()`.
+
+Checks: 4 mountain types x route seeds 1-12 at 30 km, on terrain seed 3 and on the route's own
+(96 lines): bridges too low 9 -> 0, line beside old track with no room for a wall 2.5 -> 1.0 km.
+None on jagged and gorges seeds 13-26 either (28 lines). Planning takes no longer.
+
 ## Compromises in bridges and level crossings
 
-- **Bunched crossings:** where the line crosses three old stretches within 200 m (jagged
-  seed 5 at 24 km, seed 2) one may end up TIGHT (1 to 4 m bed to bed): route_check fails it.
-  A planner cost for awkward heights at crossings would steer round these.
+- **Bunched crossings:** handled since (see "bunched crossings" above); a line saved before that
+  keeps the low bridges it had.
+- **A step of ground over the sleepers** a little way off (the second finest terrain cells) at one
+  spot on 4 of those 96 lines (2 before): jagged seed 1 has it now, where a bed passes far above old track.
 - **Still forced beside old track** on a few seeds (5 runs of 48: 20 to 260 m) where the
   valley leaves no other way; the wall between gets very steep there.
 - **Very tall bridges:** where the lower line is already in a huge cutting (up to 190 m on

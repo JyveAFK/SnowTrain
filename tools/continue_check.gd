@@ -2,7 +2,8 @@ extends SceneTree
 ## Checks that Continue can lay a saved line again: plans a line, puts its choices through a
 ## save file, lays them on a new route and compares every node, station, crossing, siding and
 ## tunnel, then plans on from both. Also checks that other settings or damaged choices are
-## noticed (so the game plans the line afresh). Prints how long planning and laying took.
+## noticed (so the game plans the line afresh), and that a line saved before crossings were
+## planned together (no "old_way" in it) stays where it was. Prints how long planning and laying took.
 ## Exits 1 if a check fails.
 ## godot --headless --path . -s tools/continue_check.gd [-- --km=40 --seed=1 --mountains=1]
 
@@ -69,8 +70,29 @@ func _run() -> void:
 	objOther.replay(bytDamaged)
 	_expect(objOther.get_line_check() != int(dicLine.get("check", 0)), "damaged choices are noticed")
 
+	# As a game from before RailRoute.keep_old_way() laid and saved it: the same line, then and
+	# after it has been carried on and saved again. (Jagged mountains, seed 5: bunched crossings.)
+	GameSettings.configure_world(resSettings, 5, 2)
+	await resSettings.prepare()
+	var objOldLine := _make_line(resSettings)
+	objOldLine.objRoute.keep_old_way(RailLine.INT_ALL_OLD)
+	while objOldLine.objRoute.get_length() < 26000.0:
+		objOldLine.plan_step()
+	dicLine = objOldLine.get_line()
+	dicLine.erase("old_way")
+	var objNewLine := _make_line(resSettings)
+	_expect(objNewLine.lay(dicLine) and _describe(objNewLine.objRoute) == _describe(objOldLine.objRoute), "a line saved before crossings were planned together is the same (%d crossings)" % objOldLine.objRoute.get_crossing_count())
+	for intI: int in 60:
+		objNewLine.plan_step()
+	objOldLine = _make_line(resSettings)
+	_expect(objOldLine.lay(objNewLine.get_line()) and _describe(objOldLine.objRoute) == _describe(objNewLine.objRoute), "carried on and saved again it is still the same")
+
 	print("[continue_check] %s" % ("all good" if _intFailed == 0 else "%d FAILED" % _intFailed))
 	quit(1 if _intFailed > 0 else 0)
+
+
+func _make_line(resSettings: SnowMountainSettings) -> RailLine:
+	return Railway.make_line(resSettings, RailLine.Shape.ENDLESS, 5, Vector2.ZERO, 0.035, 280.0, GameSettings.planner_valley_cost(2), null, false)
 
 
 ## Everything about a line that the game shows, as one text.
