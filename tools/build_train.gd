@@ -24,6 +24,8 @@ extends SceneTree
 ##   Door1, Door2, ... (carriage): the doors passengers use at stations (arrival scene),
 ##   numbered from 1 with no gaps; only where they are along the carriage counts. The
 ##   placeholder has none, so without yours the middle of the carriage is used.
+##   SeatView (carriage): where the arrival scene looks out from inside the train. Without it a
+##   window seat of its own is shown (tools/build_arrival_props.gd).
 ##   VanDoor (carriage, van, small engines): the guard's van door, used on the last vehicle
 ##   (porter and guard).
 

@@ -18,7 +18,8 @@ signal asking
 ## Yes, complete the journey.
 signal complete_pressed
 
-const STR_SKIP := "Space, Enter or a click: skip"
+const STR_SKIP := "Space, Enter or a click: skip   C: another view"
+const STR_VIEW := "C: another view"
 
 var _nodJourney: Journey
 var _bolAsking := false
@@ -98,10 +99,11 @@ func say(strLine: String) -> void:
 	_show_state() # (The points may have grown.)
 
 
-## The small line under the buttons ("" for none).
+## The small line under the buttons: what the driver's mate is up to ("" for nothing), and the key
+## for the views.
 func say_mate(strLine: String) -> void:
-	_lblMate.text = strLine
-	_lblMate.visible = strLine != ""
+	_lblMate.text = STR_VIEW if strLine == "" else "%s   %s" % [strLine, STR_VIEW]
+	_lblMate.visible = has_buttons()
 
 
 ## Lets the keyboard press Continue this journey (Space or Enter).

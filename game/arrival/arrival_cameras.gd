@@ -1,0 +1,377 @@
+class_name ArrivalCameras
+extends RefCounted
+## Films an arrival scene from many angles. It cuts between views of the whole platform and close
+## shots of whoever has something going on, and each view drifts a little while it's up.
+##
+## Views of the place: "platform" (over people's heads along the carriages), "far end" (low, from the
+## other end of the train), "house" (from in front of the station house), "roof" (from high across the
+## line), "window" (from a seat in a carriage) and "engine" (low, in front of the loco). One that
+## doesn't work somewhere (no carriage, a hillside in the way) is left out.
+##
+## Shots of people: the scene calls film() when something is about to happen, with who it happens to
+## and how much it matters, and the next cut goes there: the spot round them is picked so that nobody
+## and nothing stands in between. With FLT_AT_ONCE it cuts there straight away. Later scenes between
+## people only need to call film() too. Without anyone given it looks at the spot itself (a busy door).
+##
+## Drop it in: you don't; ArrivalScene makes one for each stop, sets the numbers from its Cameras
+## group, calls start(), then step() every frame, and stop() at the end. next() is the C key.
+
+## A film() that matters this much cuts there at once; from FLT_SOON it goes before the views of the
+## place; below that the two take turns.
+const FLT_AT_ONCE := 10.0
+const FLT_SOON := 3.0
+const ARR_PLACES: Array[String] = ["platform", "far end", "house", "roof", "window", "engine"]
+const STR_WINDOW_SEAT := "train/window_seat"
+const STR_SEAT_MARKER := "SeatView" # In your own carriage: used instead of the window seat model.
+const FLT_WINDOW_UP := 2.2 # m above the platform to the middle of the carriage windows.
+const FLT_CAR_SIDE := 1.36 # m from the track's centre to the side of a carriage.
+const FLT_FROM_TRAIN := 3.4 # m from the track's centre, close shots: not right against the carriages.
+const FLT_EYES := 1.5 # m above the platform, close shots.
+const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card).
+
+## Shortest and longest a view stays up (s), and how long once everyone is aboard.
+var fltLeast := 3.0
+var fltMost := 6.5
+var fltAfter := 10.0
+## How long the first view stays (s).
+var fltFirst := 4.0
+## True: stays on the view it has.
+var bolHold := false
+## True once everyone is aboard: slower, and nothing but views of the place.
+var bolQuiet := false
+## The view that's up ("platform", "window", ..., or what film() was told).
+var strShot := ""
+## Every view so far, in order (for the checks).
+var arrShown: Array[String] = []
+
+var _camPlatform: Camera3D
+var _nodStation: Station
+var _nodTrain: Train
+var _nodTerrain: NoiseTerrain
+var _objCrowd: PlatformCrowd
+var _arrDoors: Array[PlatformDoor] = []
+var _rngPick := RandomNumberGenerator.new()
+var _fltFront := 0.0 # Main-line distance of the front of the loco, the middle and the back of the train.
+var _fltMiddle := 0.0
+var _fltBack := 0.0
+var _fltWay := 1.0 # Which way along the line the front is.
+var _fltFov := 50.0 # The camera's own.
+var _fltUp := 0.0 # Seconds the view has been up, and how long it's to be.
+var _fltStay := 4.0
+var _vc3From := Vector3.ZERO # Station-local.
+var _vc3To := Vector3.ZERO
+var _vc3Look := Vector3.ZERO
+var _arrWho: Array[Walker] = [] # Who the view follows (empty: a view of the place).
+var _arrToFilm: Array[Dictionary] = [] # {"what", "who", "matters", "at" (Vector2), "left" (s)}
+var _arrPlacesLeft: Array[String] = []
+var _bolPlaceNext := false
+var _nodSeat: Node3D # The window seat model.
+var _objSeatCar: TrainCar # The carriage it is in (hidden while it's up), if any.
+
+
+func start(camPlatform: Camera3D, nodStation: Station, nodTrain: Train, nodTerrain: NoiseTerrain, objCrowd: PlatformCrowd, arrDoors: Array[PlatformDoor], intSeed: int) -> void:
+	_camPlatform = camPlatform
+	_nodStation = nodStation
+	_nodTrain = nodTrain
+	_nodTerrain = nodTerrain
+	_objCrowd = objCrowd
+	_arrDoors = arrDoors
+	_rngPick.seed = intSeed
+	_fltFov = camPlatform.fov
+	_fltFront = nodTrain.get_main_distance()
+	_fltBack = nodTrain.objPath.main_distance(nodTrain.objDrive.fltDistance - nodTrain.get_train_length())
+	_fltMiddle = (_fltFront + _fltBack) * 0.5
+	_fltWay = 1.0 if _fltFront >= _fltBack else -1.0
+	_show_place("platform")
+	_fltStay = fltFirst
+
+
+## Gives the camera back as it was, and takes the window seat away.
+func stop() -> void:
+	_leave_seat()
+	if is_instance_valid(_nodSeat):
+		_nodSeat.queue_free()
+	_nodSeat = null
+	_objCrowd.vc2Camera = Vector2.INF
+	if is_instance_valid(_camPlatform):
+		_camPlatform.fov = _fltFov
+
+
+## Something worth a look is about to happen to arrWho, round vc2At (a PlatformCrowd place), for the next
+## fltSeconds. The more it matters the sooner it's shown (see FLT_AT_ONCE and FLT_SOON).
+func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float, fltSeconds: float) -> void:
+	var dicNew := {"what": strWhat, "who": arrWho, "at": vc2At, "matters": fltMatters, "left": fltSeconds}
+	if fltMatters >= FLT_AT_ONCE and not bolHold:
+		if _show_people(dicNew):
+			return
+	_arrToFilm.append(dicNew)
+
+
+## The next view now (the player asked): it stays up twice as long.
+func next() -> void:
+	_cut()
+	_fltStay *= 2.0
+
+
+## Any one view of the place, if it works here (for the upgrades page, and pictures).
+func show_place(strPlace: String) -> bool:
+	return _show_place(strPlace)
+
+
+## Moves the view on. fltDelta in real seconds, fltPace how much faster the scene plays.
+func step(fltDelta: float, fltPace: float) -> void:
+	_fltUp += fltDelta
+	for intI: int in range(_arrToFilm.size() - 1, -1, -1):
+		_arrToFilm[intI].left -= fltDelta * fltPace
+		if float(_arrToFilm[intI].left) <= 0.0 or not _still_there(_arrToFilm[intI].who):
+			_arrToFilm.remove_at(intI)
+	if not bolHold and _is_over():
+		_cut()
+	_aim(fltDelta)
+
+
+func _is_over() -> bool:
+	if _fltUp >= _fltStay:
+		return true
+	if _fltUp < fltLeast:
+		return false
+	# People: until they've gone. A view of the place: until something better comes along.
+	if not _arrWho.is_empty():
+		return not _still_there(_arrWho)
+	if arrShown.size() == 1:
+		return false
+	for dicFilm: Dictionary in _arrToFilm:
+		if float(dicFilm.matters) >= FLT_SOON:
+			return true
+	return false
+
+
+static func _still_there(arrWho: Array) -> bool:
+	for varWho: Variant in arrWho:
+		if not is_instance_valid(varWho) or (varWho as Walker).is_queued_for_deletion() or not (varWho as Walker).visible:
+			return false
+	return true
+
+
+func _cut() -> void:
+	var arrBest := _arrToFilm.duplicate()
+	arrBest.sort_custom(func(dicA: Dictionary, dicB: Dictionary) -> bool: return float(dicA.matters) > float(dicB.matters))
+	for dicFilm: Dictionary in arrBest:
+		if _bolPlaceNext and float(dicFilm.matters) < FLT_SOON:
+			break
+		_arrToFilm.erase(dicFilm)
+		if _show_people(dicFilm):
+			return
+	for intTry: int in ARR_PLACES.size() * 2:
+		if _arrPlacesLeft.is_empty():
+			_arrPlacesLeft = ARR_PLACES.duplicate()
+			for intI: int in range(_arrPlacesLeft.size() - 1, 0, -1): # (Array.shuffle() isn't seeded.)
+				var intJ := _rngPick.randi_range(0, intI)
+				var strKeep := _arrPlacesLeft[intI]
+				_arrPlacesLeft[intI] = _arrPlacesLeft[intJ]
+				_arrPlacesLeft[intJ] = strKeep
+		var strPlace: String = _arrPlacesLeft.pop_back()
+		if strPlace != strShot and _show_place(strPlace):
+			return
+	_fltUp = 0.0 # Nothing else to see: stay.
+
+
+func _begin(strNew: String, vc3From: Vector3, vc3To: Vector3, vc3Look: Vector3, fltFovShare: float) -> void:
+	if strNew != "window":
+		_leave_seat()
+	strShot = strNew
+	arrShown.append(strNew)
+	_arrWho = []
+	_fltUp = 0.0
+	_fltStay = fltAfter if bolQuiet else fltMost
+	_vc3From = vc3From
+	_vc3To = vc3To
+	_vc3Look = vc3Look
+	_camPlatform.fov = _fltFov * fltFovShare
+	_bolPlaceNext = false
+	_aim(0.0)
+
+
+func _aim(fltDelta: float) -> void:
+	if not is_instance_valid(_nodStation):
+		return
+	if not _arrWho.is_empty() and _still_there(_arrWho):
+		var vc3Mid := Vector3.ZERO
+		for objWho: Walker in _arrWho:
+			vc3Mid += objWho.position / float(_arrWho.size())
+		_vc3Look = _vc3Look.lerp(vc3Mid + Vector3.UP * FLT_FACE, 1.0 - exp(-3.0 * fltDelta))
+	var fltT := smoothstep(0.0, maxf(_fltStay, 0.1) * 1.2, _fltUp)
+	var vc3At := _vc3From.lerp(_vc3To, fltT)
+	_camPlatform.global_position = _nodStation.to_global(vc3At)
+	_camPlatform.look_at(_nodStation.to_global(_vc3Look), Vector3.UP)
+	# People walk round a camera that stands among them.
+	var vc2At := _objCrowd.to_place(vc3At)
+	_objCrowd.vc2Camera = vc2At if vc2At.y > Station.FLT_EDGE and vc3At.y - _objCrowd.to_point(vc2At).y < 2.3 else Vector2.INF
+
+
+# ------------------------------------------------------------------ people
+
+## A close shot of some people, from wherever round them the view is clear. False if nowhere is.
+func _show_people(dicFilm: Dictionary) -> bool:
+	var arrWho: Array[Walker] = []
+	arrWho.assign(dicFilm.who)
+	if not _still_there(arrWho):
+		return false
+	var vc2At: Vector2 = dicFilm.at
+	var vc2Spot := Vector2.INF
+	var fltBest := INF
+	for fltAway: float in [3.9, 4.6, 3.3, 2.8]:
+		for intI: int in 16:
+			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / 16.0) * fltAway
+			if vc2Try.y < FLT_FROM_TRAIN or vc2Try.distance_to(_objCrowd.clamp_place(vc2Try)) > 0.01 or not _objCrowd.is_clear(vc2Try, 0.35):
+				continue
+			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 3.0 + _rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
+			# Along the platform there is more to see behind them than straight at a wall.
+			fltCost += absf(sin(TAU * float(intI) / 16.0)) * 0.6
+			# Nobody in it should come right past the camera on their way there.
+			for objWho: Walker in arrWho:
+				var vc2Near := Geometry2D.get_closest_point_to_segment(vc2Try, objWho.vc2Place, vc2At)
+				fltCost += 3.0 * maxf(2.2 - vc2Near.distance_to(vc2Try), 0.0)
+			if fltCost < fltBest:
+				fltBest = fltCost
+				vc2Spot = vc2Try
+	if fltBest > 3.5:
+		return false
+	var vc3From := _objCrowd.to_point(vc2Spot, FLT_EYES)
+	var vc3Look := _objCrowd.to_point(vc2At, FLT_FACE)
+	_begin(str(dicFilm.what), vc3From, vc3From.lerp(vc3Look, 0.12) + Vector3.UP * 0.05, vc3Look, 0.86)
+	_arrWho = arrWho
+	if arrWho.is_empty():
+		_fltStay = clampf(float(dicFilm.left), fltLeast, fltMost)
+	_bolPlaceNext = true
+	return true
+
+
+# ------------------------------------------------------------------ the place
+
+func _show_place(strPlace: String) -> bool:
+	match strPlace:
+		"platform":
+			# Over people's heads, between the loco and the middle of the train, back along the carriages.
+			var fltS := _fltMiddle + _fltWay * 20.0
+			_begin(strPlace, _at(fltS, Station.FLT_EDGE + 3.4, 3.0), _at(fltS - _fltWay * 5.0, Station.FLT_EDGE + 3.6, 2.7),
+					_at(_fltMiddle - _fltWay * 10.0, Station.FLT_EDGE + 1.8, 1.0), 1.0)
+		"far end":
+			var fltS := _on_platform(_fltBack - _fltWay * 5.0)
+			var fltOut := 4.4
+			var intBest := 100
+			for fltTry: float in [4.4, 3.8, 5.0, 3.2, 2.7]: # Wherever least is in the way.
+				var intBetween := _objCrowd.count_between(Vector2(fltS, fltTry), Vector2(fltS + _fltWay * 14.0, 3.2), []) \
+						+ 3 * _objCrowd.count_between(Vector2(fltS, fltTry), Vector2(fltS + _fltWay * 5.0, fltTry - 0.3), [])
+				if intBetween < intBest:
+					intBest = intBetween
+					fltOut = fltTry
+			_begin(strPlace, _at(fltS, fltOut, 1.5), _at(fltS + _fltWay * 1.5, fltOut, 1.6), _at(_fltFront, 2.6, 0.9), 0.8)
+		"house":
+			# From the front of the station house across to the carriages, under its canopy.
+			var fltMid := _nodStation.objStation.get_middle()
+			if minf(_fltFront, _fltBack) > fltMid - 5.0 or maxf(_fltFront, _fltBack) < fltMid + 5.0:
+				return false # (The train stands further along.)
+			_begin(strPlace, _at(fltMid + _fltWay * 5.2, 6.35, 1.65), _at(fltMid + _fltWay * 4.4, 6.35, 1.6), _at(fltMid - _fltWay * 1.5, 1.8, 0.95), 1.1)
+		"roof":
+			var vc3From := _at(_fltMiddle + _fltWay * 12.0, -7.0, 15.0)
+			var vc3To := _at(_fltMiddle + _fltWay * 4.0, -7.0, 14.0)
+			if not _is_open(vc3From) or not _is_open(vc3To):
+				return false
+			_begin(strPlace, vc3From, vc3To, _at(_fltMiddle, 3.6, 0.0), 0.9)
+		"window":
+			return _show_window()
+		"engine":
+			var fltS := _on_platform(_fltFront + _fltWay * 6.5)
+			if absf(fltS - _fltFront) < 4.0:
+				return false # (Not enough platform in front of it.)
+			_begin(strPlace, _at(fltS, 3.7, 0.7), _at(fltS - _fltWay * 0.8, 3.5, 0.8), _at(_fltFront - _fltWay * 5.0, 0.6, 1.2), 1.1)
+		_:
+			return false
+	return true
+
+
+func _at(fltS: float, fltOut: float, fltUp: float) -> Vector3:
+	return _nodStation.platform_point(fltS, fltOut) + Vector3.UP * fltUp
+
+
+func _on_platform(fltS: float) -> float:
+	return clampf(fltS, _nodStation.objStation.fltStart + 1.0, _nodStation.objStation.fltEnd - 1.0)
+
+
+## True where the ground is well below a point (station-local).
+func _is_open(vc3At: Vector3) -> bool:
+	var vc3Scene := _nodStation.to_global(vc3At)
+	return _nodTerrain == null or _nodTerrain.get_height(vc3Scene.x, vc3Scene.z) < vc3Scene.y - 3.0
+
+
+## Out of a carriage window, from the seat beside it. The carriage itself is hidden meanwhile, as
+## most models are solid inside; what's seen round the window is the train/window_seat model. A
+## carriage of yours with a SeatView marker is shown as it is, from there.
+func _show_window() -> bool:
+	# The carriage nearest to most people.
+	var fltPeople := 0.0
+	var intPeople := 0
+	for objWho: Walker in _objCrowd.get_walkers():
+		if objWho.visible:
+			fltPeople += objWho.vc2Place.x
+			intPeople += 1
+	fltPeople = fltPeople / float(intPeople) if intPeople > 0 else _nodStation.objStation.get_middle()
+	var objCar: TrainCar = null
+	var fltCar := 0.0
+	for intI: int in range(1, _nodTrain.arrCars.size()):
+		var objTry := _nodTrain.arrCars[intI]
+		if objTry.bolCargo:
+			continue
+		var fltS := _objCrowd.to_place(_nodStation.to_local(objTry.global_position)).x
+		if objCar == null or absf(fltS - fltPeople) < absf(fltCar - fltPeople):
+			objCar = objTry
+			fltCar = fltS
+	if objCar == null:
+		return false
+	_leave_seat()
+	var fltSeat := _seat_along(fltCar, fltPeople)
+	var fltAside := clampf(fltPeople - fltSeat, -0.7, 0.7)
+	var vc3Look := _at(fltSeat + fltAside, 4.6, 1.2)
+	var nodMarker := objCar.get_marker(STR_SEAT_MARKER)
+	if nodMarker != null:
+		var vc3Seat := _nodStation.to_local(nodMarker.global_position)
+		_begin("window", vc3Seat, vc3Seat, vc3Look, 1.0)
+		return true
+	if _nodSeat == null:
+		_nodSeat = ModelOverride.instantiate(STR_WINDOW_SEAT)
+		if _nodSeat == null:
+			return false
+		_nodSeat.set_meta(PassengerLook.STR_META_OWN, _nodSeat.transform)
+		_nodStation.add_child(_nodSeat)
+	var vc3Out := _nodStation.platform_out(fltSeat)
+	_nodSeat.transform = Transform3D(Basis.looking_at(vc3Out, Vector3.UP), _at(fltSeat, FLT_CAR_SIDE - 0.1, FLT_WINDOW_UP)) * (_nodSeat.get_meta(PassengerLook.STR_META_OWN) as Transform3D)
+	_nodSeat.visible = true
+	_objSeatCar = objCar
+	objCar.visible = false
+	_begin("window", _at(fltSeat - fltAside * 0.2, FLT_CAR_SIDE - 1.3, FLT_WINDOW_UP + 0.12), _at(fltSeat, FLT_CAR_SIDE - 1.2, FLT_WINDOW_UP + 0.1), vc3Look, 1.1)
+	return true
+
+
+## Which seat of the carriage round fltCar: the nearest to fltWant that isn't right by a door.
+func _seat_along(fltCar: float, fltWant: float) -> float:
+	var fltBest := fltCar
+	var fltBestCost := INF
+	for intI: int in 19:
+		var fltTry := fltCar + float(intI) * 0.5 - 4.5
+		var fltCost := absf(fltTry - fltWant)
+		for objDoor: PlatformDoor in _arrDoors:
+			if absf(objDoor.fltAlong - fltTry) < 2.4:
+				fltCost += 100.0 * (2.4 - absf(objDoor.fltAlong - fltTry))
+		if fltCost < fltBestCost:
+			fltBestCost = fltCost
+			fltBest = fltTry
+	return fltBest
+
+
+func _leave_seat() -> void:
+	if is_instance_valid(_nodSeat):
+		_nodSeat.visible = false
+	if is_instance_valid(_objSeatCar):
+		_objSeatCar.visible = true
+	_objSeatCar = null
