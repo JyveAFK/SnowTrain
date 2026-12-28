@@ -32,7 +32,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go (drawn between physics ticks, `get_shown_distance()`). `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
 - `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
 - `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels. `jobs/passenger_look.gd` (`PassengerLook`): which passenger model (`station/passenger`, `station/passenger_1` to `_8`), height and coat each person has, and their figure.
-- `arrival/`: `arrival_scene.gd` (the platform cutscene, and staying there until the player carries on), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey), `walker.gd` (one person's queue of actions).
+- `arrival/`: `arrival_scene.gd` (the platform cutscene: who does what, and staying there until the player carries on), `arrival_cameras.gd` (`ArrivalCameras`: the views, when to cut, `film()` for something worth a close shot), `walker.gd` (one person's queue of actions), `platform_crowd.gd` (`PlatformCrowd`: people walking round each other and what stands there), `platform_door.gd` (`PlatformDoor`: one at a time through a door, the queue beside it), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey).
 - `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
 
 ## `game/career/`: the long game
@@ -94,7 +94,9 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Short valley lines, lake lines, their share of seeds | `RailLine.make()`, `RailRoute.start_loop()`, `GameSettings.line_shape()` | `fork_check` |
 | How Continue lays the line again | `RailLine.lay()`, `RailRoute.replay()`, `Railway.dicLine` | `continue_check`, `fork_check` |
 | Something made from code is missing in an export | `model_placeholders.cfg`, `export_files.gd` | the exported game |
-| Station cutscene | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
+| Station cutscene: who does what | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
+| Station cutscene: views, when it cuts | `arrival_cameras.gd` | `arrival_check -- --shots=DIR` |
+| People bumping into things on the platform | `platform_crowd.gd`, `platform_door.gd`, `Station.get_things()` | `arrival_check` |
 | Completing a journey: the card, the confirm, the way to the upgrades | `station_panel.gd`, `arrival_scene.gd`, `SnowTrainMain._complete_journey()` | `career_check -- --part=station` |
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |

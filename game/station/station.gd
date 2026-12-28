@@ -53,6 +53,7 @@ var vc2At := Vector2.ZERO
 var _objTrack: RailTrack # The main line, or the siding a siding station's platform is beside.
 var _fltTrackOffset := 0.0 # Where that track's own distances start.
 var _arrBoards: Array[Node3D] = []
+var _arrThings: Array[Vector3] = [] # What stands on the platform (get_things()).
 var _nodWaiting: Node3D
 var _arrShownWho: Array[Dictionary] = []
 var _arrShownWhat: Array[Dictionary] = []
@@ -92,7 +93,11 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 
 	var fltMid := objStation.get_middle()
 	_arrTodo.append(_place.bind(STR_BUILDING, fltMid, FLT_BACK, 0.0))
+	if not ModelOverride.has_override(STR_BUILDING):
+		for fltAlong: float in [-4.5, 0.0, 4.5]: # (The placeholder's canopy posts.)
+			_arrThings.append(Vector3(fltMid + fltAlong, FLT_BACK - 3.3, 0.12))
 	for fltAlong: float in [-30.0, 30.0]:
+		_add_long_thing(fltMid + fltAlong, FLT_BACK - 1.1, 1.6, 0.15)
 		_arrTodo.append(func() -> void:
 			var nodBoard := _place(STR_NAME_BOARD, fltMid + fltAlong, FLT_BACK - 1.1, 0.0)
 			if nodBoard != null:
@@ -103,15 +108,19 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 	while fltS <= objStation.fltEnd - 9.0:
 		if absf(fltS - fltMid) > 8.0:
 			_arrTodo.append(_place.bind(STR_LAMP, fltS, FLT_BACK - 0.6, 0.0))
+			_arrThings.append(Vector3(fltS, FLT_BACK - 0.6, 0.15))
 			fltLamps.append(fltS)
 		fltS += 17.0
 	for fltAlong: float in [-42.0, -14.0, 14.0, 42.0]:
 		_arrTodo.append(_place.bind(STR_BENCH, fltMid + fltAlong, FLT_BACK - 1.0, 0.0))
+		_add_long_thing(fltMid + fltAlong, FLT_BACK - 1.0, 0.7, 0.3)
 	_decorate(fltMid, fltLamps)
 	# Stop boards: the front of a train going forwards stops at the far end's, going
 	# backwards at the near end's. Each faces the train coming towards it.
 	_arrTodo.append(_place.bind(STR_STOP_BOARD, objStation.stop_at(1), FLT_EDGE + 0.35, 1.0))
 	_arrTodo.append(_place.bind(STR_STOP_BOARD, objStation.stop_at(-1), FLT_EDGE + 0.35, -1.0))
+	for intWay: int in [1, -1]:
+		_arrThings.append(Vector3(objStation.stop_at(intWay), FLT_EDGE + 0.35, 0.15))
 	_nodWaiting = Node3D.new()
 	_nodWaiting.name = "Waiting"
 	add_child(_nodWaiting)
@@ -132,10 +141,23 @@ func _decorate(fltMid: float, fltLamps: PackedFloat32Array) -> void:
 		if fltAt < objStation.fltStart + 3.0 or fltAt > objStation.fltEnd - 3.0:
 			continue
 		_arrTodo.append(_place.bind(str(arrPieces[posmod(intPiece, arrPieces.size())]), fltAt, FLT_BACK - 0.8, 0.0))
+		_arrThings.append(Vector3(fltAt, FLT_BACK - 0.8, 0.5))
 		intPiece += 1
 	for intI: int in fltLamps.size() - 1:
 		if fltLamps[intI + 1] - fltLamps[intI] < SeasonProps.FLT_GARLAND + 0.5: # (Not across the house.)
 			_arrTodo.append(_place.bind(str(dicDecor.garland), (fltLamps[intI] + fltLamps[intI + 1]) * 0.5, FLT_BACK - 0.6, 0.0))
+
+
+## Something fltHalf metres long to either side of its middle, along the platform.
+func _add_long_thing(fltAlong: float, fltOut: float, fltHalf: float, fltRadius: float) -> void:
+	for intI: int in 5:
+		_arrThings.append(Vector3(fltAlong + fltHalf * (float(intI) * 0.5 - 1.0), fltOut, fltRadius))
+
+
+## What stands on the platform for people to walk round (lamps, benches, boards, decorations):
+## x metres along the line, y metres out from the track's centre line, z its radius. A new list.
+func get_things() -> Array[Vector3]:
+	return _arrThings.duplicate()
 
 
 func _process(_fltDelta: float) -> void:
@@ -182,10 +204,15 @@ func show_waiting(arrWho: Array[Dictionary], arrWhat: Array[Dictionary]) -> void
 	var rngSpots := RandomNumberGenerator.new()
 	rngSpots.seed = hash(Vector2i(objStation.intIndex, 977))
 	var fltMid := objStation.get_middle()
+	var arrTaken := get_things()
+	for intI: int in mini(intParcels, 3):
+		arrTaken.append(Vector3(fltMid + 9.0 + float(intI) * 0.8, FLT_BACK - 2.0, 0.9))
 	for intI: int in intPassengers:
-		# Little groups along the platform, a step back from the edge.
-		var fltAlong := fltMid + rngSpots.randf_range(-36.0, 36.0)
-		var fltOut := rngSpots.randf_range(FLT_EDGE + 1.2, FLT_BACK - 1.8)
+		# Here and there along the platform, a step back from the edge, in nobody's way.
+		var vc2Spot := _free_spot(rngSpots, fltMid, arrTaken)
+		var fltAlong := vc2Spot.x
+		var fltOut := vc2Spot.y
+		arrTaken.append(Vector3(fltAlong, fltOut, 0.35))
 		var fltTurn := rngSpots.randf_range(-0.7, 0.7)
 		var dicWho: Dictionary = arrWho[intI]
 		_arrWaitTodo.append(func() -> void:
@@ -204,6 +231,30 @@ func show_waiting(arrWho: Array[Dictionary], arrWhat: Array[Dictionary]) -> void
 			if nodParcel != null:
 				nodParcel.rotate_y(fltTurn)
 				_dicWaitingNodes[dicWhat] = nodParcel)
+
+
+## Somewhere for someone to wait, clear of what's there (the last one tried, if nowhere is).
+func _free_spot(rngSpots: RandomNumberGenerator, fltMid: float, arrTaken: Array[Vector3]) -> Vector2:
+	var vc2Spot := Vector2.ZERO
+	for intTry: int in 20:
+		vc2Spot = Vector2(fltMid + rngSpots.randf_range(-36.0, 36.0), rngSpots.randf_range(FLT_EDGE + 1.2, FLT_BACK - 1.8))
+		var bolFree := true
+		for vc3Taken: Vector3 in arrTaken:
+			if vc2Spot.distance_to(Vector2(vc3Taken.x, vc3Taken.y)) < vc3Taken.z + 0.4:
+				bolFree = false
+				break
+		if bolFree:
+			break
+	return vc2Spot
+
+
+## The people and parcels waiting that nobody has taken over (take_waiting_node()).
+func get_waiting_nodes() -> Array[Node3D]:
+	var arrNodes: Array[Node3D] = []
+	for nodItem: Node3D in _dicWaitingNodes.values():
+		if is_instance_valid(nodItem):
+			arrNodes.append(nodItem)
+	return arrNodes
 
 
 ## The figure (or parcel) put up for a waiting passenger (or parcel) dictionary, or null
@@ -235,6 +286,12 @@ func platform_point(fltS: float, fltOff: float) -> Vector3:
 func platform_out(fltS: float) -> Vector3:
 	var vc3Fwd := _forward(fltS)
 	return _out(Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized())
+
+
+## Unit direction (local, flat) along the platform at fltS, towards larger distances.
+func platform_along(fltS: float) -> Vector3:
+	var vc3Fwd := _forward(fltS)
+	return Vector3(vc3Fwd.x, 0.0, vc3Fwd.z).normalized()
 
 
 ## A piece from ModelOverride at fltS along the line, fltOff out from the centre line on the

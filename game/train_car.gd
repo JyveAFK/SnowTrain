@@ -18,6 +18,7 @@ extends Node3D
 ##   Number them from 1 with no gaps; either side of the carriage will do (only where they
 ##   are along it counts). A VanDoor marker on the last carriage is where the porter loads
 ##   parcels and the guard stands. Without door markers the middle of the carriage is used.
+## - A SeatView marker (carriages) is where the arrival scene looks out of the window from.
 ## See tools/build_train.gd for the whole list of markers.
 ##
 ## Drop it in: make a scene with a Node3D root carrying this script, a ModelSlot under it

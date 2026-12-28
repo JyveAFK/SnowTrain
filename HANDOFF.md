@@ -272,9 +272,7 @@ no miss for an overrun, and the time of day at each preset's hour.
 
 ## Compromises in milestone 4
 
-- The arrival camera is one framing (on the platform, 20 m along, over heads); long trains
-  at short platforms can put people out of shot.
-- People walk through each other and into the carriage door; no real boarding animation.
+- (The single arrival camera and people walking through each other: solved on 28 Dec 2026, see there.)
 - Route map is a straight strip (not a real map); it shows what's planned (about 9 km).
 - Search still costs ~10 ms (worst ~50 ms) on the worker; fine on desktop, untested on web.
 
@@ -678,6 +676,30 @@ and `fltTallest`. The look is in each passenger's dictionary (`model`, `pick`, `
 random numbers of its own, so the same seed still has the same people going to the same places.
 Older saves get looks as they load. Getting on also keeps a model map's turn and offset now
 (it used to keep only the scale). Check: `passenger_check` (new).
+
+## Done (arrival scenes part 1: cameras and movement, 28 Dec 2026)
+
+The first of three parts: next come little scenes between people (part 2) and regulars whose stories go on from
+station to station (part 3). All of it is wordless (the owner's choice): movement and small icons.
+
+- **Views:** `ArrivalCameras` has six views of the place and close shots. Close shots are asked for with
+  `film(what, who, where, how much it matters, seconds)`; it picks a spot on the platform with nobody in between, or
+  leaves it out. Part 2 only has to queue actions on `Walker`s and call `film()`.
+- **Inside the train:** the carriage is hidden and a wall with a window (`train/window_seat`) stands in, because most
+  models are solid inside. A `SeatView` marker in a carriage model is used instead when there is one.
+- **Walking:** `PlatformCrowd` works in metres along and out from the track. A walker picks a lane with nobody standing
+  in it, then ten times a second the best of 23 ways to go (it looks 2 s ahead). Someone who gets nowhere squeezes
+  past after 1 s and goes straight through after 4 s, so a scene can't hang.
+- **Doors:** `PlatformDoor`: off before on, a queue beside it. Without a VanDoor marker the van is 2.8 m beside the
+  last door now, so the porter keeps out of the queue.
+- `C` was "skip" on a free ride; it is the next view now, on every ride. `fltLongest` is 80 (was 40): queueing takes
+  longer when many get on. A usual stop takes about as long as before.
+
+Compromises: doors are open during the whole scene and the station house's door doesn't open (people walk through it);
+in a very big crowd someone may push through once; people still slide along without legs until there are models with
+a "walk" animation.
+
+Checks: `arrival_check` (new parts: every view, a crowd, nobody through anyone).
 
 ## Notes
 

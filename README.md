@@ -102,18 +102,27 @@ kept in the save (for the score card in the last milestone).
 
 **Arriving at a station:** when the train has stopped and the call starts, the camera cuts
 to the platform. Passengers for here step off, one at a time; one who's being met hugs the
-friend waiting for them, others wave and walk off. The waiting people walk to the carriage
-doors and get on. The porter carries each parcel for here to whoever it's for (they wave),
-then loads the waiting parcels. The guard blows the whistle ("Peeep!"). The view stays at the
+friend waiting for them, others walk off through the station house. The waiting people queue at the
+carriage doors, let the others off and get on. The porter carries the parcels for here to whoever they're
+for (they wave), up to three at a time, then loads the waiting parcels. Everyone walks round each other,
+the lamps, the benches and the parcels. The guard blows the whistle ("Peeep!"). The view stays at the
 station until you press **Continue this journey** (or Space or Enter), at any time; then the train
 is yours again. Until the journey can be completed the card says how far there is to go. While the
 driver's mate has the train it carries on by itself 10 seconds after everyone is aboard. On a free ride there
-is no card to press: the camera goes back by itself, and Space, Enter, C or a click skips the scene.
+is no card to press: the camera goes back by itself, and Space, Enter or a click skips the scene.
 The levers do nothing while it plays. Options > "Station arrival scenes" turns it off (the old quick call
 comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger` (and `station/passenger_1` to `_8`), `people/porter` and
 `people/guard` (placeholders by `tools/build_people.gd`); they walk, hug and wave by
 bobbing and leaning, or play `walk`, `idle`, `hug` and `wave` from an AnimationPlayer in
 your model.
+
+**Many angles:** the view cuts between the platform, its far end, the front of the station house, high over the
+roof, a window seat inside a carriage and the front of the engine, and goes close when something happens: a hug, a
+parcel handed over, a busy door, the whistle. **C** goes to the next view. How long the views stay is set in the
+`Arrival` node's Cameras group in `game/main.tscn`. What you see round the window seat is the ModelOverride id
+`train/window_seat`; put a `SeatView` marker in your own carriage to look out from inside that instead.
+Carriages without door markers of their own get an open door (`train/open_door`) while people get off and on
+(your own carriage models don't).
 
 **Different people:** put your own passenger models in any of `station/passenger` and
 `station/passenger_1` to `station/passenger_8`, and the game mixes the ones you've filled (just one
@@ -122,9 +131,9 @@ node's Passengers group in `game/main.tscn`, are 0.9 and 1.1 of its height; set 
 leave your models as they are. A passenger keeps the same model, height and coat from the platform to
 getting off, saved journeys included.
 
-![Getting off](docs/arrival_1.jpg)
-![Getting on](docs/arrival_2.jpg)
-![The whistle](docs/arrival_3.jpg)
+![From a window seat](docs/arrival_1.jpg)
+![A hug](docs/arrival_2.jpg)
+![In front of the engine](docs/arrival_3.jpg)
 
 **Route map:** **M** shows a strip across the top of the screen: the line ahead to the right,
 stations (with how many are waiting and how many aboard are for each), branches and tunnels,
@@ -357,7 +366,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
 | `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera, route map. |
 | `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
-| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long the driver's mate waits. Untick `bolEnabled` (or the option) for quick calls. |
+| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long the driver's mate waits, how long each view stays. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in above the reverser, stacked up the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
 | `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
@@ -555,7 +564,10 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   --budget-ms=8 --seconds=90 --speed-up=8 --route-only`).
 - `arrival_check.gd`: the arrival scene in the main scene, with its own save file: plays at
   the first call (platform camera, HUD hidden, levers held, people walk, all aboard, saved,
-  camera back), and a second one is skipped. Needs a display for `-- --shots=DIR --quick`.
+  camera back), a second one shows every view and is skipped, and a third has a crowd (`--off= --on=
+  --parcels=`). Fails when anyone walks through anyone or anything. Run it with `--fixed-fps 30`.
+  `-- --shots=DIR --quick` saves a shot of each view and needs a display.
+- `build_arrival_props.gd`: rebuilds the window seat and open door placeholders.
 - `build_people.gd`: rebuilds the porter and guard placeholders in `game/arrival/placeholders/`.
 - `build_junction.gd` / `build_tunnel.gd`: rebuild the signal and tunnel portal placeholders.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
