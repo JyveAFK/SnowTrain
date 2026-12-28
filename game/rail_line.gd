@@ -43,6 +43,7 @@ const FLT_PARTED := 550.0
 ## A side may have this share of its length in earthworks over FLT_DEEP metres.
 const FLT_DEEP := 20.0
 const FLT_DEEP_SHARE := 0.25
+const INT_ALL_OLD := 0x7FFFFFFF # RailRoute.keep_old_way() for a whole line.
 
 ## Sent when a fork has been added, decided, or the train has changed sides (the routes and what
 ## is drawn of them have to be looked at again).
@@ -336,7 +337,7 @@ func get_line() -> Dictionary:
 	for objFork: RailFork in arrForks:
 		arrRecords.append({"at": objFork.intChoice, "side": objFork.intSide, "on_b": objFork.bolOnB, "decided": objFork.bolDecided,
 			"other": objFork.get_other().get_choices().slice(objFork.intChoice)})
-	return {"choices": objRoute.get_choices(), "check": get_check(), "forks": arrRecords, "scan": fltScanAt}
+	return {"choices": objRoute.get_choices(), "check": get_check(), "forks": arrRecords, "scan": fltScanAt, "old_way": objRoute.get_old_way()}
 
 
 ## RailRoute.get_line_check() for the line and its spurs.
@@ -357,6 +358,8 @@ func lay(dicLine: Dictionary) -> bool:
 	var bytChoices: PackedByteArray = dicLine.choices
 	var arrRecords: Array = dicLine.get("forks", [])
 	var intLaid := 0
+	# A line from before "old_way" was saved: all of it (and its spurs) was laid the old way.
+	objRoute.keep_old_way(int(dicLine.get("old_way", INT_ALL_OLD)))
 	for intF: int in arrRecords.size():
 		var dicFork: Dictionary = arrRecords[intF]
 		var intAt := int(dicFork.at)
@@ -390,6 +393,18 @@ func lay(dicLine: Dictionary) -> bool:
 	objRoute.replay(bytChoices.slice(intLaid))
 	if get_check() != int(dicLine.get("check", 0)):
 		return false
+	if not dicLine.has("old_way"):
+		_end_old_way()
 	# A line from before there were forks: only look for them past what is laid.
 	fltScanAt = float(dicLine.get("scan", objRoute.get_planned_length()))
 	return true
+
+
+## Everything laid so far stays laid the old way (RailRoute.keep_old_way()), what comes next doesn't.
+func _end_old_way() -> void:
+	var intLaid := objRoute.get_choice_count()
+	for objFork: RailFork in arrForks:
+		intLaid = maxi(intLaid, objFork.get_other().get_choice_count())
+	objRoute.keep_old_way(intLaid)
+	for objFork: RailFork in arrForks:
+		objFork.get_other().keep_old_way(intLaid)

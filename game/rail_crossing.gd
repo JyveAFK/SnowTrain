@@ -50,6 +50,9 @@ var intProfileMode := 0
 ## True when the newer track couldn't be steered to level or full clearance (it still
 ## gets a bridge, but low: the route check fails on it).
 var bolTight := false
+## True when a game from before bunched crossings were planned together laid it: it is planned as
+## it was then, so a saved line stays where it is (RailRoute.keep_old_way()).
+var bolOldWay := false
 
 
 ## True when the newer track is the one on top.
