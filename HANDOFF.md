@@ -445,7 +445,7 @@ None on jagged and gorges seeds 13-26 either (28 lines). Planning takes no longe
 - **Bunched crossings:** handled since (see "bunched crossings" above); a line saved before that
   keeps the low bridges it had.
 - **A step of ground over the sleepers** a little way off (the second finest terrain cells) at one
-  spot on 4 of those 96 lines (2 before): jagged seed 1 has it now, where a bed passes far above old track.
+  spot on 4 of those 96 lines (2 before): jagged seed 1 has it now at 440 m, under a bridge 120 m up.
 - **Still forced beside old track** on a few seeds (5 runs of 48: 20 to 260 m) where the
   valley leaves no other way; the wall between gets very steep there.
 - **Very tall bridges:** where the lower line is already in a huge cutting (up to 190 m on
