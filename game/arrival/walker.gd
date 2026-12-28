@@ -1,10 +1,10 @@
 class_name Walker
 extends Node3D
 ## One person (or a carried parcel's bearer) in the arrival scene, doing a list of simple
-## things one after another: walk to a point, wait, face a point, hug someone, wave, hold
-## something, vanish. The model is any Node3D (a ModelOverride model); while walking it bobs
-## and while hugging it leans in. If your model has an AnimationPlayer with "walk", "idle",
-## "hug" or "wave" animations they are played as well.
+## things one after another: walk or run to a point, wait, face a point, hug someone, wave, sit, hold
+## something, act() out one of the PersonMoves animations, watch the train go, vanish. The model is any
+## Node3D (a ModelOverride model) and plays its own animations (PersonMoves); one without any bobs while
+## walking, leans in for a hug and hops for a wave. show_icon() puts a small picture over its head.
 ##
 ## With a PlatformCrowd (join()) it walks round everyone and everything on the platform, getting
 ## going and slowing down gently; without one it walks straight.
@@ -18,6 +18,11 @@ signal reached(strTag: String)
 const FLT_WALK_SPEED := 1.4 # m/s
 const FLT_TURN_RATE := 8.0 # How quickly it turns to face where it's going.
 const FLT_STACK := 0.34 # m between the things it carries, one on top of the other.
+const FLT_RUN := 2.1 # Running is this much faster than walking.
+const FLT_HAND := 0.75 # m above the ground and in front of it that it holds things.
+const FLT_HAND_AHEAD := 0.38
+const STR_ICONS := "res://game/arrival/icons/%s.svg"
+const FLT_ICON := 0.42 # m across.
 const FLT_BOB := 0.05 # m up and down a step.
 const FLT_STEP_RATE := 9.0 # Radians a second of the bob (about 1.4 steps a second).
 const FLT_GETTING_GOING := 5.0 # m/s² when starting and turning.
@@ -26,6 +31,7 @@ const FLT_THINK := 0.1 # s between looks at where to go.
 const FLT_STEP := 0.05 # s, longest step at once (a slow frame takes several).
 const FLT_SQUEEZE_AFTER := 0.9 # s of that before it makes itself small to get past.
 const FLT_SQUEEZE := 0.84
+const FLT_ASIDE_TIME := 1.2 # s at most to step out of someone's way.
 const FLT_PATIENCE := 4.0 # s without getting nearer before it goes straight through.
 
 var nodModel: Node3D
@@ -38,6 +44,10 @@ var vc2Place := Vector2.ZERO
 var vc2Speed := Vector2.ZERO
 ## Going straight, round nobody (through a door).
 var bolStraight := false
+## Stays on the platform when the scene is over and the train leaves (ArrivalScene).
+var bolStays := false
+## How tall it is (m), for the icons over its head.
+var fltTall := 1.7
 
 var _objCrowd: PlatformCrowd
 var _vc2Want := Vector2.ZERO
@@ -54,8 +64,11 @@ var _vc3Facing := Vector3.ZERO
 var _arrHeld: Array[Node3D] = []
 var _fltBob := 0.0 # m the model is lifted now.
 var _trnBase := Transform3D.IDENTITY # The model's own transform (your model map's turn and scale).
-var _plyAnim: AnimationPlayer
-var _strAnimNow := ""
+var _objMoves: PersonMoves
+var _sprIcon: Sprite3D
+var _bolRuns := false
+var _vc2Aside := Vector2.INF # Where it steps to, out of someone's way (INF: nowhere).
+var _fltAside := 0.0
 
 
 ## Makes a walker standing at vc3At round nodNewModel (which it takes as its child).
@@ -68,7 +81,7 @@ func setup(nodNewModel: Node3D, vc3At: Vector3) -> void:
 	_trnBase = Transform3D(nodModel.transform.basis, Vector3(0.0, nodModel.transform.origin.y, 0.0))
 	nodModel.transform = _trnBase
 	position = vc3At
-	_plyAnim = nodModel.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_objMoves = PersonMoves.new(nodModel)
 	_play("idle")
 
 
@@ -86,7 +99,13 @@ func walk_to(vc3To: Vector3, strTag: String = "", fltNear: float = 0.06) -> Walk
 	return self
 
 
-## The same, straight there and round nobody (through a door).
+## The same, running.
+func run_to(vc3To: Vector3, strTag: String = "", fltNear: float = 0.06) -> Walker:
+	_arrTodo.append({"do": "walk", "to": vc3To, "tag": strTag, "near": fltNear, "run": true})
+	return self
+
+
+## The same as walk_to(), straight there and round nobody (through a door).
 func walk_straight_to(vc3To: Vector3, strTag: String = "", fltNear: float = 0.06) -> Walker:
 	_arrTodo.append({"do": "walk", "to": vc3To, "tag": strTag, "near": fltNear, "straight": true})
 	return self
@@ -94,8 +113,8 @@ func walk_straight_to(vc3To: Vector3, strTag: String = "", fltNear: float = 0.06
 
 ## Walks to wherever cbWhere says now (a Vector2 PlatformCrowd place, like a spot in a queue), waits
 ## there looking at vc3Look, and carries on once cbUntil says true.
-func queue_at(cbWhere: Callable, vc3Look: Vector3, cbUntil: Callable) -> Walker:
-	_arrTodo.append({"do": "queue", "where": cbWhere, "look": vc3Look, "until": cbUntil, "tag": ""})
+func queue_at(cbWhere: Callable, vc3Look: Vector3, cbUntil: Callable, bolRun: bool = false) -> Walker:
+	_arrTodo.append({"do": "queue", "where": cbWhere, "look": vc3Look, "until": cbUntil, "tag": "", "run": bolRun})
 	return self
 
 
@@ -126,6 +145,25 @@ func wave(fltSeconds: float, strTag: String = "") -> Walker:
 	return self
 
 
+## Acts out one of the PersonMoves animations ("talk", "cheer", "give", ...) for fltSeconds.
+func act(strMove: String, fltSeconds: float, strTag: String = "") -> Walker:
+	_arrTodo.append({"do": "act", "move": strMove, "time": fltSeconds, "tag": strTag})
+	return self
+
+
+## Stands (or sits: whatever cbMove says to play) looking at wherever cbWhere says now, until cbUntil
+## says true.
+func watch(cbWhere: Callable, cbMove: Callable, cbUntil: Callable) -> Walker:
+	_arrTodo.append({"do": "watch", "where": cbWhere, "move": cbMove, "until": cbUntil, "tag": ""})
+	return self
+
+
+## Sits down where it is (on a bench: no walking round anything) until cbUntil says true.
+func sit(cbUntil: Callable) -> Walker:
+	_arrTodo.append({"do": "sit", "until": cbUntil, "tag": ""})
+	return self
+
+
 ## Runs cbDo when it gets here in the list (to hand something over, take a step, ...).
 func then(cbDo: Callable) -> Walker:
 	_arrTodo.append({"do": "call", "call": cbDo, "tag": ""})
@@ -139,8 +177,8 @@ func vanish() -> Walker:
 
 
 ## Carries nodItem in front (null: puts down everything it carries, freeing it), on top of what it has
-## already.
-func hold(nodItem: Node3D) -> void:
+## already, at fltSize of its own size.
+func hold(nodItem: Node3D, fltSize: float = 0.6) -> void:
 	if nodItem == null:
 		for nodOld: Node3D in _arrHeld:
 			if is_instance_valid(nodOld):
@@ -150,17 +188,56 @@ func hold(nodItem: Node3D) -> void:
 	if nodItem.get_parent() != null:
 		nodItem.get_parent().remove_child(nodItem)
 	add_child(nodItem)
-	nodItem.position = Vector3(0.0, 0.75 + FLT_STACK * float(_arrHeld.size()), -0.38)
+	nodItem.position = Vector3(0.0, (FLT_HAND + FLT_STACK * float(_arrHeld.size())) * minf(fltTall / 1.7, 1.0), -FLT_HAND_AHEAD)
 	nodItem.rotation = Vector3.ZERO
-	nodItem.scale = Vector3.ONE * 0.6
+	nodItem.scale = Vector3.ONE * fltSize
 	_arrHeld.append(nodItem)
 
 
 ## Gives what it carries (the top one) to another walker.
 func hand_to(objOther: Walker) -> void:
+	var nodItem := let_go()
+	if nodItem != null:
+		objOther.hold(nodItem, nodItem.scale.x)
+
+
+## Lets go of the top thing it carries, for the caller to put somewhere. Null: it had nothing.
+func let_go() -> Node3D:
 	var nodItem: Node3D = _arrHeld.pop_back() if not _arrHeld.is_empty() else null
-	if nodItem != null and is_instance_valid(nodItem):
-		objOther.hold(nodItem)
+	return nodItem if nodItem != null and is_instance_valid(nodItem) else null
+
+
+## Shows a small picture (a file in game/arrival/icons/) over its head for fltSeconds.
+func show_icon(strIcon: String, fltSeconds: float) -> void:
+	if _sprIcon != null and is_instance_valid(_sprIcon):
+		_sprIcon.queue_free()
+	var texIcon := load(STR_ICONS % strIcon) as Texture2D
+	if texIcon == null:
+		return
+	_sprIcon = Sprite3D.new()
+	_sprIcon.texture = texIcon
+	_sprIcon.pixel_size = FLT_ICON / float(texIcon.get_width())
+	_sprIcon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sprIcon.position = Vector3.UP * (fltTall + 0.38)
+	_sprIcon.scale = Vector3.ONE * 0.05
+	add_child(_sprIcon)
+	var twnPop := _sprIcon.create_tween()
+	twnPop.tween_property(_sprIcon, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	twnPop.tween_interval(maxf(fltSeconds / fltPace - 0.4, 0.1))
+	twnPop.tween_property(_sprIcon, "scale", Vector3.ONE * 0.05, 0.15)
+	twnPop.tween_callback(_sprIcon.queue_free)
+
+
+## True when the model has that animation itself.
+func has_move(strMove: String) -> bool:
+	return _objMoves != null and _objMoves.has(strMove)
+
+
+## Puts it somewhere at once.
+func put_at(vc3At: Vector3) -> void:
+	position = vc3At
+	if _objCrowd != null:
+		vc2Place = _objCrowd.to_place(vc3At)
 
 
 ## True while it's on its way somewhere (not while it stands in a queue).
@@ -181,10 +258,14 @@ func _process(fltDelta: float) -> void:
 	if _vc3Facing.length_squared() > 0.0001:
 		var fltWant := atan2(-_vc3Facing.x, -_vc3Facing.z)
 		rotation.y = lerp_angle(rotation.y, fltWant, minf(1.0, FLT_TURN_RATE * fltDelta * fltPace))
+	if _vc2Aside != Vector2.INF:
+		_step_aside(fltDelta * fltPace)
+		return
 	if _arrTodo.is_empty():
 		_settle(fltDelta)
 		return
 	var dicNow: Dictionary = _arrTodo[0]
+	_bolRuns = bool(dicNow.get("run", false))
 	match str(dicNow.do):
 		"walk":
 			if _objCrowd != null:
@@ -196,7 +277,7 @@ func _process(fltDelta: float) -> void:
 			var vc3To: Vector3 = dicNow.to
 			var vc3Gap := vc3To - position
 			var fltStep := FLT_WALK_SPEED * fltPace * fltDelta
-			_play("walk")
+			_play(_going())
 			if vc3Gap.length() <= fltStep:
 				position = vc3To
 				_done(dicNow)
@@ -204,7 +285,7 @@ func _process(fltDelta: float) -> void:
 				position += vc3Gap.normalized() * fltStep
 				_vc3Facing = Vector3(vc3Gap.x, 0.0, vc3Gap.z)
 				_fltPhase += FLT_STEP_RATE * fltPace * fltDelta
-				_fltBob = absf(sin(_fltPhase)) * FLT_BOB
+				_fltBob = _bob()
 		"queue":
 			if bool((dicNow.until as Callable).call()):
 				_stop_walking(true)
@@ -219,22 +300,48 @@ func _process(fltDelta: float) -> void:
 			_settle(fltDelta)
 			if bool((dicNow.until as Callable).call()):
 				_done(dicNow)
+		"watch":
+			_settle(fltDelta)
+			_look_at((dicNow.where as Callable).call())
+			_play(str((dicNow.move as Callable).call()))
+			if bool((dicNow.until as Callable).call()):
+				_done(dicNow)
+		"sit":
+			bolStraight = true # (On the bench: that's no walking into it.)
+			_play("sit")
+			if bool((dicNow.until as Callable).call()):
+				bolStraight = false
+				_done(dicNow)
 		"face":
 			_look_at(dicNow.to)
 			_done(dicNow)
 		"call":
 			(dicNow.call as Callable).call()
 			_done(dicNow)
-		"wait", "hug", "wave", "vanish":
+		"wait", "hug", "wave", "act", "vanish":
 			_settle(fltDelta)
-			if str(dicNow.do) == "hug":
-				_fltLeanWant = 1.0
-				_play("hug")
-			elif str(dicNow.do) == "wave":
-				_play("wave")
-				_fltBob = absf(sin(_fltTimer * 10.0)) * 0.08 # A little hop.
-			elif str(dicNow.do) == "vanish":
-				scale = Vector3.ONE * maxf(1.0 - _fltTimer / float(dicNow.time), 0.01)
+			match str(dicNow.do):
+				"hug":
+					_play("hug")
+					_fltLeanWant = 0.0 if has_move("hug") else 1.0
+				"wave":
+					_play("wave")
+					_hop(0.0 if has_move("wave") else 0.08)
+				"act":
+					var strMove := str(dicNow.move)
+					_play(strMove)
+					if not has_move(strMove): # Something like it, for a model without.
+						match strMove:
+							"cheer":
+								_hop(0.16)
+							"whistle":
+								_hop(0.08)
+							"give", "throw":
+								_fltLeanWant = 0.6
+							"pick_up":
+								_fltLeanWant = 1.8 if _fltTimer < float(dicNow.time) * 0.5 else 0.0
+				"vanish":
+					scale = Vector3.ONE * maxf(1.0 - _fltTimer / float(dicNow.time), 0.01)
 			_fltTimer += fltDelta * fltPace
 			if _fltTimer >= float(dicNow.time):
 				_fltTimer = 0.0
@@ -249,6 +356,7 @@ func _process(fltDelta: float) -> void:
 ## Goes on towards a place, round the others. True once it's there.
 func _walk_round(vc2To: Vector2, fltNear: float, fltTime: float) -> bool:
 	var fltLeft := fltTime
+	var fltFast := fltSpeed * (FLT_RUN if _bolRuns else 1.0)
 	while fltLeft > 0.0:
 		var fltStep := minf(fltLeft, FLT_STEP)
 		fltLeft -= fltStep
@@ -260,15 +368,15 @@ func _walk_round(vc2To: Vector2, fltNear: float, fltTime: float) -> bool:
 				vc2Place = vc2To
 			_stand()
 			return true
-		_watch_for_stuck(fltGap, fltStep)
+		_watch_for_stuck(vc2To, fltGap, fltStep)
 		if _fltStuck > 1.2 and fltGap < 0.8 and fltNear >= 0.1:
 			_stand()
 			return true # Someone stands just there: near enough.
 		_fltThink -= fltStep
 		if _fltThink <= 0.0 or bolStraight:
 			_fltThink = FLT_THINK
-			_vc2Want = (vc2To - vc2Place) / fltGap * minf(fltSpeed, sqrt(2.0 * FLT_SLOWING * fltGap) + 0.08) if bolStraight \
-					else _objCrowd.steer(self, vc2To, fltSpeed)
+			_vc2Want = (vc2To - vc2Place) / fltGap * minf(fltFast, sqrt(2.0 * FLT_SLOWING * fltGap) + 0.08) if bolStraight \
+					else _objCrowd.steer(self, vc2To, fltFast)
 			if bolStraight and _fltStuck < FLT_SQUEEZE_AFTER and not _bolGaveUp and _objCrowd.is_blocked(self, vc2To):
 				_vc2Want = Vector2.ZERO
 		vc2Speed = vc2Speed.move_toward(_vc2Want, FLT_GETTING_GOING * fltStep)
@@ -277,26 +385,67 @@ func _walk_round(vc2To: Vector2, fltNear: float, fltTime: float) -> bool:
 		_fltPhase += FLT_STEP_RATE * fltStep * vc2Speed.length() / FLT_WALK_SPEED
 	_stand()
 	if vc2Speed.length() > 0.15:
-		_play("walk")
+		_play(_going())
 		_vc3Facing = _objCrowd.to_direction(vc2Place, vc2Speed)
-		_fltBob = absf(sin(_fltPhase)) * FLT_BOB
+		_fltBob = _bob()
 	else:
-		_play("idle")
+		_play(_resting())
 		_fltBob = move_toward(_fltBob, 0.0, fltTime * 0.5)
 	return false
 
 
 ## Someone who gets no nearer for a while (boxed in) goes straight through, so a scene never hangs.
-func _watch_for_stuck(fltGap: float, fltStep: float) -> void:
+func _watch_for_stuck(vc2To: Vector2, fltGap: float, fltStep: float) -> void:
 	if fltGap < _fltNearest - 0.2:
 		_fltNearest = fltGap
 		_fltStuck = 0.0
 		return
 	_fltStuck += fltStep
+	if _fltStuck > FLT_SQUEEZE_AFTER and not _bolGaveUp:
+		_objCrowd.ask_to_make_way(self, vc2To)
 	if _fltStuck > FLT_PATIENCE and not _bolGaveUp:
 		_bolGaveUp = true
 		bolStraight = true
 		_objCrowd.intGaveUp += 1
+
+
+## True when it could step out of objFor's way: standing about (not hugging someone, sitting or in a
+## doorway), or itself held up on its way.
+func can_make_way(objFor: Walker) -> bool:
+	if bolStraight or _vc2Aside != Vector2.INF or not visible:
+		return false
+	if _arrTodo.is_empty():
+		return true
+	match str(_arrTodo[0].do):
+		"wait", "until", "watch", "wave":
+			return true
+		"walk", "queue":
+			return vc2Speed.length() < 0.25 and get_instance_id() > objFor.get_instance_id()
+	return false
+
+
+## Steps over to vc2To, then goes on with what it was doing.
+func make_way(vc2To: Vector2) -> void:
+	_vc2Aside = vc2To
+	_fltAside = 0.0
+
+
+func _step_aside(fltTime: float) -> void:
+	_fltAside += fltTime
+	vc2Speed = (_vc2Aside - vc2Place).limit_length(1.0)
+	vc2Place = _objCrowd.keep_apart(self, vc2Place.move_toward(_vc2Aside, fltTime))
+	_fltPhase += FLT_STEP_RATE * fltTime
+	_fltBob = _bob()
+	_stand()
+	_play("carry_walk" if not _arrHeld.is_empty() else "walk")
+	if _fltAside > FLT_ASIDE_TIME or vc2Place.distance_to(_vc2Aside) < 0.06:
+		_vc2Aside = Vector2.INF
+		vc2Speed = Vector2.ZERO
+
+
+## True when it has got no nearer for a moment.
+func is_held_up() -> bool:
+	return _fltStuck > 0.4
 
 
 ## The room it takes (m): less when squeezing past the others.
@@ -349,11 +498,27 @@ func _done(dicNow: Dictionary) -> void:
 func _settle(fltDelta: float) -> void:
 	_fltBob = move_toward(_fltBob, 0.0, fltDelta * 0.5)
 	if _arrTodo.is_empty() or str(_arrTodo[0].do) in ["wait", "until", "queue"]:
-		_play("idle")
+		_play(_resting())
 
 
-func _play(strName: String) -> void:
-	if _plyAnim == null or _strAnimNow == strName or not _plyAnim.has_animation(strName):
-		return
-	_strAnimNow = strName
-	_plyAnim.play(strName)
+func _going() -> String:
+	return "run" if _bolRuns else "carry_walk" if not _arrHeld.is_empty() else "walk"
+
+
+func _resting() -> String:
+	return "carry" if not _arrHeld.is_empty() else "idle"
+
+
+## Up and down with each step, for a model that doesn't walk by itself.
+func _bob() -> float:
+	return 0.0 if has_move("walk") else absf(sin(_fltPhase)) * FLT_BOB
+
+
+func _hop(fltHigh: float) -> void:
+	if fltHigh > 0.0:
+		_fltBob = absf(sin(_fltTimer * 10.0)) * fltHigh
+
+
+func _play(strMove: String) -> void:
+	if _objMoves != null:
+		_objMoves.play(strMove)

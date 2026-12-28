@@ -16,6 +16,7 @@ extends SceneTree
 ## Re-running this overwrites the scenes.
 ## godot --headless --path . -s tools/build_station.gd
 
+const PLACEHOLDER_MOVES := preload("res://tools/placeholder_moves.gd")
 const STR_FOLDER := "res://game/station/placeholders/"
 const COL_STONE := Color(0.5, 0.47, 0.44)
 const COL_WALL := Color(0.62, 0.3, 0.22)
@@ -164,16 +165,21 @@ func _build_bench() -> Node3D:
 	return nodRoot
 
 
-## A waiting passenger: coat ("Coat", tinted by the game), head, hat and scarf.
+## A waiting passenger: coat ("Coat", tinted by the game), head, hat and scarf, with arms, legs and
+## every PersonMoves animation (tools/placeholder_moves.gd).
 func _build_passenger() -> Node3D:
 	var nodRoot := _root("Passenger")
+	var nodBody := _root("Body")
+	nodRoot.add_child(nodBody)
 	var mshCoat := CapsuleMesh.new()
 	mshCoat.radius = 0.24
-	mshCoat.height = 1.3
-	_add(nodRoot, "Coat", mshCoat, Vector3(0, 0.65, 0), Color(0.3, 0.4, 0.6))
-	_sphere(nodRoot, "Head", 0.16, Vector3(0, 1.45, 0), COL_SKIN)
-	_cylinder(nodRoot, "Hat", 0.15, 0.16, Vector3(0, 1.6, 0), COL_RED)
-	_box(nodRoot, "Scarf", Vector3(0.36, 0.1, 0.36), Vector3(0, 1.27, 0), COL_TRIM)
+	mshCoat.height = 1.0
+	_add(nodBody, "Coat", mshCoat, Vector3(0, 0.82, 0), Color(0.3, 0.4, 0.6))
+	_sphere(nodBody, "Head", 0.16, Vector3(0, 1.45, 0), COL_SKIN)
+	_cylinder(nodBody, "Hat", 0.15, 0.16, Vector3(0, 1.6, 0), COL_RED)
+	_box(nodBody, "Scarf", Vector3(0.36, 0.1, 0.36), Vector3(0, 1.27, 0), COL_TRIM)
+	PLACEHOLDER_MOVES.limbs(nodBody, 1.18, _material(COL_TRIM.darkened(0.45), false), _material(COL_SKIN, false), _material(COL_BLACK, false))
+	PLACEHOLDER_MOVES.moves(nodRoot)
 	return nodRoot
 
 

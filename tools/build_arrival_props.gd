@@ -2,7 +2,7 @@ extends SceneTree
 ## Builds the placeholder props of the arrival scene in game/arrival/placeholders/ from simple
 ## shapes: the window seat its camera looks out from inside the train, and the open door it puts on
 ## carriages that have no door markers of their own. The game makes them by id through ModelOverride
-## (res://model_placeholders.cfg: "train/window_seat", "train/open_door"), so your own models
+## (res://model_placeholders.cfg: "train/window_seat", "train/open_door", "people/suitcase"), so your own models
 ## replace them without touching these.
 ##
 ## The contract (and for a model of yours that replaces one), in metres:
@@ -11,6 +11,8 @@ extends SceneTree
 ##   least 5 m wide and 2.4 m high, so its edges never show. The carriage is hidden meanwhile.
 ## - open_door: an open doorway. Origin at the bottom in the middle, level with the platform and on
 ##   the carriage's side; -Z faces the platform. People walk into it and are hidden behind it.
+## - suitcase (people/suitcase): what someone forgets on the platform. Origin at the bottom in the middle,
+##   about 0.5 m wide (along X).
 ## Re-running this overwrites the scenes.
 ## godot --headless --path . -s tools/build_arrival_props.gd
 
@@ -33,6 +35,7 @@ func _init() -> void:
 	var intErrors := 0
 	intErrors += _save(_build_window_seat(), "window_seat.tscn")
 	intErrors += _save(_build_open_door(), "open_door.tscn")
+	intErrors += _save(_build_suitcase(), "suitcase.tscn")
 	quit(1 if intErrors > 0 else 0)
 
 
@@ -46,6 +49,17 @@ func _save(nodRoot: Node3D, strFile: String) -> int:
 	print("[build_arrival_props] %s: %s" % [STR_FOLDER + strFile, "saved" if intErr == OK else error_string(intErr)])
 	nodRoot.free()
 	return 0 if intErr == OK else 1
+
+
+## A leather case with a handle, straps and corners.
+func _build_suitcase() -> Node3D:
+	var nodRoot := Node3D.new()
+	nodRoot.name = "Suitcase"
+	_box(nodRoot, "Case", Vector3(0.52, 0.36, 0.17), Vector3(0.0, 0.18, 0.0), Color(0.55, 0.27, 0.12))
+	for fltX: float in [-0.15, 0.15]:
+		_box(nodRoot, "Strap", Vector3(0.04, 0.37, 0.18), Vector3(fltX, 0.18, 0.0), COL_CREAM)
+	_box(nodRoot, "Handle", Vector3(0.16, 0.03, 0.03), Vector3(0.0, 0.41, 0.0), COL_FRAME)
+	return nodRoot
 
 
 ## A panelled wall with a wide window, curtains, and a little table with a lamp and a mug under it.

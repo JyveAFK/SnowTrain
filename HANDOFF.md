@@ -701,6 +701,22 @@ a "walk" animation.
 
 Checks: `arrival_check` (new parts: every view, a crowd, nobody through anyone).
 
+## Done (arrival scenes part 2: little scenes, 28 Dec 2026)
+
+- **`LittleScenes`:** `pick()` chooses up to three for a stop (two in a big crowd) from what the Journey's steps allow,
+  not the last four shown. Scenes about a passenger or parcel hook into ArrivalScene's casting with `role_of()`; the
+  others are bystanders, put up last, where there is room. Nothing is saved.
+- **Staying:** a Walker with `bolStays` outlives the scene: `_finish()` keeps those in a node "Stayed" on the station,
+  taken away once the train is 250 m off or the next scene starts. The rest go with the scene as before.
+- **Making way:** someone held up for a second has people who just stand there step aside (`ask_to_make_way()`).
+- **Animations:** `PersonMoves` finds them by name in any model. People waiting on a platform now play `idle` too.
+- **Part 3 (regulars):** give a passenger's dictionary something to remember and a role for it in `pick()`.
+
+Compromises: a latecomer who was standing on the platform is gone from there when the scene starts; now and then on a
+crowded platform someone still has to push through (once in about 70 scenes in the checks, up to twice with 23 people).
+
+Checks: `little_scenes_check` (new), `arrival_check`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

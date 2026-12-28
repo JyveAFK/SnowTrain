@@ -16,6 +16,8 @@ const FLT_AHEAD := 2.2 # s people look ahead.
 const FLT_NEAR := 5.0 # m beyond which nobody minds anybody.
 const FLT_EDGE_ROOM := 0.45 # m people keep from the platform edge.
 const FLT_BACK_ROOM := 0.35 # m and from its back.
+const FLT_ASK := 1.2 # m within which someone held up asks the others to make way.
+const FLT_STEP_ASIDE := 0.65 # m they step.
 const FLT_LANE_OUT := 4.7 # m from the track's centre: in front of the benches and lamps at the back.
 ## Metres from the track's centre by which people walk along the platform.
 const ARR_LANES: Array[float] = [2.4, 2.7, 3.0, 3.3, 3.6, 4.0, 4.35, 4.7]
@@ -196,6 +198,8 @@ func steer(objWho: Walker, vc2End: Vector2, fltFastest: float) -> Vector2:
 		return vc2Want
 	var vc2Best := Vector2.ZERO
 	var fltBest := _cost(Vector2.ZERO, vc2Want, objWho.vc2Speed, vc2At, arrPlace, arrWay, arrRoom, fltAhead)
+	if objWho.is_held_up():
+		fltBest += fltSpeed * 0.7 # Rather a long way round (a post right in front) than standing there.
 	for fltShare: float in ARR_SPEEDS:
 		for fltTurn: float in ARR_TURNS:
 			var vc2Try := vc2Want.rotated(fltTurn) * fltShare
@@ -279,7 +283,8 @@ static func _time_to_hit(vc2Place: Vector2, vc2Closing: Vector2, fltRoom: float)
 	var fltC := vc2Place.length_squared() - fltRoom * fltRoom
 	var fltB := vc2Place.dot(vc2Closing)
 	if fltC < 0.0:
-		return 0.0 if fltB > 0.0 else INF # Too close already: any way out is fine.
+		# Too close already: any way out is fine, and so is going past (keep_apart() sees to the rest).
+		return 0.0 if fltB > 0.3 * vc2Place.length() * vc2Closing.length() else INF
 	var fltA := vc2Closing.length_squared()
 	if fltB <= 0.0 or fltA < 0.0001:
 		return INF
@@ -299,6 +304,32 @@ func is_blocked(objWho: Walker, vc2To: Vector2) -> bool:
 		if vc2Gap.length() < FLT_BODY * 2.0 + 0.2 and vc2Gap.normalized().dot(vc2Way) > 0.5:
 			return true
 	return false
+
+
+## objWho is held up on the way to vc2To: whoever stands about in front steps to the side.
+func ask_to_make_way(objWho: Walker, vc2To: Vector2) -> void:
+	var vc2Way := (vc2To - objWho.vc2Place).normalized()
+	for objOther: Walker in _arrWalkers:
+		var vc2Gap := objOther.vc2Place - objWho.vc2Place
+		if objOther == objWho or vc2Gap.length() > FLT_ASK or vc2Gap.dot(vc2Way) < 0.0 or not objOther.can_make_way(objWho):
+			continue
+		var vc2Side := vc2Way.orthogonal() * (1.0 if vc2Gap.dot(vc2Way.orthogonal()) >= 0.0 else -1.0)
+		for vc2Step: Vector2 in [vc2Side, vc2Side + vc2Way, vc2Way, -vc2Side + vc2Way, -vc2Side]:
+			var vc2Try := objOther.vc2Place + vc2Step.normalized() * FLT_STEP_ASIDE
+			if vc2Try.distance_to(clamp_place(vc2Try)) < 0.01 and _has_room(vc2Try, objOther):
+				objOther.make_way(vc2Try)
+				break
+
+
+## True when objWho could stand at a place.
+func _has_room(vc2Place: Vector2, objWho: Walker) -> bool:
+	for vc3Thing: Vector3 in _arrThings:
+		if vc2Place.distance_to(Vector2(vc3Thing.x, vc3Thing.y)) < FLT_BODY + vc3Thing.z:
+			return false
+	for objOther: Walker in _arrWalkers:
+		if objOther != objWho and objOther.visible and vc2Place.distance_to(objOther.vc2Place) < FLT_BODY * 2.0:
+			return false
+	return true
 
 
 ## Where objWho really gets to when stepping to vc2To: not into anyone or anything.

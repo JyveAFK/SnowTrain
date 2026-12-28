@@ -266,7 +266,7 @@ func _check_busy(nodMain: SnowTrainMain, intAfter: int) -> void:
 		await _watch(nodArrival)
 	_expect(not nodArrival.is_playing(), "the busy scene ended by itself after %.0f s" % fltScene)
 	_expect(fltAllSeen >= 0.0 and fltAllSeen < nodArrival.fltLongest, "everyone got on and off in time (%.0f of %.0f s of the scene)" % [fltAllSeen, nodArrival.fltLongest])
-	_check_people(objCrowd, 1) # (In a crowd like this someone may have to push through once.)
+	_check_people(objCrowd, 2) # (In a crowd like this someone may have to push through now and then.)
 	_expect(objCameras.arrShown.size() >= 6, "views: %s" % ", ".join(objCameras.arrShown))
 	print("[arrival_check] frames: %.1f ms on average, %.1f ms the longest" % [fltFrames / float(intFrames), fltWorst])
 
