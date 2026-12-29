@@ -4,7 +4,7 @@ extends SceneTree
 ## mountains and time are GameSettings indexes; work (0 to 1) is how hard the loco works
 ## (the smoke), seconds how long to let the smoke build up. --seed=N sets the seed;
 ## --season=N the season (0 winter to 3 autumn);
-## --options shoots the options card. Does not save the settings.
+## --options shoots the options card, --about the About card. Does not save the settings.
 
 var arrShots: Array = [
 	["title", 1, 1, 0.08, 6.0],
@@ -26,6 +26,7 @@ func _run() -> void:
 	var strOut := "user://shots"
 	var arrCustom: Array = []
 	var bolOptions := false
+	var bolAbout := false
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--out="):
 			strOut = strArg.trim_prefix("--out=")
@@ -35,6 +36,8 @@ func _run() -> void:
 			GameSettings.enmSeason = Seasons.to_season(int(strArg.trim_prefix("--season=")))
 		if strArg == "--options":
 			bolOptions = true
+		if strArg == "--about":
+			bolAbout = true
 		if strArg.begins_with("--shot="):
 			var arrV := strArg.trim_prefix("--shot=").split(":")
 			arrCustom.append([arrV[0], int(arrV[1]), int(arrV[2]), float(arrV[3]), float(arrV[4])])
@@ -69,4 +72,12 @@ func _run() -> void:
 		var imgShot := root.get_texture().get_image()
 		imgShot.save_png("%s/options.png" % strOut)
 		print("[title_shots] options -> %s" % ProjectSettings.globalize_path("%s/options.png" % strOut))
+	if bolAbout:
+		if bolOptions:
+			nodMenu._objOptions.closed.emit()
+		nodMenu._show_about()
+		for intI: int in 4:
+			await process_frame
+		root.get_texture().get_image().save_png("%s/about.png" % strOut)
+		print("[title_shots] about -> %s" % ProjectSettings.globalize_path("%s/about.png" % strOut))
 	quit()
