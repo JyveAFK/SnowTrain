@@ -15,7 +15,7 @@ extends SceneTree
 ## (from across the line, the train at a platform), platform (standing on the platform) or
 ## town (the whole station from above, across the line) or
 ## crossing (from beside the nearest bridge or level crossing, looking at where the two
-## tracks meet) or bridge (from above the end of the nearest one's deck, looking along it).
+## tracks meet), windows (close beside the first carriages) or bridge (from above the end of the nearest one's deck, looking along it).
 ## "--people=N" puts N people in the carriages, seen through the windows at night.
 
 var arrTrainShots: Array = [
@@ -220,6 +220,9 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 						var fltRise := objCross.get_clearance()
 						camFly.global_position = vc3Meet + vc3UpSide * (40.0 + fltRise) - Vector3(vc3UpFwd.x, 0.0, vc3UpFwd.z).normalized() * 20.0 + Vector3.UP * (fltRise * 0.5 + 6.0)
 						camFly.look_at(vc3Meet + Vector3.UP * fltRise * 0.4)
+				"windows":
+					camFly.global_position = vc3Train - vc3Flat * 13.0 + vc3Side * 6.5 + Vector3.UP * 3.6
+					camFly.look_at(vc3Train - vc3Flat * 23.0 + Vector3.UP * 2.4)
 				"bridge":
 					var objBridge: RailCrossing = null
 					for intC: int in nodRailway.objRoute.get_crossing_count():
