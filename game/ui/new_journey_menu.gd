@@ -141,7 +141,7 @@ func refresh() -> void:
 	if not dicOld.is_empty():
 		_lblReplaces.text = "Replaces your %s at %s%s" % ["free ride" if GameSettings.bolFreeRide else "career journey",
 			RailStation.make_name(int(dicOld.seed), int(dicOld.station)),
-			"" if GameSettings.bolFreeRide else " and its points. Upgrades and tickets are kept."]
+			"" if GameSettings.bolFreeRide else ". Its points go; upgrades and tickets stay."]
 	if is_node_ready():
 		Ui.fit_left.call_deferred(self)
 

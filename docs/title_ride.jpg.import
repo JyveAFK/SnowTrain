@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtrk27aohjyfe"
-path="res://.godot/imported/title_golden_fells.jpg-3e256cc2ad4da17a5b2175e71804a938.ctex"
+uid="uid://bo66qbee3deg5"
+path="res://.godot/imported/title_ride.jpg-a455cf81dccaea9767810bed4b59f8bf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/title_golden_fells.jpg"
-dest_files=["res://.godot/imported/title_golden_fells.jpg-3e256cc2ad4da17a5b2175e71804a938.ctex"]
+source_file="res://docs/title_ride.jpg"
+dest_files=["res://.godot/imported/title_ride.jpg-a455cf81dccaea9767810bed4b59f8bf.ctex"]
 
 [params]
 

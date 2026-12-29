@@ -6,7 +6,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 ## How it fits together
 
-- `game/title.tscn` (the start scene) sets the choices in `GameSettings`, then loads `game/main.tscn`. There `game/main.gd` hands them to the terrain, railway, sun and options before those start.
+- `game/start.tscn` (the start scene, `TitleStart`) opens `game/main.tscn` as the title screen over the saved journey, or, with none saved and for a new journey, `game/title.tscn`, which sets the choices in `GameSettings` and then loads `game/main.tscn`. There `game/main.gd` hands them to the terrain, railway, sun and options before those start.
 - **One seed makes everything.** `SnowMountainSettings` gives the natural ground height; `RailRoute` plans the line from that height alone; then `SnowMountainSettings.height()` asks the route back, so the ground is levelled under the track.
 - **A line is one route, or several where valleys fork.** `RailLine` keeps a whole `RailRoute` for either side of each fork (`RailFork`); the train is always on `RailLine.objRoute`, and the other side hangs on it as a spur (`RailBranch.Kind.SPUR`, numbered from 10000, as is its station). The seed also picks the kind of line (`RailLine.Shape`: endless, there and back, round a lake).
 - **Data and drawing are separate.** `RailRoute` makes plain data (`RailStation`, `RailBranch`, `RailTunnel`, `RailCrossing`); a `LineView` for each route, under `Railway`, draws what is near the train (`TrackMesh` chunks, `Station`, `Tunnel`, `Crossing` nodes).
@@ -47,9 +47,9 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 - `main.gd` (`SnowTrainMain`): start-up, pause menu, HUD cycling, passing of time, what drives the music.
 - `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws, the lake of a lake line. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer, and its look without snow for the other seasons.
-- `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg`). Both static, no autoloads.
-- `title/title_scene.gd`: the title view, with its own small ground, trees and track.
-- `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `about_menu.gd` (credits from `credits.txt`, then Godot's licences from the engine), `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
+- `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg` for the career, `journey_free.cfg` for a free ride). Both static, no autoloads.
+- `title/`: `title_start.gd` (`TitleStart`: which title screen, from anywhere: `go()`, `new_journey()`), `title_camera.gd` (`TitleCamera`: the view of the train behind the menu in the main scene), `title_scene.gd` (the title for a new journey: the place picked, with its own small ground, trees and track). The title over the ride: `SnowTrainMain._open_title()`.
+- `ui/`: `title_menu.gd` (also the pause menu), `new_journey_menu.gd` (`NewJourneyMenu`: ride, mountains, place, season), `options_menu.gd`, `about_menu.gd` (credits from `credits.txt`, then Godot's licences from the engine), `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
 - `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, stacked above the reverser by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
 - `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
 
@@ -113,6 +113,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
+| The title screen: what is on it, Continue, new journeys | `title_menu.gd`, `new_journey_menu.gd`, `title_start.gd`, `SnowTrainMain._open_title()` | `title_ride_check` (pictures: `-- --shots=DIR`), `title_shots -- --new` |
 | The version on the title screen | `config/version` in `project.godot` (Jyve sets it by hand), `title_menu.gd` | `title_shots` |
 | A credit or licence for something brought in | `credits.txt` (it says how) | `title_check` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |

@@ -234,6 +234,13 @@ func _take_shots() -> void:
 	await process_frame
 	nodMain._open_menu()
 	await _shoot("pause")
+	paused = false
+	TitleStart.new_journey(self)
+	GameSettings.intWorldSeed = 8
+	GameSettings.intMountainType = 1
+	var nodTitle := await _until_title()
+	await _until(func() -> bool: return nodTitle._objRoute != null and nodTitle._intTask < 0, 60.0)
+	await _shoot("new_journey")
 
 
 func _shoot(strName: String) -> void:

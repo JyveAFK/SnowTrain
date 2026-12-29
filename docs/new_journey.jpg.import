@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2jv26hv862mo"
-path="res://.godot/imported/title_dusk_gorges.jpg-909dfef722c4a0e1f0065e24c57e8cda.ctex"
+uid="uid://oans1u1ktm1o"
+path="res://.godot/imported/new_journey.jpg-c2ecd0306439f1a877cb28f5ad6bbc58.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/title_dusk_gorges.jpg"
-dest_files=["res://.godot/imported/title_dusk_gorges.jpg-909dfef722c4a0e1f0065e24c57e8cda.ctex"]
+source_file="res://docs/new_journey.jpg"
+dest_files=["res://.godot/imported/new_journey.jpg-c2ecd0306439f1a877cb28f5ad6bbc58.ctex"]
 
 [params]
 
