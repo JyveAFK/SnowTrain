@@ -656,7 +656,7 @@ The game shows its credits and licences under About on the title screen. They co
 (the top of the file says how). Godot's licence and those of the libraries in it follow by
 themselves, from the engine.
 
-`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged (it already builds
+`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, with one later fix added (see HANDOFF.md; it already builds
 the cells in front of the camera first; nothing here depends on the order).
 `addons/model_override` is JyveAFK/ModelOverride's addon, copied unchanged; keep it enabled in
 Project Settings > Plugins for the Models dock and for exports (see Exporting). The title and

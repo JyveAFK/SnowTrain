@@ -640,6 +640,20 @@ Two more of the addon's options, asked for by Jyve. The addon itself is unchange
 - The first start in each season makes the pictures of two more trees (3 s here with software rendering), then keeps them.
 - Not checked: a real graphics card, an actual web export (the Compatibility renderer was, on the desktop build).
 
+## Done (far trees: no dark rims, right light on the web, 29 Dec 2026)
+
+Only the impostor fix of NoisyTerrain's PR 51 was taken over into `addons/noise_terrain`, not the rest of what is new there:
+
+- **No dark rims on small, far trees.** `Image.generate_mipmaps()` averages sRGB values, which darkens every spot where leaves meet gaps.
+  The baker's `_add_mipmaps()` draws the smaller copies with `impostor/impostor_mips.gdshader`, which averages light.
+- **Right light on far trees in Compatibility (web).** Their normals were read as sRGB. `imp_light()` turns each reading into light
+  (`shaders/colour.gdshaderinc`).
+- The tree pictures are made once more at the next start.
+
+Checked on Godot 4.8 with software rendering, Forward+ and Compatibility, against the real tree model. Not checked: a real graphics card,
+a web export. When copying a newer NoisyTerrain over the addon, copy all of it: it has this fix, with
+its own `colour.gdshaderinc`.
+
 ## Done (NoisyTerrain update: far trees, 26 Dec 2026)
 
 `addons/noise_terrain` is NoisyTerrain main at f673272 (its PR 43), copied unchanged. Jyve picked four things from it:
