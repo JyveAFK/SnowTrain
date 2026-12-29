@@ -121,6 +121,11 @@ func is_clear(vc2Place: Vector2, fltRadius: float, bolKeptToo: bool = true) -> b
 	return true
 
 
+## True when there is nobody within fltRadius of a place.
+func has_nobody(vc2Place: Vector2, fltRadius: float) -> bool:
+	return _arrWalkers.all(func(objOther: Walker) -> bool: return not objOther.visible or vc2Place.distance_to(objOther.vc2Place) > fltRadius)
+
+
 ## The free place with fltRadius of room nearest to vc2Near (vc2Near itself if there is none).
 func clear_spot(vc2Near: Vector2, fltRadius: float) -> Vector2:
 	var vc2Start := _clamp_open(vc2Near)

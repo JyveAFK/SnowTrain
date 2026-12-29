@@ -8,9 +8,14 @@ extends RefCounted
 ## line), "window" (from a seat in a carriage) and "engine" (low, in front of the loco). One that
 ## doesn't work somewhere (no carriage, a hillside in the way) is left out.
 ##
+## It begins with the guard and his whistle, the empty platform behind him ("the guard"), then the platform.
+##
+## Nothing cuts away from a view before it has been up for fltLeast, except C and the Replay button: who has
+## something nobody should miss asks may_cut() or may_look() first, and waits.
+##
 ## Shots of people: the scene calls film() when something is about to happen, with who it happens to
 ## and how much it matters, and the next cut goes there: the spot round them is picked so that nobody
-## and nothing stands in between. With FLT_AT_ONCE it cuts there straight away. Later scenes between
+## and nothing stands in between. With FLT_AT_ONCE it cuts there as soon as it may. Later scenes between
 ## people only need to call film() too. Without anyone given it looks at the spot itself (a busy door).
 ##
 ## At night a soft light goes with the camera for the shots of people (FLT_NIGHT_LIGHT), whose faces would be
@@ -33,7 +38,7 @@ const FLT_FROM_TRAIN := 3.4 # m from the track's centre, close shots: not right 
 const FLT_EYES := 1.5 # m above the platform, close shots.
 const FLT_LEFT := 3.7 # m people are from where it happened when their view is over.
 const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
-const FLT_ONE_VIEW := 14.0 # s stay_with() keeps the same view.
+const FLT_ONE_VIEW := 28.0 # s stay_with() keeps the same view.
 const FLT_PEOPLE_FOV := 0.86 # Close shots: this much of the camera's own angle.
 const INT_ROUND := 24 # Directions tried round them.
 const FLT_WHOLE_FROM := 4.2 # m, and from any nearer a wider one.
@@ -43,11 +48,12 @@ const FLT_EYES_LOW := 0.85 # m, instead of FLT_EYES for the very smallest.
 const FLT_TOO_LOW := 0.2 # rad below the middle of the picture: any lower, and the card hides them.
 
 ## Shortest and longest a view stays up (s), and how long once everyone is aboard.
-var fltLeast := 3.0
-var fltMost := 6.5
-var fltAfter := 10.0
-## How long the first view stays (s).
-var fltFirst := 4.0
+var fltLeast := 6.0
+var fltMost := 13.0
+var fltAfter := 20.0
+## How long the views of the beginning stay (s): the guard, then the platform as people start to come.
+var fltFirst := 6.0
+var fltSecond := 8.0
 ## True: stays on the view it has.
 var bolHold := false
 ## True once everyone is aboard: slower, the views of the place in turn with whoever is still doing something.
@@ -79,6 +85,8 @@ var _arrWho: Array[Walker] = [] # Who the view follows (empty: a view of the pla
 var _arrToFilm: Array[Dictionary] = [] # {"what", "who", "matters", "at" (Vector2), "left" (s)}
 var _arrPlacesLeft: Array[String] = []
 var _bolPlaceNext := false
+var _bolPlatformNext := true # The view after the guard's.
+var _fltReserved := 0.0 # Seconds in which only a story gets the next view.
 var _fltMatters := 0.0 # How much what's on the view matters (0: a view of the place).
 var _vc2Film := Vector2.ZERO # Where the people on the view are (or will be).
 var _bolWereThere := false
@@ -87,7 +95,7 @@ var _nodSeat: Node3D # The window seat model.
 var _objSeatCar: TrainCar # The carriage it is in (hidden while it's up), if any.
 
 
-func start(camPlatform: Camera3D, nodStation: Station, nodTrain: Train, nodTerrain: NoiseTerrain, objCrowd: PlatformCrowd, arrDoors: Array[PlatformDoor], intSeed: int) -> void:
+func start(camPlatform: Camera3D, nodStation: Station, nodTrain: Train, nodTerrain: NoiseTerrain, objCrowd: PlatformCrowd, arrDoors: Array[PlatformDoor], objGuard: Walker, intSeed: int) -> void:
 	_camPlatform = camPlatform
 	_nodStation = nodStation
 	_nodTrain = nodTrain
@@ -107,7 +115,7 @@ func start(camPlatform: Camera3D, nodStation: Station, nodTrain: Train, nodTerra
 	_lgtFill.position = Vector3(-0.8, 0.9, 0.0)
 	_lgtFill.visible = false
 	camPlatform.add_child(_lgtFill)
-	_show_place("platform")
+	_show_guard(objGuard)
 	_fltStay = fltFirst
 
 
@@ -129,24 +137,56 @@ func stop() -> void:
 func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float, fltSeconds: float) -> void:
 	var dicNew := {"what": strWhat, "who": arrWho, "at": vc2At, "matters": fltMatters, "left": fltSeconds}
 	if fltMatters >= FLT_AT_ONCE and not bolHold:
-		if _show_people(dicNew):
+		if _fltUp >= fltLeast and _show_people(dicNew):
 			return
+		dicNew["now"] = true
 	_arrToFilm.append(dicNew)
 
 
-## The same, now: someone is about to have a bubble that nobody should miss (StoryPlayer). Stays on them for
-## fltSeconds, or goes there; with no clear view of them it's tried like any other film().
+## The same, now: someone is about to have a bubble that nobody should miss (StoryPlayer, once may_look()). Stays on
+## them for fltSeconds, or goes there; too soon or with no clear view of them it's tried like any other film().
 func stay_with(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltSeconds: float) -> void:
 	_arrToFilm = _arrToFilm.filter(func(dicFilm: Dictionary) -> bool: return str(dicFilm.what) != strWhat)
 	if bolHold:
 		return
-	if strShot == strWhat and _fltUp + fltSeconds < FLT_ONE_VIEW and arrWho.all(func(objWho: Walker) -> bool: return _arrWho.has(objWho)):
+	if _has_on(strWhat, arrWho, fltSeconds):
 		_fltStay = maxf(_fltStay, _fltUp + fltSeconds)
 		return
-	if _show_people({"what": strWhat, "who": arrWho, "at": vc2At, "matters": FLT_STORY, "left": fltSeconds}):
+	if _fltUp >= fltLeast and _show_people({"what": strWhat, "who": arrWho, "at": vc2At, "matters": FLT_STORY, "left": fltSeconds}):
 		_fltStay = maxf(_fltStay, fltSeconds)
 	else:
-		film(strWhat, arrWho, vc2At, FLT_STORY, fltSeconds)
+		film(strWhat, arrWho, vc2At, FLT_STORY, fltSeconds + fltLeast)
+		_arrToFilm[-1]["now"] = true
+
+
+## True when these people are on the view, and can stay there for another fltSeconds.
+func _has_on(strWhat: String, arrWho: Array[Walker], fltSeconds: float) -> bool:
+	return strShot == strWhat and _fltUp + fltSeconds < FLT_ONE_VIEW and is_on(arrWho)
+
+
+## True while all of these people are on the view.
+func is_on(arrWho: Array[Walker]) -> bool:
+	return arrWho.all(func(objWho: Walker) -> bool: return _arrWho.has(objWho))
+
+
+## True once the view has been up long enough to cut away from it (or it stays anyway).
+func may_cut() -> bool:
+	return bolHold or _fltUp >= fltLeast
+
+
+## True when stay_with() would show these people right away.
+func may_look(strWhat: String, arrWho: Array[Walker], fltSeconds: float) -> bool:
+	return may_cut() or _has_on(strWhat, arrWho, fltSeconds)
+
+
+## Seconds until may_cut().
+func get_wait() -> float:
+	return 0.0 if bolHold else maxf(fltLeast - _fltUp, 0.0)
+
+
+## Keeps the view that's up for a story that is about to begin: for fltSeconds nothing else gets the next one.
+func reserve(fltSeconds: float) -> void:
+	_fltReserved = fltSeconds
 
 
 ## The next view now (the player asked): it stays up twice as long.
@@ -163,6 +203,7 @@ func show_place(strPlace: String) -> bool:
 ## Moves the view on. fltDelta in real seconds, fltPace how much faster the scene plays.
 func step(fltDelta: float, fltPace: float) -> void:
 	_fltUp += fltDelta
+	_fltReserved -= fltDelta
 	for intI: int in range(_arrToFilm.size() - 1, -1, -1):
 		_arrToFilm[intI].left -= fltDelta * fltPace
 		if float(_arrToFilm[intI].left) <= 0.0 or not _still_there(_arrToFilm[intI].who):
@@ -178,8 +219,10 @@ func _is_over() -> bool:
 	if _fltUp < fltLeast:
 		return false
 	for dicFilm: Dictionary in _arrToFilm:
-		if float(dicFilm.matters) >= FLT_STORY and _fltMatters < FLT_STORY:
+		if dicFilm.has("now") or float(dicFilm.matters) >= FLT_STORY and _fltMatters < FLT_STORY:
 			return true
+	if _fltReserved > 0.0:
+		return false
 	# People: until they've gone. A view of the place: until something better comes along.
 	if not _arrWho.is_empty():
 		return not _still_there(_arrWho) or _have_left()
@@ -209,6 +252,11 @@ static func _still_there(arrWho: Array) -> bool:
 
 
 func _cut() -> void:
+	if _bolPlatformNext:
+		_bolPlatformNext = false
+		_show_place("platform")
+		_fltStay = fltSecond
+		return
 	var arrBest := _arrToFilm.duplicate()
 	arrBest.sort_custom(func(dicA: Dictionary, dicB: Dictionary) -> bool: return float(dicA.matters) > float(dicB.matters))
 	for dicFilm: Dictionary in arrBest:
@@ -397,6 +445,22 @@ func back() -> void:
 
 
 # ------------------------------------------------------------------ the place
+
+## The guard from the front and a little to the side, with the platform and the train behind him: from the end of
+## the train, or from the other side of him where there is no platform left there.
+func _show_guard(objGuard: Walker) -> void:
+	for fltWay: float in [-_fltWay, _fltWay]:
+		for fltOut: float in [4.6, 4.0, 5.2]:
+			var vc2From := Vector2(objGuard.vc2Place.x + fltWay * 3.9, fltOut)
+			if vc2From.distance_to(_objCrowd.clamp_place(vc2From)) > 0.01 or not _objCrowd.is_clear(vc2From, 0.35) or _objCrowd.count_between(vc2From, objGuard.vc2Place, [objGuard]) > 0:
+				continue
+			var vc3Look := _objCrowd.to_point(objGuard.vc2Place + Vector2(-fltWay * 2.0, 0.75), 1.15)
+			_begin("the guard", _objCrowd.to_point(vc2From, 1.6), _objCrowd.to_point(vc2From + Vector2(fltWay * 0.5, 0.1), 1.75), vc3Look, 1.0)
+			_light_faces()
+			objGuard.face(_objCrowd.to_point(vc2From + Vector2(0.0, -0.6)))
+			return
+	_show_place("platform")
+
 
 func _show_place(strPlace: String) -> bool:
 	match strPlace:

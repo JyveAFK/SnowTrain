@@ -101,13 +101,15 @@ what is aboard and where for; delivered passengers and parcels and the distance 
 kept in the save (for the score card in the last milestone).
 
 **Arriving at a station:** when the train has stopped and the call starts, the camera cuts
-to the platform. Passengers for here step off, one at a time; one who's being met hugs the
-friend waiting for them, others walk off through the station house. The waiting people queue at the
-carriage doors, let the others off and get on. The porter carries the parcels for here to whoever they're
+to the platform, always to the guard blowing his whistle with nobody else about. Then passengers for here step
+off, one at a time; one who's being met hugs the friend who comes out of the station house for them, others walk
+off through it. Those who want to get on come out of it too, queue at the carriage doors, let the others off and
+get on. The porter carries the parcels for here to whoever they're
 for (they wave), up to three at a time, then loads the waiting parcels. Everyone walks round each other,
-the lamps, the benches and the parcels. The guard blows the whistle ("Peeep!"). The view stays at the
+the lamps, the benches and the parcels. The guard blows the whistle again ("Peeep!").
+Each view stays up for 6 to 13 seconds (the Arrival node's Cameras group). The view stays at the
 station until you press **Continue this journey** (or Space or Enter), at any time; then the train
-is yours again. The driver's mate waits for that too. Tick **Return to driving** on the card and the view goes back to
+is yours again. The driver's mate waits for that too. Tick **Return to engine** on the card and the view goes back to
 the train by itself 4 seconds after everyone is aboard (10 where the journey can be completed), so the mate can carry on
 without you; your choice is remembered. It works the same on a free ride. In a career the card also says how far there
 is to go until the journey can be completed.
@@ -465,7 +467,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
 | `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera. |
 | `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
-| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long it waits with Return to driving ticked, how long each view stays. Untick `bolEnabled` (or the option) for quick calls. |
+| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long it waits with Return to engine ticked, how long each view stays. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in above the reverser, stacked up the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
 | `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
@@ -618,10 +620,16 @@ origin is the middle of the car at rail-top height, front towards -Z. Nodes name
 (origin on the axle) spin as the train moves, or give it an AnimationPlayer with a `roll`
 animation (one turn of the driving wheels, rods and all), played forwards and back with the
 train. Optional markers (empties) it can carry: `SmokeMarker` (the smoke moves there),
+`HeadLamp` (engine) and `TailLamp` (whatever is last) for the lamps at night (below),
 `CouplingFront` / `CouplingBack` (set the car length, so a longer coach is spaced right),
 `BogieFront` / `BogieBack` (the pivots over the rails) and `CabView` (for a cab camera later);
 the placeholder's are used for any it leaves out. With no model of yours, the placeholders
 show as before.
+
+**Lamps at night** (`game/train_lights.gd`): from dusk the headlamp's beam lights the track (and turns a little with it in
+curves), a red lamp burns on the back of the last vehicle, and embers glow in the funnel, brighter the harder the engine
+works. Going backwards the lamps swap ends. A model of yours without a `HeadLamp` or `TailLamp` marker gets a small lamp in the
+middle of its front or back; the embers are at `SmokeMarker`. Brightness and colours are at the top of the script.
 
 ## Exporting (web)
 

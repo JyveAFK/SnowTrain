@@ -2,9 +2,10 @@ extends SceneTree
 ## Checks the arrival scene in the main scene, with a journey file of its own (your saved
 ## journey is never touched): a new journey calls at the first station and the scene plays
 ## (the platform camera takes over, the HUD hides, the train is held, people come and go,
-## the steps are taken as they happen), the guard whistles and, with Return to driving ticked, it ends by
+## the steps are taken as they happen), the guard whistles and, with Return to engine ticked, it ends by
 ## itself (the camera you had comes back, all aboard, saved; not ticked, it stays until the player continues); at the next main-line station skipping it takes
 ## every step at once, and at the one after a crowd gets off and on (--off=, --on=, --parcels=).
+## It begins with the guard's whistle on an empty platform, and no view goes before its time.
 ## All the while nobody may walk through anyone or anything, or give up on getting somewhere, and
 ## the view has to change (C too). With --shots=DIR it saves a shot of every view there (needs a
 ## display: xvfb-run; --quick builds less ground detail).
@@ -24,6 +25,9 @@ var _intShotOf := 0 # Views seen when the last shot was taken.
 var _fltNearest := INF # The nearest two people came, and anyone to something standing there.
 var _fltNearestThing := INF
 var _strNearest := ""
+var _intViews := 0
+var _fltView := 0.0 # Seconds the view has been up, and the shortest one was.
+var _fltShortestView := INF
 
 
 func _init() -> void:
@@ -99,7 +103,8 @@ func _run() -> void:
 	_expect(nodTrain.bolHeld, "the train is held")
 	var nodStation := nodMain.nodRailway.get_station_node(objFirst.intIndex)
 	var nodCast := nodStation.get_node_or_null("ArrivalCast")
-	_expect(nodCast != null and nodCast.get_child_count() >= 2, "the cast is on the platform (%d)" % (nodCast.get_child_count() if nodCast != null else 0))
+	_expect(nodCast != null and nodCast.get_child_count() == 1 and nodArrival._objCameras.strShot == "the guard", "it begins with the guard, alone (%d)" % (nodCast.get_child_count() if nodCast != null else 0))
+	_expect(_people_seen(nodStation) == 0, "nobody else is on the platform (%d)" % _people_seen(nodStation))
 
 	# ---- Doors: without markers one at the middle of each carriage; with Door1 / Door2
 	# markers 8 m apart, two per carriage that far apart on the platform edge.
@@ -148,7 +153,8 @@ func _run() -> void:
 	_expect(not nodArrival.is_playing(), "the scene ended by itself")
 	_expect(fltMaxSpeed < 0.01, "the train stayed still")
 	_check_people(objCrowd)
-	_expect(objCameras.arrShown.size() >= 4 and objCameras.arrShown[0] == "platform", "several views: %s" % ", ".join(objCameras.arrShown))
+	_expect(objCameras.arrShown.size() >= 4 and objCameras.arrShown.slice(0, 2) == (["the guard", "platform"] as Array[String]), "several views: %s" % ", ".join(objCameras.arrShown))
+	_check_views(nodArrival)
 	_expect(_all_cars_shown(nodTrain) and is_equal_approx(camPlatform.fov, 50.0), "the carriages are all there and the camera is as it was")
 	_expect(arrStepsSeen.size() == arrSteps.size(), "every step was taken as it happened (%d of %d)" % [arrStepsSeen.size(), arrSteps.size()])
 	_expect(nodJourney.enmPhase == Journey.Phase.READY and nodJourney.objHere == objFirst, "all aboard at %s" % objFirst.strName)
@@ -207,7 +213,7 @@ func _run() -> void:
 	_end(dicSettings)
 
 
-## Return to driving not ticked: everyone gets aboard and the view stays; ticking it takes it back to the train.
+## Return to engine not ticked: everyone gets aboard and the view stays; ticking it takes it back to the train.
 ## Ticked again at the end; the player continues before that.
 func _check_staying(nodArrival: ArrivalScene, nodJourney: Journey) -> void:
 	var nodCard := nodArrival._pnlStation
@@ -295,6 +301,7 @@ func _check_busy(nodMain: SnowTrainMain, intAfter: int) -> void:
 	var objCrowd := nodArrival._objCrowd
 	var objCameras := nodArrival._objCameras
 	_intShotOf = 0
+	_intViews = 0
 	var arrSeen: Array[String] = []
 	nodJourney.step_taken.connect(func(strWhat: String, _dicItem: Dictionary) -> void: arrSeen.append(strWhat))
 	var intSteps := nodJourney.get_steps().size()
@@ -317,6 +324,7 @@ func _check_busy(nodMain: SnowTrainMain, intAfter: int) -> void:
 	_expect(not nodArrival.is_playing(), "the busy scene ended by itself after %.0f s" % fltScene)
 	_expect(fltAllSeen >= 0.0 and fltAllSeen < nodArrival.fltLongest, "everyone got on and off in time (%.0f of %.0f s of the scene)" % [fltAllSeen, nodArrival.fltLongest])
 	_check_people(objCrowd, 2) # (In a crowd like this someone may have to push through now and then.)
+	_check_views(nodArrival)
 	_expect(objCameras.arrShown.size() >= 6, "views: %s" % ", ".join(objCameras.arrShown))
 	print("[arrival_check] frames: %.1f ms on average, %.1f ms the longest" % [fltFrames / float(intFrames), fltWorst])
 
@@ -345,6 +353,13 @@ func _watch(nodArrival: ArrivalScene) -> void:
 			if fltApart < _fltNearest:
 				_fltNearest = fltApart
 				_strNearest = "%s (%s) and %s (%s) at %.1f s" % [objA.nodModel.name, objA.vc2Place, objB.nodModel.name, objB.vc2Place, nodArrival._fltClock]
+	# How long each view is up.
+	if nodArrival._objCameras != null and nodArrival.is_playing():
+		if nodArrival._objCameras.arrShown.size() != _intViews:
+			if _intViews > 0:
+				_fltShortestView = minf(_fltShortestView, _fltView)
+			_intViews = nodArrival._objCameras.arrShown.size()
+		_fltView = nodArrival._objCameras._fltUp
 	# A shot of each view once it has settled.
 	var objCameras := nodArrival._objCameras
 	if _strShots != "" and objCameras != null and objCameras.arrShown.size() != _intShotOf and objCameras._fltUp > 1.6:
@@ -369,6 +384,17 @@ func _check_people(objCrowd: PlatformCrowd, intMayGiveUp: int = 0) -> void:
 	_expect(_fltNearest > FLT_TOUCH, "nobody walked through anyone (%.2f m apart at the nearest: %s)" % [_fltNearest, _strNearest])
 	_expect(_fltNearestThing > 0.1, "or through anything standing there (%.2f m from it)" % _fltNearestThing)
 	_expect(objCrowd.intGaveUp <= intMayGiveUp, "nobody got stuck for long (%d)" % objCrowd.intGaveUp)
+
+
+## The people waiting that can be seen.
+static func _people_seen(nodStation: Station) -> int:
+	return nodStation.get_waiting_people().filter(func(nodOne: Node3D) -> bool: return nodOne.visible).size()
+
+
+func _check_views(nodArrival: ArrivalScene) -> void:
+	_expect(_fltShortestView > nodArrival.fltShotLeast - 0.1, "every view was up for %.1f s or more" % _fltShortestView)
+	_intViews = 0
+	_fltShortestView = INF
 
 
 func _all_cars_shown(nodTrain: Train) -> bool:

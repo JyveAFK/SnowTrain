@@ -18,6 +18,9 @@ extends SceneTree
 ## - Markers (empties or any Node3D, by name), all optional; the placeholder's are used for
 ##   any you leave out:
 ##   SmokeMarker (engine): top of the chimney, where the smoke comes from.
+##   HeadLamp (engine): the front of its lamp, where the beam comes from at night. TailLamp (whatever is last: a
+##   carriage, van or an engine by itself): the glass of its rear lamp. Without them a small lamp is put in the middle
+##   of the front and the back (game/train_lights.gd).
 ##   CouplingFront / CouplingBack: the buffer faces. Their Z distance becomes the car length.
 ##   BogieFront / BogieBack: the pivots over the rails. Their Z distance is the bogie spacing.
 ##   CabView (engine): a spot for a future cab camera, looking along -Z.
@@ -73,6 +76,7 @@ func _build_loco() -> Node3D:
 	var nodCar := _car("Loco", 12.0, 7.0, 0.75)
 	var nodRoot := _slot(nodCar, "train/engine", 12.0, 7.0)
 	_marker(nodRoot, "SmokeMarker", Vector3(0, 4.15, -4.6))
+	_marker(nodRoot, "HeadLamp", Vector3(0, 3.25, -5.29))
 	_marker(nodRoot, "CabView", Vector3(0, 2.9, 1.9))
 	_box(nodRoot, "Frame", Vector3(2.3, 0.35, 11.0), Vector3(0, 1.15, 0), COL_BLACK)
 	_box(nodRoot, "FrontBeam", Vector3(2.7, 0.5, 0.25), Vector3(0, 1.1, -5.6), COL_RED)
@@ -158,6 +162,7 @@ func _build_small_loco() -> Node3D:
 	var nodCar := _car("Loco", 7.0, 3.0, 0.5)
 	var nodRoot := _slot(nodCar, "train/engine_small", 7.0, 3.0)
 	_marker(nodRoot, "SmokeMarker", Vector3(0, 3.5, -2.3))
+	_marker(nodRoot, "HeadLamp", Vector3(0, 2.5, -2.865))
 	_marker(nodRoot, "CabView", Vector3(0, 2.6, 0.9))
 	_marker(nodRoot, "VanDoor", Vector3(0, 1.3, 2.4))
 	_box(nodRoot, "Frame", Vector3(2.0, 0.3, 6.2), Vector3(0, 0.95, 0), COL_BLACK)
@@ -197,6 +202,7 @@ func _build_medium_loco() -> Node3D:
 	var nodCar := _car("Loco", 9.5, 5.0, 0.62)
 	var nodRoot := _slot(nodCar, "train/engine_medium", 9.5, 5.0)
 	_marker(nodRoot, "SmokeMarker", Vector3(0, 3.85, -3.5))
+	_marker(nodRoot, "HeadLamp", Vector3(0, 2.95, -4.125))
 	_marker(nodRoot, "CabView", Vector3(0, 2.7, 1.3))
 	_marker(nodRoot, "VanDoor", Vector3(0, 1.5, 3.5))
 	_box(nodRoot, "Frame", Vector3(2.2, 0.32, 8.6), Vector3(0, 1.05, 0), COL_BLACK)

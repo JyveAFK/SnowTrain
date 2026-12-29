@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks the train's ModelOverride hookup without the editor: the loco and carriage with
 ## their placeholders, then with a stand-in "own model" (made here, in a temporary folder)
 ## for train/engine. Checks wheels, smoke on the SmokeMarker, length from the coupling
-## markers, the roll animation, the lit windows and the train length. Your own models settings are put back
+## markers, the roll animation, the lit windows, the lamps and the train length. Your own models settings are put back
 ## afterwards. Exits with code 1 if anything is wrong.
 ## godot --headless --path . -s tools/train_model_check.gd
 
@@ -53,6 +53,23 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(nodGlass.material_overlay == null and not nodCarriage.nodWindows._lgtInside.visible, "dark by day")
+	# The lamps: on the placeholder's own at the front, on the back of the carriage, swapped going backwards.
+	var arrCars: Array[TrainCar] = [nodLoco, nodCarriage]
+	var nodDriven := Train.new() # (Only for its direction: it has no cars of its own.)
+	var nodLights := TrainLights.make(nodCarriage, arrCars, nodDriven)
+	var objHead := nodLights._arrLamps[0]
+	var objTail := nodLights._arrLamps[1]
+	_check(objHead.nodPlace.position.is_equal_approx(Vector3(0, 3.25, -5.29)) and objHead.nodPlace.find_child("Case", true, false) == null, "the beam comes from the engine's lamp")
+	_check(absf(objTail.nodPlace.position.z - 6.76) < 0.02 and objTail.nodPlace.position.y > 1.3 and objTail.nodPlace.position.y < 2.5, "a lamp on the back of the carriage (at %s)" % objTail.nodPlace.position)
+	_check(not objHead.lgtBeam.visible and not objTail.lgtRed.visible and not nodLights._nodEmbers.visible, "the lamps are out by day")
+	GameSettings.fltNightLights = 1.0
+	nodLights._show_lights()
+	_check(objHead.lgtBeam.visible and objTail.lgtRed.visible and not objHead.lgtRed.visible and not objTail.lgtBeam.visible and nodLights._nodEmbers.visible, "at night: beam in front, red behind, embers")
+	nodDriven.objDrive.intDirection = -1
+	nodLights._show_lights()
+	_check(not objHead.lgtBeam.visible and not objTail.lgtRed.visible and objHead.lgtRed.visible and objTail.lgtBeam.visible, "backwards: the other way round")
+	nodLights.free()
+	nodDriven.free()
 	GameSettings.fltNightLights = fltWasLights
 	nodLoco.queue_free()
 	nodCarriage.queue_free()
@@ -84,6 +101,8 @@ func _run() -> void:
 	var arrRadius: Array[float] = nodLoco.get("_arrWheelRadius")
 	_check(arrRadius.size() == 2 and is_equal_approx(arrRadius[0], 0.9), "wheel radius from its mesh (got %s)" % str(arrRadius))
 	_check(nodLoco.nodWindows != null and nodLoco.nodWindows._aabbGlass.get_center().is_equal_approx(Vector3(0, 3.0, 2.0)), "its own \"Windows...\" mesh is lit")
+	var vc3Head := nodTrain.nodLights._arrLamps[0].nodPlace.position
+	_check(absf(vc3Head.z + 7.66) < 0.02 and vc3Head.y > 0.5 and vc3Head.y < 3.5, "without a HeadLamp marker the lamp is on the front of its body (at %s)" % vc3Head)
 	_check(nodLoco.get_marker("CabView") != null, "placeholder CabView kept when the model has none")
 	var aplRoll := nodLoco.get("_aplRoll") as AnimationPlayer
 	_check(aplRoll != null, "roll animation found")

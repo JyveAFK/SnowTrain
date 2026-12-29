@@ -72,6 +72,7 @@ var _mshTrack: MeshInstance3D
 var _arrTreeNodes: Array[MultiMeshInstance3D] = [] # One for each Undergrowth.Kind.
 var _matGround: ShaderMaterial
 var _arrCars: Array[TrainCar] = []
+var _nodLights: TrainLights
 var _nodStation: Station
 var _nodBuildings: Buildings
 var _fltFront := 60.0 # Where the front of the loco stands in the built view.
@@ -166,6 +167,9 @@ func _make_train() -> void:
 	for objCar: TrainCar in _arrCars.slice(1):
 		if not objCar.bolCargo:
 			objCar.show_people(INT_PEOPLE)
+	if _nodLights != null:
+		_nodLights.free()
+	_nodLights = TrainLights.make(nodCars, _arrCars, null)
 	var nodSmoke := nodCars.find_child("Smoke", true, false) as EngineSmoke
 	if nodSmoke != null:
 		nodSmoke.fltWorkWithoutTrain = fltSmokeWork

@@ -204,6 +204,7 @@ func _check_variety(arrStations: Array[RailStation], intFrom: int) -> void:
 	LittleScenes.arrLately.clear()
 	var arrBefore: Array[String] = []
 	var dicSeen := {}
+	Regulars.bolEnabled = false # (Skipped this early they never get anywhere, and leave less to pick from.)
 	for intStop: int in 6:
 		await _stop_at(arrStations[(intFrom + intStop) % 2], 4, 4, 1)
 		var arrNow: Array[String] = _nodArrival._objLittle.arrPicked.duplicate()
@@ -221,6 +222,7 @@ func _check_variety(arrStations: Array[RailStation], intFrom: int) -> void:
 		for intI: int in 30:
 			await process_frame
 	_expect(dicSeen.size() >= 6, "%d different ones in 6 stops" % dicSeen.size())
+	Regulars.bolEnabled = true
 	_nodMain.nodTrain.objDrive.fltDistance += 600.0
 	for intI: int in 5:
 		await process_frame

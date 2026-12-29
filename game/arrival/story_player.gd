@@ -2,7 +2,8 @@ class_name StoryPlayer
 extends RefCounted
 ## Acts out one chapter of the slow stories (SlowStories says what's in one): finds room for it on the platform,
 ## puts up its people and props, and goes through its beats one after another. A bubble only comes up once the
-## camera is on whoever has it, and never two at the same moment.
+## camera is on whoever has it, and never two at the same moment; when that takes a cut to another view, it waits
+## until the one that is up has been there long enough (ArrivalCameras.may_look()).
 ##
 ## Everyone stays where they end up and waves as the train leaves.
 ##
@@ -116,7 +117,7 @@ func _find_room(dicChapter: Dictionary, fltNear: float) -> bool:
 	var fltHouse := _nodStation.objStation.get_middle()
 	for intTry: int in INT_TRIES:
 		var fltFar := lerpf(3.0, FLT_FURTHEST, float(intTry) / float(INT_TRIES))
-		_vc2Middle = Vector2(fltNear + _rngPick.randf_range(-fltFar, fltFar), _rngPick.randf_range(5.0, 5.8) if bolRow and intTry < INT_TRIES / 2 else _rngPick.randf_range(3.5, 4.2)) # (Room for a camera at their side.)
+		_vc2Middle = Vector2(fltNear + _rngPick.randf_range(-fltFar, fltFar), _rngPick.randf_range(5.0, 5.8) if bolRow and intTry * 2 < INT_TRIES else _rngPick.randf_range(3.5, 4.2)) # (Room for a camera at their side.)
 		_fltWay = 1.0 if _rngPick.randf() < 0.5 else -1.0
 		var bolFree := true
 		for vc3Place: Vector3 in arrPlaces:
@@ -263,7 +264,7 @@ func is_telling() -> bool:
 
 
 func _next() -> void:
-	if not is_instance_valid(_nodCast):
+	if not is_instance_valid(_nodCast) or not _cbOver.is_valid(): # (The scene is over: the player went on.)
 		return
 	_intBeat += 1
 	if _intBeat >= _arrBeats.size():
@@ -395,8 +396,9 @@ func _do(arrBeat: Array) -> void:
 			_shooting_star()
 			_wait(1.8)
 		"tail":
-			_nodStage.film_cab(_strScene, FLT_TAIL)
-			_wait(FLT_TAIL)
+			_wait(_nodStage.get_view_wait(), func() -> void:
+				_nodStage.film_cab(_strScene, FLT_TAIL)
+				_wait(FLT_TAIL))
 		"wait":
 			_wait(float(arrBeat[2]))
 		_:
@@ -404,16 +406,17 @@ func _do(arrBeat: Array) -> void:
 			_done()
 
 
-func _wait(fltSeconds: float) -> void:
+func _wait(fltSeconds: float, cbThen: Callable = _done) -> void:
 	var twnWait := _nodCast.create_tween()
 	twnWait.tween_interval(fltSeconds / _nodStage.fltPace)
-	twnWait.tween_callback(_done)
+	twnWait.tween_callback(cbThen)
 
 
 ## A bubble over someone's head, once the camera is there.
 func _say(strKey: String, strIcon: String, strMove: String, fltSeconds: float) -> void:
 	_order(strKey, func(objOne: Walker) -> void:
-		objOne.then(func() -> void: _follow(_group(objOne), FLT_CUT + fltSeconds + FLT_AFTER)) \
+		objOne.wait_until(func() -> bool: return _nodStage.may_look(_strScene, _group(objOne), FLT_CUT + fltSeconds + FLT_AFTER)) \
+			.then(func() -> void: _follow(_group(objOne), FLT_CUT + fltSeconds + FLT_AFTER)) \
 			.act(strMove, FLT_CUT).then(func() -> void:
 				arrSaid.append(strIcon)
 				objOne.show_icon(strIcon, fltSeconds)) \
@@ -458,7 +461,7 @@ func _time_left() -> float:
 				fltLeft += 3.0
 			"board", "alight":
 				fltLeft += 8.0
-	return fltLeft + 2.0
+	return fltLeft + 2.0 + _nodStage.fltShotLeast * _nodStage.fltPace # (It may have to wait for a view.)
 
 
 # ------------------------------------------------------------------ effects

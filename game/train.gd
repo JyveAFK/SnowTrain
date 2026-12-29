@@ -61,6 +61,8 @@ var objDrive := TrainDrive.new()
 ## The way through the tracks (null until the line is ready).
 var objPath: TrainPath
 var arrCars: Array[TrainCar] = []
+## The headlamp, the red lamp at the back and the embers in the funnel, at night.
+var nodLights: TrainLights
 ## Held still (the arrival scene): the keys and levers don't drive it and the brakes are
 ## on (FLT_HOLD_LEVER), so it can't creep on a grade; let go, the lever is back at coast.
 var bolHeld := false:
@@ -89,6 +91,7 @@ func _ready() -> void:
 	objDrive.fltSpeedLimit = fltSpeedLimit
 	objDrive.fltDistance = fltStartDistance
 	objDrive.fltMinDistance = get_train_length() + 2.0 # The last car stops at the buffer.
+	nodLights = TrainLights.make(self, arrCars, self)
 	visible = false
 
 
