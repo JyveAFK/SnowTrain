@@ -16,6 +16,8 @@ const ARR_TITLES: Array[String] = ["Mrs", "Mr", "Miss", "Old", "Auntie", "Uncle"
 ## Why a passenger is going (shown on the route map's jobs list).
 const ARR_WHY: Array[String] = ["visiting Gran", "going home", "off to market", "seeing a friend", "starting a new job",
 		"to the bakery", "to the doctor", "delivering a pie", "to the library"]
+## The ones who go for their work or on business: whoever meets them shakes hands (the others hug).
+const ARR_BUSINESS: Array[String] = ["off to market", "starting a new job", "to the bakery", "to the doctor", "to the library"]
 ## And what only takes people out at that time of year.
 const DIC_WHY: Dictionary = {
 	Seasons.Season.WINTER: ["home for the holidays", "to the skating pond", "to go sledging", "to sing carols"],
@@ -38,6 +40,10 @@ static func addressee(rngWho: RandomNumberGenerator) -> String:
 	if strTitle == "Old" or strTitle == "Auntie" or strTitle == "Uncle":
 		return "%s %s" % [strTitle, first_name(rngWho)]
 	return "%s %s" % [strTitle, ARR_SURNAMES[rngWho.randi() % ARR_SURNAMES.size()]]
+
+
+static func is_business(strWhy: String) -> bool:
+	return strWhy in ARR_BUSINESS
 
 
 static func reason(rngWho: RandomNumberGenerator) -> String:

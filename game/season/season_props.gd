@@ -53,6 +53,8 @@ static func parcel_kind(intRoll: int, arrPlain: Array[String]) -> String:
 
 ## The ModelOverride id for a parcel: the season's kinds have their own, the rest share one.
 static func parcel_id(dicParcel: Dictionary) -> String:
+	if dicParcel.has("model"):
+		return str(dicParcel.model) # (One of the regulars'.)
 	var strKind := str(dicParcel.get("kind", ""))
 	for enmSeason: Seasons.Season in DIC_CARGO:
 		if (DIC_CARGO[enmSeason] as Dictionary).has(strKind):

@@ -123,8 +123,28 @@ don't come round again at once. Some of the people who get off stay, and wave as
 top of `game/arrival/little_scenes.gd` sets how often each comes up; the pictures are the files in `game/arrival/icons/`,
 and the forgotten case is the ModelOverride id `people/suitcase`.
 
+Family and friends who meet both get an exclamation mark as they see each other, then hearts as they hug; people who are
+there on business shake hands.
+
+**The regulars:** seven people and a dog whom you get to know, in four stories without words that go on from stop to stop
+as you call at stations and carry them, or something of theirs. At most one of the stories starts a new chapter at each stop.
+
+| Story | What happens | Who (ModelOverride ids) |
+| --- | --- | --- |
+| The letters | Barnaby posts a letter, you bring it to Marigold, she sets off to meet him, and they do | `people/barnaby`, `people/marigold`, `people/letter` |
+| The lost dog | Poppy has lost Biscuit; someone finds him further on, and he comes home in the van | `people/poppy`, `people/biscuit` |
+| The tea trolley | Juniper and Mr Pemberton shake hands on a plan, he sends teacups, and the trolley opens | `people/juniper`, `people/pemberton`, `people/tea_trolley` |
+| The band | Felix plays alone, sets off, meets Clementine and her drum, and they play together | `people/felix`, `people/clementine` |
+
+They keep to themselves on the map: any station will do, a parcel of theirs is on the route map's list like any other, and
+nothing is lost when you skip a scene (one that's left early comes again at the next stop). On a train without seats they
+do without a ride: whoever would have come with you is there already. How far each story is goes in the saved journey, and
+over to the next journey (`user://journey_regulars.cfg`). Afterwards they turn up now and then, and in the end it all
+starts again. They only come with the station arrival scenes on. The stories are the tables at the top of
+`game/arrival/regulars.gd`; the placeholders are made by `tools/build_regulars.gd`.
+
 **Animations for your own people:** the game plays these by name from an AnimationPlayer in the model (the ids
-`station/passenger*`, `people/porter` and `people/guard`). None are needed: for one that isn't there it plays the nearest
+`station/passenger*`, `people/porter`, `people/guard` and the regulars'). None are needed: for one that isn't there it plays the nearest
 it has, and without any it bobs and leans the model.
 
 | Name | What it is | Without it |
@@ -142,10 +162,14 @@ it has, and without any it bobs and leans the model.
 | `pick_up` | bending down and up again, about 1 s | `idle`, leaning |
 | `throw` | about 1 s | `idle` |
 | `whistle` | the guard, with the flag up | `wave` |
+| `shake_hands` | a hand out to someone 0.65 m in front, going up and down | `give` |
+| `play` | playing the instrument they have on them (Felix, Clementine) | `talk` |
+| `sad` | head down, standing | `idle`, leaning |
 
 Capitals don't matter, nor does what an exporter puts in front (`Armature|Walk`); the game loops the ones that go on.
 Animate on the spot (the game moves people), about 1.7 m tall, feet at the origin, facing -Z. Children are the same
-models at 0.62 of the size. The placeholders have simple versions of all of them (`tools/placeholder_moves.gd`).
+models at 0.62 of the size. The regulars have their own size (the table in `regulars.gd` says how tall the game takes them
+to be, for the pictures over their heads); Biscuit is a dog, for whom `idle`, `walk`, `run`, `sad` and `cheer` do. The placeholders have simple versions of all of them (`tools/placeholder_moves.gd`).
 
 **Many angles:** the view cuts between the platform, its far end, the front of the station house, high over the
 roof, a window seat inside a carriage and the front of the engine, and goes close when something happens: a hug, a
@@ -605,9 +629,13 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `little_scenes_check.gd`: every little scene once, to its end and with nobody walking through anyone, people waving as
   the train pulls out, and different ones at every stop (`-- --seed=7 --season=0 --scene=late --shots=DIR`; season 0 is
   winter). Run it with `--fixed-fps 30`; `--shots` needs a display.
+- `regulars_check.gd`: the regulars' stories from the first chapter to the last and what comes after, each to its end and
+  in the save (`-- --seed=7 --season=0 --hour=12 --seats=0 --story=dog --shots=DIR`; `--seats=0` is the train without
+  seats, `--hour=23` night). Run it with `--fixed-fps 30`; `--shots` needs a display.
 - `build_arrival_props.gd`: rebuilds the window seat, open door and suitcase placeholders.
 - `build_people.gd`: rebuilds the porter and guard placeholders in `game/arrival/placeholders/` (`placeholder_moves.gd`
   gives them and the passenger their arms, legs and animations).
+- `build_regulars.gd`: rebuilds the regulars' placeholders, their letter and the tea trolley.
 - `build_junction.gd` / `build_tunnel.gd`: rebuild the signal and tunnel portal placeholders.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.

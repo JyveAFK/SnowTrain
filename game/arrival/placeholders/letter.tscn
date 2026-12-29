@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rlchl"]
+albedo_color = Color(0.94, 0.93, 0.9, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_4mvfa"]
+material = SubResource("StandardMaterial3D_rlchl")
+size = Vector3(0.52, 0.36, 0.02)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i8vpi"]
+albedo_color = Color(0.6, 0.55, 0.5, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_rh0s1"]
+material = SubResource("StandardMaterial3D_i8vpi")
+size = Vector3(0.3, 0.015, 0.03)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ycjce"]
+material = SubResource("StandardMaterial3D_i8vpi")
+size = Vector3(0.3, 0.015, 0.03)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ebf1k"]
+albedo_color = Color(0.75, 0.13, 0.12, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_167bf"]
+material = SubResource("StandardMaterial3D_ebf1k")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 0.04
+radial_segments = 14
+rings = 1
+
+[node name="Letter" type="Node3D" unique_id=501728865]
+
+[node name="Envelope" type="MeshInstance3D" parent="." unique_id=1102226411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
+mesh = SubResource("BoxMesh_4mvfa")
+
+[node name="Flap" type="MeshInstance3D" parent="." unique_id=396302957]
+transform = Transform3D(0.8525245, 0.52268726, 0, -0.52268726, 0.8525245, 0, 0, 0, 1, -0.125, 0.44, 0)
+mesh = SubResource("BoxMesh_rh0s1")
+
+[node name="Flap2" type="MeshInstance3D" parent="." unique_id=2097619854]
+transform = Transform3D(0.8525245, -0.52268726, 0, 0.52268726, 0.8525245, 0, 0, 0, 1, 0.125, 0.44, 0)
+mesh = SubResource("BoxMesh_ycjce")
+
+[node name="Seal" type="MeshInstance3D" parent="." unique_id=656781230]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.35, 0)
+mesh = SubResource("CylinderMesh_167bf")

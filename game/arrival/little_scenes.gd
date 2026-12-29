@@ -79,7 +79,12 @@ func setup(nodStage: ArrivalScene, nodStation: Station, nodCast: Node3D, objCrow
 func pick(arrSteps: Array[Dictionary]) -> void:
 	var dicWho := {} # Which one -> the passengers or parcels it could be about.
 	var intPeople := 0
+	var bolStory := not _nodStage.nodJourney.objRegulars.dicHere.is_empty()
 	for dicStep: Dictionary in arrSteps:
+		if (dicStep.item as Dictionary).has("story"):
+			bolStory = true # (Those have their own, see Regulars.)
+			intPeople += 1
+			continue
 		match str(dicStep.what):
 			"off":
 				intPeople += 1
@@ -99,7 +104,7 @@ func pick(arrSteps: Array[Dictionary]) -> void:
 	for strOne: String in dicWho.keys():
 		if not arrOnly.is_empty() and strOne not in arrOnly or arrOnly.is_empty() and strOne in arrLately:
 			dicWho.erase(strOne)
-	var intMost := INT_MOST if intPeople <= INT_CROWD else INT_MOST_BUSY
+	var intMost := INT_MOST if intPeople <= INT_CROWD and not bolStory else INT_MOST_BUSY
 	while not dicWho.is_empty() and arrPicked.size() < intMost:
 		var strPick := _pick_one(dicWho.keys())
 		var arrItems: Array = (dicWho[strPick] as Array).filter(func(dicItem: Dictionary) -> bool: return not _dicRoles.has(dicItem))
@@ -152,7 +157,7 @@ func wants_to_stay() -> bool:
 ## objWho finds a spot on the platform, watches the train, waves while it pulls out, then goes home.
 func see_off(objWho: Walker) -> void:
 	_arrStaying.append(objWho)
-	var vc2At := _objCrowd.clear_spot(Vector2(_off_the_house(objWho.vc2Place.x + _rngPick.randf_range(-2.0, 2.0)), _rngPick.randf_range(3.9, 4.6)), FLT_PAST)
+	var vc2At := _objCrowd.clear_spot(Vector2(off_the_house(objWho.vc2Place.x + _rngPick.randf_range(-2.0, 2.0)), _rngPick.randf_range(3.9, 4.6)), FLT_PAST)
 	_objCrowd.keep_spot(vc2At, 0.35)
 	objWho.then(func() -> void: objWho.bolStays = true).walk_to(_objCrowd.to_point(vc2At), "", 0.12) \
 		.watch(_nearest_carriage.bind(objWho), func() -> String: return "wave" if _is_leaving() else "idle",
@@ -161,7 +166,7 @@ func see_off(objWho: Walker) -> void:
 
 
 ## Not in front of the station house, where everybody goes in and out between the canopy's posts.
-func _off_the_house(fltAlong: float) -> float:
+func off_the_house(fltAlong: float) -> float:
 	var fltFrom := fltAlong - _nodStation.objStation.get_middle()
 	return fltAlong if absf(fltFrom) > FLT_HOUSE else fltAlong - fltFrom + (FLT_HOUSE if fltFrom > 0.0 else -FLT_HOUSE) + fltFrom * 0.3
 
@@ -199,11 +204,12 @@ func child_like(dicLook: Dictionary) -> Dictionary:
 	return dicChild
 
 
-## After the hug in "gift": objFrom has something behind their back for objTo.
-func give_present(objFrom: Walker, objTo: Walker, strTag: String) -> void:
+## After the hug in "gift": objFrom has something behind their back for objTo (strItem: a ModelOverride id; empty:
+## something of the season).
+func give_present(objFrom: Walker, objTo: Walker, strTag: String, strItem: String = "") -> void:
 	var dicNow := {"given": false}
 	objTo.wait_until(func() -> bool: return dicNow.given).then(func() -> void: objTo.show_icon("heart", 2.5)).act("carry", 1.8)
-	objFrom.then(func() -> void: objFrom.hold(ModelOverride.instantiate(DIC_GIFTS[GameSettings.enmSeason]), 0.45)) \
+	objFrom.then(func() -> void: objFrom.hold(ModelOverride.instantiate(strItem if strItem != "" else str(DIC_GIFTS[GameSettings.enmSeason])), 0.45)) \
 		.act("give", 1.1).then(func() -> void:
 			objFrom.hand_to(objTo)
 			dicNow.given = true
@@ -230,6 +236,7 @@ func say_goodbye(objWho: Walker, fltDelay: float) -> void:
 	objFriend.face(objWho.position).act("talk", fltDelay)
 	objWho.then(func() -> void:
 		objWho.show_icon("heart", 2.6)
+		objFriend.show_icon("heart", 2.6)
 		_nodStage.film("a goodbye", [objWho, objFriend], objWho.vc2Place.lerp(objFriend.vc2Place, 0.5), 4.0, 5.0)).hug(3.0)
 	objFriend.hug(3.0).wave(1.5).then(_finished.bind("goodbye"))
 	see_off(objFriend)
@@ -346,9 +353,9 @@ func add_bystanders(fltMiddle: float) -> void:
 
 ## Two free places vc2Apart from each other, away from the edge (none: empty). Seen along the platform,
 ## as the close views mostly are, they shouldn't stand one behind the other.
-func _find_two(fltMiddle: float, vc2Apart: Vector2) -> Array[Vector2]:
+func find_two(fltMiddle: float, vc2Apart: Vector2) -> Array[Vector2]:
 	for intTry: int in 60:
-		var vc2A := Vector2(_off_the_house(fltMiddle + _rngPick.randf_range(-18.0, 18.0)), _rngPick.randf_range(3.6, 5.0 - vc2Apart.y))
+		var vc2A := Vector2(off_the_house(fltMiddle + _rngPick.randf_range(-18.0, 18.0)), _rngPick.randf_range(3.6, 5.0 - vc2Apart.y))
 		var vc2B := vc2A + vc2Apart
 		if vc2A.distance_to(_objCrowd.clamp_place(vc2A)) < 0.01 and vc2B.distance_to(_objCrowd.clamp_place(vc2B)) < 0.01 \
 				and _objCrowd.is_clear(vc2A, FLT_PAST) and _objCrowd.is_clear(vc2B, FLT_PAST):
@@ -371,21 +378,21 @@ func _add_two(arrAt: Array[Vector2], bolChildren: bool) -> Array[Walker]:
 
 
 ## Has the cameras look at some bystanders now and then.
-func _film_again(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float) -> void:
+func film_again(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float) -> void:
 	_nodStage.film(strWhat, arrWho, vc2At, fltMatters, 12.0)
 	var twnAgain := arrWho[0].create_tween()
 	twnAgain.tween_interval(FLT_AGAIN / _fltPace)
-	twnAgain.tween_callback(func() -> void: _film_again(strWhat, arrWho, vc2At, fltMatters))
+	twnAgain.tween_callback(func() -> void: film_again(strWhat, arrWho, vc2At, fltMatters))
 
 
 func _add_play(fltMiddle: float) -> bool:
-	var arrAt := _find_two(fltMiddle, Vector2(2.6 if _rngPick.randf() < 0.5 else -2.6, 1.6))
+	var arrAt := find_two(fltMiddle, Vector2(2.6 if _rngPick.randf() < 0.5 else -2.6, 1.6))
 	if arrAt.is_empty():
 		return false
 	var arrTwo := _add_two(arrAt, true)
 	arrTwo[0].wait(1.0)
 	_play_round(arrTwo[0], arrTwo[1])
-	_film_again("children playing", arrTwo, arrAt[0].lerp(arrAt[1], 0.5), 3.5)
+	film_again("children playing", arrTwo, arrAt[0].lerp(arrAt[1], 0.5), 3.5)
 	return true
 
 
@@ -412,7 +419,7 @@ func _toss(objA: Walker, objB: Walker) -> void:
 			mshBall.height = mshBall.radius * 2.0
 			mshBall.radial_segments = 12
 			mshBall.rings = 6
-			mshBall.material = _paint(Color(0.96, 0.98, 1.0) if bolSnow else Color(0.85, 0.2, 0.15))
+			mshBall.material = paint(Color(0.96, 0.98, 1.0) if bolSnow else Color(0.85, 0.2, 0.15))
 			nodBall.mesh = mshBall
 			nodBall.visible = false
 			_nodCast.add_child(nodBall)
@@ -442,12 +449,12 @@ func _puff(objWho: Walker, bolBubbles: bool) -> void:
 		mshBubble.radial_segments = 10
 		mshBubble.rings = 5
 		mshBit = mshBubble
-		mshBit.material = _paint(Color(0.8, 0.93, 1.0, 0.45))
+		mshBit.material = paint(Color(0.8, 0.93, 1.0, 0.45))
 	else:
 		var mshLeaf := BoxMesh.new()
 		mshLeaf.size = Vector3(0.12, 0.01, 0.09)
 		mshBit = mshLeaf
-		mshBit.material = _paint(Color(0.85, 0.47, 0.12))
+		mshBit.material = paint(Color(0.85, 0.47, 0.12))
 	prtPuff.mesh = mshBit
 	prtPuff.amount = 9 if bolBubbles else 22
 	prtPuff.one_shot = true
@@ -470,7 +477,7 @@ func _puff(objWho: Walker, bolBubbles: bool) -> void:
 	twnGone.tween_callback(prtPuff.queue_free)
 
 
-static func _paint(colPaint: Color) -> StandardMaterial3D:
+static func paint(colPaint: Color) -> StandardMaterial3D:
 	var matPaint := StandardMaterial3D.new()
 	matPaint.albedo_color = colPaint
 	matPaint.roughness = 0.6
@@ -480,14 +487,14 @@ static func _paint(colPaint: Color) -> StandardMaterial3D:
 
 
 func _add_chat(fltMiddle: float) -> bool:
-	var arrAt := _find_two(fltMiddle, Vector2(0.2, 0.95))
+	var arrAt := find_two(fltMiddle, Vector2(0.2, 0.95))
 	if arrAt.is_empty():
 		return false
 	var arrTwo := _add_two(arrAt, false)
 	var arrTopics: Array[String] = [DIC_TALK[GameSettings.enmSeason], "train", "cup", "note", "heart"]
 	arrTwo[0].wait(0.8)
 	_chat_round(arrTwo[0], arrTwo[1], arrTopics, _rngPick.randi() % arrTopics.size())
-	_film_again("a chat", arrTwo, arrAt[0].lerp(arrAt[1], 0.5), 3.0)
+	film_again("a chat", arrTwo, arrAt[0].lerp(arrAt[1], 0.5), 3.0)
 	return true
 
 
@@ -526,5 +533,5 @@ func _add_bench(fltMiddle: float) -> bool:
 		if not dicNow.awake:
 			objOne.show_icon("sleep", 3.0))
 	twnDoze.tween_interval(4.5 / _fltPace)
-	_film_again("asleep on the bench", [objOne], vc2Bench - Vector2(0.0, 0.8), 3.0) # (From in front of it.)
+	film_again("asleep on the bench", [objOne], vc2Bench - Vector2(0.0, 0.8), 3.0) # (From in front of it.)
 	return true

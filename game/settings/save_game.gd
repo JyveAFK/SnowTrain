@@ -33,7 +33,7 @@ static func exists() -> bool:
 ## The saved journey, or an empty dictionary when there is none (or it can't be read).
 ## Keys: seed, mountains, season (Seasons.Season; missing in older ones), station, direction, passengers (Array of {from, to}), parcels
 ## (Array of {to, kind}), delivered_passengers, delivered_parcels, visits ({index: count}),
-## missed, points and career (Career.snapshot(); {} or missing: a free ride), line (Railway.get_line(): the planner's choices, so Continue lays the line fast),
+## missed, regulars (Regulars.get_save()), points and career (Career.snapshot(); {} or missing: a free ride), line (Railway.get_line(): the planner's choices, so Continue lays the line fast),
 ## saved_at (text).
 static func read() -> Dictionary:
 	var cfgFile := ConfigFile.new()
