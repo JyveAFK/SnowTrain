@@ -121,6 +121,7 @@ directional_shadow_max_distance = 300.0
 [node name="NoiseTerrain" type="Node3D" parent="."]
 script = ExtResource("1_terrain")
 settings = ExtResource("2_mountains")
+first_distance = 300.0
 water = false
 tree_mesh = ExtResource("4_tree")
 tree_variety = 0.0

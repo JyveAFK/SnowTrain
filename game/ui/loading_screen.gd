@@ -2,8 +2,8 @@ class_name LoadingScreen
 extends CanvasLayer
 ## The loading screen: LuvDGodot.png on black, with a line under it saying what is being
 ## built (laying the line, building the mountains) while the main scene starts up. It stays
-## until the train is on the line and the ground round it is drawn at full detail, then
-## fades out and frees itself. Shown again whenever the main scene starts (New journey,
+## until the train is on the line, the ground right round it is drawn at full detail and the
+## ground ahead nearly so, then fades out and frees itself. Shown again whenever the main scene starts (New journey,
 ## Continue, R back to the last station). The same picture is the boot splash
 ## (Project Settings > Application > Boot Splash), so the two follow on from each other.
 ##
@@ -20,9 +20,12 @@ extends CanvasLayer
 
 @export_group("When to hide")
 ## Ground within this distance of the camera must be drawn at full detail (m).
-@export var fltReadyRadius: float = 1500.0
-## And within this distance in front of the camera (m).
+## The terrain's first_distance in main.tscn is the same, so that this ground is built first.
+@export var fltReadyRadius: float = 300.0
+## In front of the camera, the ground within this distance (m) may be up to intReadyCoarser
+## levels coarser than it will be. The rest fills in during the ride.
 @export var fltReadyAhead: float = 4000.0
+@export_range(0, 3) var intReadyCoarser: int = 1
 ## Shown at least this long, so it doesn't flash by (s).
 @export var fltMinShow: float = 1.0
 ## Hidden after this long whatever happens, so it can never get stuck (s).
@@ -35,8 +38,8 @@ var _lblStage: Label
 var _intStartMsec := 0
 var _fltShown := 0.0
 var _fltNextCheck := 0.0
-var _intDone := 0
-var _intTotal := 0
+var _intMostWaiting := 0 # The most cells it has waited for, and the share of them done.
+var _fltGroundDone := 0.0
 var _bolHiding := false
 
 
@@ -72,9 +75,7 @@ func _ready() -> void:
 	_lblStage.offset_bottom = -60.0
 	_ctlRoot.add_child(_lblStage)
 	if nodTerrain != null:
-		nodTerrain.progress.connect(func(intDone: int, intTotal: int) -> void:
-			_intDone = intDone
-			_intTotal = intTotal)
+		nodTerrain.hurry = true # Nothing to see behind this screen, so nothing to keep smooth.
 	_lblStage.text = _stage()
 
 
@@ -83,10 +84,11 @@ func _process(_fltDelta: float) -> void:
 		return
 	# Wall-clock time: frames can be long while the world builds.
 	_fltShown = float(Time.get_ticks_msec() - _intStartMsec) / 1000.0
-	_lblStage.text = _stage()
 	if _fltShown < _fltNextCheck:
 		return
-	_fltNextCheck = _fltShown + 0.25 # is_ready_around walks every cell, so not every frame.
+	_fltNextCheck = _fltShown + 0.25 # This walks every cell, so not every frame.
+	_count_ground()
+	_lblStage.text = _stage()
 	if (_fltShown >= fltMinShow and is_world_ready()) or _fltShown >= fltMaxShow:
 		hide_now()
 
@@ -97,7 +99,7 @@ func is_world_ready() -> bool:
 		return false
 	if nodTrain != null and not nodTrain.visible:
 		return false
-	if nodTerrain != null and not nodTerrain.is_ready_around(fltReadyRadius, fltReadyAhead):
+	if nodTerrain != null and not nodTerrain.is_ready_around(fltReadyRadius, fltReadyAhead, intReadyCoarser):
 		return false
 	return true
 
@@ -107,10 +109,22 @@ func hide_now() -> void:
 	if _bolHiding:
 		return
 	_bolHiding = true
+	if nodTerrain != null:
+		nodTerrain.hurry = false
 	print("[SnowTrain] loaded in %.1f s" % _fltShown)
 	var twnFade := create_tween()
 	twnFade.tween_property(_ctlRoot, "modulate:a", 0.0, fltFade)
 	twnFade.tween_callback(queue_free)
+
+
+## How much of the ground this screen waits for is there; it never goes back down.
+func _count_ground() -> void:
+	if nodTerrain == null or not nodTerrain.is_loading():
+		return
+	var intWaiting := nodTerrain.count_unready_around(fltReadyRadius, fltReadyAhead, intReadyCoarser)
+	_intMostWaiting = maxi(_intMostWaiting, intWaiting)
+	if _intMostWaiting > 0:
+		_fltGroundDone = maxf(_fltGroundDone, 1.0 - float(intWaiting) / float(_intMostWaiting))
 
 
 ## The line under the picture: what is being built and how far along it is.
@@ -119,7 +133,7 @@ func _stage() -> String:
 		return "Laying the line…   %.0f of %.0f km" % [nodRailway.fltStartPlanned / 1000.0,
 			maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
 	if nodTerrain != null and nodTerrain.is_loading():
-		if _intTotal > 0:
-			return "Building the mountains…   %d%%" % floori(float(_intDone) * 100.0 / float(maxi(_intTotal, 1)))
+		if _intMostWaiting > 0:
+			return "Building the mountains…   %d%%" % floori(_fltGroundDone * 100.0)
 		return "Building the mountains…"
 	return "Nearly there…"

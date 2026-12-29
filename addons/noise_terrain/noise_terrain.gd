@@ -87,6 +87,10 @@ signal stage_started(step: int, total: int, title: String)
 ## under and ahead of you sharpens early. 0 = no stand-ins.
 @export_range(0, 4) var stand_in_levels: int = 1
 
+## The finest ground within this distance of the target (m) is built before everything but the big cells, on all
+## sides. Use the same distance in is_ready_around() to start a game early. 0 = off: it takes its turn, which comes late.
+@export_range(0.0, 2000.0) var first_distance: float = 0.0
+
 @export_group("Swapping cells")
 ## How new ground takes over from old when a cell splits or merges. INSTANT: in one step.
 ## FADE: the old dissolves into the new. EASE: the old shape moves smoothly into the new one.
@@ -227,6 +231,10 @@ signal stage_started(step: int, total: int, title: String)
 ## the trees, the fields or the detail change. Another place of the sun is fine. Null = off.
 var kept_cells: NoiseTerrainKeptCells
 
+## Turn on while something covers the view (a loading screen), and off again after: builds on every processor but
+## one, whatever that does to the frame rate. max_jobs still counts if it is set.
+var hurry: bool = false
+
 enum Profile { AUTO, FULL, LIGHT }
 enum ImpostorLayout { OFF, FULL_QUAD, TIGHT_QUAD, BANDS, TRIANGLES }
 enum TreePreset { CONIFER, PALM, BROADLEAF, TALL_PINE, TALL_BROADLEAF, SMALL_TREE, SHRUB }
@@ -258,6 +266,7 @@ const _ACROSS: Array[Vector3i] = [Vector3i(0, 0, -1), Vector3i(0, 0, 1), Vector3
 const _MOST_CUTS: int = 4 # A piece is at least a sixteenth of its cell wide.
 const _BARE_LATER: float = 2.0 # Cells too big to have trees wait as if they were this many times further away.
 const _FINER_LATER: float = 2.0 # The same for cells that only add detail where there are trees, or soon will be.
+const _NEAR_FIRST: float = 0.02 # And the finest cells within first_distance as if they were this much nearer.
 
 var _nodes: Dictionary = {} # Vector3i(lod, x, z) -> MeshInstance3D, built and in the scene
 var _desired: Dictionary = {} # Vector3i -> distance, the cells we want on screen
@@ -438,14 +447,19 @@ func is_loading() -> bool:
 ## radius metres of the target are on screen at full detail, and so are the cells within
 ## ahead_radius metres in front of the camera. Good for hiding the world behind a loading
 ## screen until it looks right, without waiting for every far cell or the ones behind you.
-func is_ready_around(radius: float, ahead_radius: float = 0.0) -> bool:
-	if _last_select.x == INF:
+## coarser: past `radius`, the ground in front may still be this many levels coarser than it will be.
+func is_ready_around(radius: float, ahead_radius: float = 0.0, coarser: int = 0) -> bool:
+	if _last_select.x == INF or (_surface_stream != null and not _surface_stream.is_covered()):
 		return false
+	return count_unready_around(radius, ahead_radius, coarser) == 0
+
+
+## How many cells is_ready_around() is still waiting for: count down from the most seen for a progress figure.
+func count_unready_around(radius: float, ahead_radius: float = 0.0, coarser: int = 0) -> int:
+	var count: int = 0
 	for key: Vector3i in _base:
 		if not _nodes.has(key):
-			return false
-	if _surface_stream != null and not _surface_stream.is_covered():
-		return false
+			count += 1
 	if ahead_radius > 0.0:
 		_view_at = _view()
 	for key: Vector3i in _desired:
@@ -454,9 +468,13 @@ func is_ready_around(radius: float, ahead_radius: float = 0.0) -> bool:
 		if _nodes.has(key) and _nodes[key].visible:
 			continue
 		var d: float = float(_desired[key])
-		if d < radius or (d < ahead_radius and _view_factor(key) < 1.0):
-			return false
-	return true
+		if d < radius:
+			count += 1
+		elif d < ahead_radius and _view_factor(key) < 1.0:
+			var level: int = _shown_level(key)
+			if coarser <= 0 or (level >= 0 and level < key.x - coarser): # (-1: finer cells show there.)
+				count += 1
+	return count
 
 
 ## Seconds on the tree fade clock (see tree_fresh in tree_fade.gdshaderinc).
@@ -506,13 +524,15 @@ func get_pending_count() -> int:
 
 ## How many cells may be built at the same time right now (see target_fps), and at most.
 func get_builder_count() -> int:
-	return _pacer.builders(get_max_builders())
+	return get_max_builders() if hurry else _pacer.builders(get_max_builders())
 
 
 func get_max_builders() -> int:
 	if not use_threads:
 		return 1
-	return max_jobs if max_jobs > 0 else clampi(OS.get_processor_count() - 2, 1, 6)
+	if max_jobs > 0:
+		return max_jobs
+	return clampi(OS.get_processor_count() - 1, 1, 8) if hurry else clampi(OS.get_processor_count() - 2, 1, 6)
 
 
 ## Frames that came late for target_fps while cells were building, since start-up.
@@ -574,7 +594,7 @@ func _pace() -> void:
 	# The first big cells go at full speed: there is nothing to look at until they are in.
 	if not _outline_built:
 		_outline_built = not _base.is_empty() and _nodes.has_all(_base.keys())
-	elif not first:
+	elif not first and not hurry:
 		_pacer.update(frame_ms, _was_building, _display_fps)
 	_was_building = is_loading() or (_surface_stream != null and _surface_stream.intBakedNow > 0)
 
@@ -839,6 +859,10 @@ func _urgency(key: Vector3i) -> float:
 	var u: float = distance * float(1 << key.x) / settings.cell_size * _view_factor(key)
 	if not trees or _stand_ins.has(key):
 		return u
+	# By the whole square of four: none of them shows until all are built.
+	if key.x == max_lod and first_distance > 0.0 \
+			and _cell_distance(_parent(key), _select_at.x, _select_at.y, _select_at.z) < first_distance:
+		return u * _NEAR_FIRST
 	if not _has_trees(key.x):
 		return u * _BARE_LATER
 	return u * _FINER_LATER if _stand_ins.has(_parent(key)) or _has_trees(_shown_level(key)) else u
