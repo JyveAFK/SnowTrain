@@ -376,7 +376,7 @@ with the game's snow shader, scatters the trees the ride would grow within 1.1 k
 track and stands the train near the buffer stop, then circles the camera slowly round it.
 It rebuilds (about 0.35 s, off the main thread) a moment after the seed or type of mountains
 changes, and eases the sun and sky to a new time of day. The menu cards are in `game/ui/`
-(`title_menu.gd`, `options_menu.gd`, shared look in `ui.gd`), after SolarPunk Glider's.
+(`title_menu.gd`, `options_menu.gd`, `about_menu.gd`, shared look in `ui.gd`), after SolarPunk Glider's.
 
 ## The main scene (`game/main.tscn`)
 
@@ -561,7 +561,8 @@ show as before.
 
 Nothing to set for the game's own models: with the ModelOverride plugin enabled (it is),
 `model_placeholders.cfg` goes into every export. Without that file an exported game has no
-station buildings, people, cab levers, signals, bridges or tunnel mouths.
+station buildings, people, cab levers, signals, bridges or tunnel mouths. In the same way the
+CreditsExport plugin (enabled too) puts in `credits.txt` for the About screen.
 
 ## Tools
 
@@ -632,7 +633,7 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `route_check.gd` also takes `--mountains=N` (a type of mountains, with its valley
   preference) and `--world-seed=N` (the terrain seed; the title screen uses one number for both).
 - `title_shots.gd` (needs a display): title screen shots for several choices to
-  `user://shots`, `-- --options` for the options card too.
+  `user://shots`, `-- --options` for the options card too, `--about` for the About card.
 - `build_train.gd`: rebuilds `game/loco.tscn` and `game/carriage.tscn` (overwrites edits;
   keeps the loco's Smoke node). Its header lists what your own train models should have.
 - `train_model_check.gd`: the loco and carriage with their placeholders, then with a stand-in
@@ -649,6 +650,11 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - The checks that load the main scene never write your saved journey.
 
 ## Credits
+
+The game shows its credits and licences under About on the title screen. They come from
+`credits.txt`: add a few lines there for any model, sound, font or picture made by someone else
+(the top of the file says how). Godot's licence and those of the libraries in it follow by
+themselves, from the engine.
 
 `addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged (it already builds
 the cells in front of the camera first; nothing here depends on the order).

@@ -1,7 +1,8 @@
 class_name TitleMenu
 extends Control
 ## The title screen's card: pick the seed (same seed, same mountains and same line), the
-## type of mountains and the time of day, then All aboard. Options opens the options card.
+## type of mountains and the time of day, then All aboard. Options opens the options card, About
+## (title screen only) the credits and licences.
 ## Every choice is saved (GameSettings) when you set off. Follows SolarPunk Glider's
 ## title menu. The time of day has a "real time" tick box beside it: time then passes
 ## during the ride, an hour of the day in an hour.
@@ -55,6 +56,7 @@ var bolCareerRide := false
 
 var _pnlMenu: PanelContainer
 var _objOptions: OptionsMenu
+var _objAbout: AboutMenu ## Null in the ride.
 var _spnSeed: SpinBox
 var _optMountains: OptionButton
 var _optTime: OptionButton
@@ -167,7 +169,11 @@ func _ready() -> void:
 	var btnOptions := Ui.button("Options", _show_options, 46.0)
 	btnOptions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbxButtons.add_child(btnOptions)
-	if bolInRide:
+	if not bolInRide:
+		var btnAbout := Ui.button("About", _show_about, 46.0)
+		btnAbout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbxButtons.add_child(btnAbout)
+	else:
 		var btnTitle := Ui.button("Title screen", func() -> void: title_pressed.emit(), 46.0)
 		btnTitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbxButtons.add_child(btnTitle)
@@ -200,6 +206,14 @@ func _ready() -> void:
 		_pnlMenu.visible = true
 		options_shown.emit(false)
 		_focus_first())
+	if not bolInRide:
+		_objAbout = AboutMenu.new()
+		_objAbout.visible = false
+		add_child(_objAbout)
+		_objAbout.closed.connect(func() -> void:
+			_objAbout.visible = false
+			_pnlMenu.visible = true
+			_focus_first())
 	_focus_first.call_deferred()
 
 
@@ -292,6 +306,11 @@ func _show_options() -> void:
 	options_shown.emit(true)
 
 
+func _show_about() -> void:
+	_pnlMenu.visible = false
+	_objAbout.visible = true
+
+
 func _unhandled_input(evtInput: InputEvent) -> void:
 	if not visible or not (evtInput is InputEventKey) or not (evtInput as InputEventKey).pressed \
 			or (evtInput as InputEventKey).echo or (evtInput as InputEventKey).keycode != KEY_ESCAPE:
@@ -299,6 +318,9 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 	if _objOptions.visible:
 		get_viewport().set_input_as_handled()
 		_objOptions.closed.emit()
+	elif _objAbout != null and _objAbout.visible:
+		get_viewport().set_input_as_handled()
+		_objAbout.closed.emit()
 	elif bolInRide:
 		get_viewport().set_input_as_handled()
 		if world_changed():
