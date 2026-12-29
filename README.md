@@ -111,6 +111,11 @@ is yours again. The driver's mate waits for that too. Tick **Return to driving**
 the train by itself 4 seconds after everyone is aboard (10 where the journey can be completed), so the mate can carry on
 without you; your choice is remembered. It works the same on a free ride. In a career the card also says how far there
 is to go until the journey can be completed.
+
+**Replay**, beside that tick box, plays the stop's story again from the beginning, as often as you like (C stops it). At a
+stop without a story it plays the happiest moment instead: a hug, a present, children playing. The scene waits meanwhile,
+nobody gets on twice and no story moves on. It's greyed out while there is nothing to play again.
+
 The levers do nothing while it plays. Options > "Station arrival scenes" turns it off (the old quick call
 comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger` (and `station/passenger_1` to `_8`), `people/porter` and
 `people/guard` (placeholders by `tools/build_people.gd`).
@@ -694,7 +699,7 @@ The game shows its credits and licences under About on the title screen. They co
 (the top of the file says how). Godot's licence and those of the libraries in it follow by
 themselves, from the engine.
 
-`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, copied unchanged (it already builds
+`addons/noise_terrain` is JyveAFK/NoisyTerrain's addon, with one later fix added (see HANDOFF.md; it already builds
 the cells in front of the camera first; nothing here depends on the order).
 `addons/model_override` is JyveAFK/ModelOverride's addon, copied unchanged; keep it enabled in
 Project Settings > Plugins for the Models dock and for exports (see Exporting). The title and

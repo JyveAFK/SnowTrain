@@ -16,6 +16,8 @@ extends Node
 ## itself, fltReturnWait after everyone is aboard. In a career, once the train has gone far enough, the card
 ## also has Complete journey: journey_completed is sent, and the main scene shows the upgrades over the platform.
 ##
+## Replay on the card plays the stop's story, or its happiest moment, again (SceneReplay).
+##
 ## A few little stories go on meanwhile (LittleScenes), the regulars' own go on from stop to stop
 ## (Regulars, acted out by RegularScenes), and some of the people who got off stay on the
 ## platform and wave as the train pulls out; the rest of the cast goes with the scene.
@@ -115,6 +117,7 @@ var _objCrowd: PlatformCrowd
 var _objCameras: ArrivalCameras
 var _objLittle: LittleScenes
 var _objRegular: RegularScenes
+var _objReplay: SceneReplay # What the Replay button plays again.
 var _nodStayed: Node3D # The cast of the last stop, those who stayed to wave.
 var _arrPlatformDoors: Array[PlatformDoor] = [] # One for each of _arrDoors.
 var _arrOpenDoors: Array[Node3D] = [] # The open doors put on carriages without their own.
@@ -136,6 +139,7 @@ func _ready() -> void:
 	_pnlStation = StationPanel.new()
 	add_child(_pnlStation)
 	_pnlStation.continue_pressed.connect(skip)
+	_pnlStation.replay_pressed.connect(replay)
 	_pnlStation.asking.connect(_all_aboard)
 	_pnlStation.complete_pressed.connect(_complete)
 
@@ -202,6 +206,8 @@ func _start(objStation: RailStation, nodStation: Station) -> void:
 	_objCrowd.setup(nodStation)
 	_make_doors()
 	_place_camera()
+	_objReplay = SceneReplay.new()
+	_objReplay.setup(_nodCast, _objCameras, fltPace)
 	var arrSteps := nodJourney.get_steps()
 	_objLittle = LittleScenes.new()
 	_objLittle.setup(self, nodStation, _nodCast, _objCrowd, _rngScene.randi())
@@ -255,7 +261,13 @@ func _process(fltDelta: float) -> void:
 	if not _bolPlaying:
 		_watch_stayed()
 		return
+	if is_replaying() and not _bolCompleted:
+		_go_on_replaying(fltDelta)
+		return
 	_fltClock += fltDelta * fltPace
+	if _objReplay != null and is_instance_valid(_nodStation):
+		_objReplay.record(fltDelta)
+		_pnlStation.allow_replay(_objReplay.has_moment())
 	if _objCameras != null and is_instance_valid(_nodStation):
 		_objCameras.bolHold = _bolCompleted or _pnlStation.is_asking()
 		_objCameras.step(fltDelta, fltPace)
@@ -277,6 +289,31 @@ func _process(fltDelta: float) -> void:
 		_all_aboard()
 
 
+## The Replay button: the stop's story (or its happiest moment) again, from the beginning. The scene waits
+## meanwhile, and so does going back to the train.
+func replay() -> void:
+	if _bolPlaying and not _bolCompleted and _objReplay != null and _objReplay.play():
+		_pnlStation.say_next("Playing it again", "C: stop")
+		print("[ArrivalScene] playing again: %s" % ", ".join(_objReplay.get_moments()))
+
+
+func is_replaying() -> bool:
+	return _objReplay != null and _objReplay.is_playing()
+
+
+func _go_on_replaying(fltDelta: float) -> void:
+	if not _bolAllAboard and (nodTrain.get_speed() > Journey.FLT_STILL or nodJourney.enmPhase != Journey.Phase.CALLING):
+		_finish()
+	elif not _objReplay.step(fltDelta):
+		_replay_over()
+
+
+func _replay_over() -> void:
+	_objReplay.stop()
+	_pnlStation.say_next("")
+	_fltReturnLeft = fltReturnWaitComplete if nodJourney.can_complete() else fltReturnWait
+
+
 ## Everyone's aboard and the card waits: for the player, or with Return to driving ticked only a moment.
 func _wait_to_return(fltDelta: float) -> void:
 	var bolMate := nodMate != null and nodMate.bolDriving
@@ -293,6 +330,8 @@ func _wait_to_return(fltDelta: float) -> void:
 
 ## Ends the call (the steps left at once, journey saved) but stays on the platform.
 func _all_aboard() -> void:
+	if is_replaying():
+		_replay_over()
 	if _bolAllAboard:
 		return
 	_bolAllAboard = true
@@ -336,9 +375,11 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 				skip()
 
 
-## Cuts to the next view (C), unless the card is asking something.
+## Cuts to the next view (C), unless the card is asking something. Out of a replay it goes back to the scene.
 func next_view() -> void:
-	if _bolPlaying and _objCameras != null and not _bolCompleted and not _pnlStation.is_asking():
+	if is_replaying():
+		_replay_over()
+	elif _bolPlaying and _objCameras != null and not _bolCompleted and not _pnlStation.is_asking():
 		_objCameras.next()
 
 
@@ -351,6 +392,9 @@ func skip() -> void:
 func _finish() -> void:
 	_bolPlaying = false
 	_bolClosing = true
+	if _objReplay != null:
+		_objReplay.clear() # (First: it has the cast hidden while it plays.)
+	_objReplay = null
 	if _nodStation != null and is_instance_valid(_nodStation):
 		_nodStation.bolWaitingHeld = false
 	_clear_stayed()
@@ -845,10 +889,12 @@ func _film_door(strWhat: String, objDoor: PlatformDoor, intPeople: int) -> void:
 		film(strWhat, [], objDoor.get_front() + Vector2(0.0, -0.4), 1.0 + 0.2 * float(intPeople), 1.9 * float(intPeople))
 
 
-## Tells the cameras about something worth seeing (see ArrivalCameras.film()).
+## Tells the cameras about something worth seeing (see ArrivalCameras.film()), and Replay, which can play it again.
 func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float, fltSeconds: float) -> void:
 	if _objCameras != null:
 		_objCameras.film(strWhat, arrWho, vc2At, fltMatters, fltSeconds)
+	if _objReplay != null:
+		_objReplay.film(strWhat, arrWho, vc2At, fltMatters, fltSeconds)
 
 
 ## The same for a slow story (StoryPlayer): the camera goes there now and stays for fltSeconds; fltAll is how

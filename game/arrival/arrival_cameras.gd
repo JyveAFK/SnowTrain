@@ -34,6 +34,7 @@ const FLT_EYES := 1.5 # m above the platform, close shots.
 const FLT_LEFT := 3.7 # m people are from where it happened when their view is over.
 const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
 const FLT_ONE_VIEW := 14.0 # s follow() stays with the same view.
+const FLT_PEOPLE_FOV := 0.86 # Close shots: this much of the camera's own angle.
 const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card).
 
 ## Shortest and longest a view stays up (s), and how long once everyone is aboard.
@@ -58,6 +59,7 @@ var _nodTerrain: NoiseTerrain
 var _objCrowd: PlatformCrowd
 var _arrDoors: Array[PlatformDoor] = []
 var _rngPick := RandomNumberGenerator.new()
+var _rngAgain := RandomNumberGenerator.new() # For find_view().
 var _fltFront := 0.0 # Main-line distance of the front of the loco, the middle and the back of the train.
 var _fltMiddle := 0.0
 var _fltBack := 0.0
@@ -270,6 +272,29 @@ func _show_people(dicFilm: Dictionary) -> bool:
 	if not _still_there(arrWho):
 		return false
 	var vc2At: Vector2 = dicFilm.at
+	var arrView := _find_view(arrWho, vc2At, false, _rngPick)
+	if arrView.is_empty():
+		return false
+	_begin(str(dicFilm.what), arrView[0], arrView[1], arrView[2], FLT_PEOPLE_FOV)
+	_arrWho = arrWho
+	_vc2Film = vc2At
+	_bolWereThere = false
+	_fltMatters = float(dicFilm.matters)
+	_light_faces()
+	if arrWho.is_empty():
+		_fltStay = clampf(float(dicFilm.left), fltLeast, fltMost)
+	_bolPlaceNext = true
+	return true
+
+
+func _light_faces() -> void:
+	_lgtFill.light_energy = FLT_NIGHT_LIGHT * GameSettings.fltNightLights
+	_lgtFill.visible = GameSettings.fltNightLights > 0.01
+
+
+## Where to see arrWho round vc2At from: camera, where it drifts to, what it looks at (station-local). Empty:
+## nowhere is clear, unless bolAny (then the best there is).
+func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: RandomNumberGenerator) -> Array[Vector3]:
 	var vc2Spot := Vector2.INF
 	var fltBest := INF
 	# Two people standing there: not from where one hides the other, and further back when they're apart.
@@ -281,7 +306,7 @@ func _show_people(dicFilm: Dictionary) -> bool:
 			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / 16.0) * fltAway
 			if vc2Try.y < FLT_FROM_TRAIN or vc2Try.distance_to(_objCrowd.clamp_place(vc2Try)) > 0.01 or not _objCrowd.is_clear(vc2Try, 0.35):
 				continue
-			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 3.0 + _rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
+			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 3.0 + rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
 			# Along the platform there is more to see behind them than straight at a wall.
 			fltCost += absf(sin(TAU * float(intI) / 16.0)) * 0.6
 			if vc2Two != Vector2.ZERO:
@@ -299,21 +324,46 @@ func _show_people(dicFilm: Dictionary) -> bool:
 			if fltCost < fltBest:
 				fltBest = fltCost
 				vc2Spot = vc2Try
-	if fltBest > 3.5:
-		return false
+	if vc2Spot == Vector2.INF and bolAny:
+		vc2Spot = _objCrowd.clamp_place(vc2At + Vector2(3.0, 2.5))
+	elif fltBest > 3.5 and not bolAny:
+		return []
 	var vc3From := _objCrowd.to_point(vc2Spot, FLT_EYES)
 	var vc3Look := _objCrowd.to_point(vc2At, FLT_FACE)
-	_begin(str(dicFilm.what), vc3From, vc3From.lerp(vc3Look, 0.12) + Vector3.UP * 0.05, vc3Look, 0.86)
-	_arrWho = arrWho
-	_vc2Film = vc2At
-	_bolWereThere = false
-	_fltMatters = float(dicFilm.matters)
-	_lgtFill.light_energy = FLT_NIGHT_LIGHT * GameSettings.fltNightLights
-	_lgtFill.visible = GameSettings.fltNightLights > 0.01
-	if arrWho.is_empty():
-		_fltStay = clampf(float(dicFilm.left), fltLeast, fltMost)
-	_bolPlaceNext = true
-	return true
+	return [vc3From, vc3From.lerp(vc3Look, 0.12) + Vector3.UP * 0.05, vc3Look]
+
+
+# ------------------------------------------------------------------ playing a moment again (SceneReplay)
+
+## The same for a moment that is being recorded, without changing which views the scene itself gets.
+func find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool) -> Array[Vector3]:
+	return _find_view(arrWho, vc2At, bolAny, _rngAgain)
+
+
+## Cuts to a view found with find_view(), for fltSeconds. follow() moves it on (not step()).
+func show_again(strWhat: String, arrView: Array[Vector3], fltSeconds: float) -> void:
+	_begin(strWhat, arrView[0], arrView[1], arrView[2], FLT_PEOPLE_FOV)
+	_fltStay = fltSeconds
+	_light_faces()
+
+
+## Turns to where the people are now (INF: nobody there to look at).
+func follow(vc3Middle: Vector3, fltDelta: float) -> void:
+	_fltUp += fltDelta
+	if vc3Middle != Vector3.INF:
+		_vc3Look = _vc3Look.lerp(vc3Middle + Vector3.UP * FLT_FACE, 1.0 - exp(-3.0 * fltDelta))
+	_aim(fltDelta)
+
+
+## Where the camera is (station-local).
+func get_place() -> Vector3:
+	return _nodStation.to_local(_camPlatform.global_position)
+
+
+## Back to the scene, with a view of what goes on there now.
+func back() -> void:
+	if is_instance_valid(_camPlatform) and is_instance_valid(_nodStation):
+		_cut()
 
 
 # ------------------------------------------------------------------ the place

@@ -52,6 +52,11 @@ func has(strMove: String) -> bool:
 	return _dicNames.has(strMove)
 
 
+## What it was last told to play ("": nothing yet).
+func get_now() -> String:
+	return _strNow
+
+
 ## Plays one of ARR_ALL, or what there is instead (nothing at all in a model without animations). It
 ## starts again only when it wasn't the one playing.
 func play(strMove: String) -> void:

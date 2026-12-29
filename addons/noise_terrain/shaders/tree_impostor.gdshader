@@ -66,7 +66,8 @@ void fragment() {
 	if (a < 0.5) {
 		discard;
 	}
-	ALBEDO = tree_fade_colour(t.rgb / max(t.a, 0.001) * tint, thin);
+	// tree.gdshader does its sums in the renderer's own colours, so this does too, or the two would not match.
+	ALBEDO = tree_fade_colour(scene_colour(t.rgb / max(t.a, 0.001)) * tint, thin);
 	if (impostor_normals) {
 		NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), axis_x, axis_y, VIEW_MATRIX);
 	}
