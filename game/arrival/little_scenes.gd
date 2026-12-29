@@ -237,11 +237,13 @@ func say_goodbye(objWho: Walker, fltDelay: float) -> void:
 	var objFriend := _nodStage.add_person(PassengerLook.someone(_rngPick), _objCrowd.to_point(vc2Friend))
 	objWho.face(objFriend.position).wait(fltDelay)
 	objFriend.face(objWho.position).act("talk", fltDelay)
-	objWho.then(func() -> void:
-		objWho.show_icon("heart", 2.6)
-		objFriend.show_icon("heart", 2.6)
-		_nodStage.film("a goodbye", [objWho, objFriend], objWho.vc2Place.lerp(objFriend.vc2Place, 0.5), 4.0, 5.0)).hug(3.0)
-	objFriend.hug(3.0).wave(1.5).then(_finished.bind("goodbye"))
+	var arrTwo: Array[Walker] = [objWho, objFriend]
+	var cbSeen := _nodStage.when_on(arrTwo, 8.0)
+	objWho.then(func() -> void: _nodStage.film("a goodbye", arrTwo, objWho.vc2Place.lerp(objFriend.vc2Place, 0.5), 4.0, 12.0)) \
+		.wait_until(cbSeen).then(func() -> void:
+			objWho.show_icon("heart", 2.6)
+			objFriend.show_icon("heart", 2.6)).hug(3.0)
+	objFriend.wait_until(cbSeen).hug(3.0).wave(1.5).then(_finished.bind("goodbye"))
 	see_off(objFriend)
 
 
@@ -279,14 +281,14 @@ func forget_case(objWho: Walker, vc3Front: Vector3, vc3Exit: Vector3, cbDone: Ca
 	objFinder.wait_until(func() -> bool: return dicNow.down and objWho.vc2Place.distance_to(vc2Put) > 2.0) \
 		.then(func() -> void:
 			objFinder.show_icon("exclaim", 1.6)
-			_nodStage.film("a forgotten case", [], vc2Case, 5.0, 5.0)) \
+			_nodStage.film("a forgotten case", [], vc2Case, 5.0, 8.0)) \
 		.run_to(vc3Take, "", 0.12).face(vc3Case).act("pick_up", 0.9) \
 		.then(func() -> void:
 			_objCrowd.remove_thing(vc2Case)
 			dicCase.node = _nodCast.get_node_or_null("ForgottenCase")
 			if dicCase.node != null:
 				objFinder.hold(dicCase.node, 1.0)
-			_nodStage.film("the case comes back", [objWho, objFinder], vc2Stop, 6.0, 8.0)) \
+			_nodStage.film("the case comes back", [objWho, objFinder], vc2Stop, 6.0, 11.0)) \
 		.run_to(vc3Give, "", 0.12).face(vc3Stop).act("give", 0.9) \
 		.then(func() -> void:
 			objFinder.hand_to(objWho)
@@ -328,7 +330,7 @@ func share_parcel(objFor: Walker, dicParcel: Dictionary, dicNow: Dictionary) -> 
 	objChild.face(objFor.position).wait_until(func() -> bool: return dicNow.got) \
 		.then(func() -> void:
 			objChild.show_icon("exclaim", 1.4)
-			_nodStage.film("what's in the parcel", [objChild, objFor], vc2For, 5.0, 6.0)) \
+			_nodStage.film("what's in the parcel", [objChild, objFor], vc2For, 5.0, 9.0)) \
 		.run_to(vc3Beside, "", 0.15).face(objFor.position) \
 		.then(func() -> void:
 			dicNow.near = true

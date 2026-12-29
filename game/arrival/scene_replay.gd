@@ -19,8 +19,8 @@ extends RefCounted
 const FLT_HAPPY := ArrivalCameras.FLT_SOON # What matters less than this isn't worth playing again.
 const FLT_EVERY := 0.05 # s between two pictures of the scene.
 const FLT_SHORTEST := 1.5 # s; anything shorter isn't kept.
-const FLT_LEAST := 4.0 # s a moment is recorded at least, and at most.
-const FLT_LONGEST := 45.0
+const FLT_LEAST := 6.0 # s a moment is recorded at least, and at most.
+const FLT_LONGEST := 100.0
 const FLT_END_SOON := 0.8 # s from end_soon() to the end.
 const FLT_GONE := 10.0 # m from the camera at which people have gone.
 const FLT_LOOK_AGAIN := 0.4 # s between tries to find a clear view of it.
@@ -58,13 +58,21 @@ func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: fl
 		return
 	var bolStory := fltMatters >= ArrivalCameras.FLT_STORY
 	var fltLasts := clampf(fltSeconds / _fltPace, FLT_LEAST, FLT_LONGEST)
-	var dicCut := {"what": strWhat, "who": arrWho.duplicate(), "at": vc2At, "from": 0, "since": 0.0, "view": [] as Array[Vector3]}
+	var dicCut := {"what": strWhat, "who": arrWho.duplicate(), "at": vc2At, "since": 0.0, "view": [] as Array[Vector3]}
 	if not _dicNow.is_empty():
 		if bolStory and float(_dicNow.matters) >= ArrivalCameras.FLT_STORY:
 			# The story goes on (or another one with it): the same recording, seen from a new place.
-			dicCut.from = (_dicNow.frames as Array).size()
-			dicCut.since = _dicNow.time
-			(_dicNow.cuts as Array).append(dicCut)
+			# But not before the last view has been up long enough, and not at all while that has them on it.
+			var arrCuts: Array = _dicNow.cuts
+			var dicLast: Dictionary = arrCuts[-1]
+			if str(dicLast.what) != strWhat or float(_dicNow.time) - float(dicLast.since) > ArrivalCameras.FLT_ONE_VIEW \
+					or not arrWho.all(func(objWho: Walker) -> bool: return (dicLast.who as Array).has(objWho)):
+				if float(dicLast.since) > float(_dicNow.time): # (That one hasn't come up yet: this one instead.)
+					arrCuts.pop_back()
+					dicCut.since = dicLast.since
+				else:
+					dicCut.since = maxf(float(_dicNow.time), float(dicLast.since) + _objCameras.fltLeast)
+				arrCuts.append(dicCut)
 			_dicNow.left = clampf(maxf(float(_dicNow.left), fltLasts), 0.0, maxf(FLT_LONGEST - float(_dicNow.time), 0.0))
 			_fltLookAgain = 0.0
 			return
@@ -168,7 +176,7 @@ func _take_picture() -> void:
 		if intCopied < INT_COPIES and not _dicCopies.has(intId):
 			intCopied += 1
 			_dicCopies[intId] = nodOne.duplicate(0) # (Without scripts and signals: it only has to look like them.)
-	var dicCut: Dictionary = (_dicNow.cuts as Array)[-1]
+	var dicCut: Dictionary = (_dicNow.cuts as Array)[_cut_at(_dicNow.cuts, float(_dicNow.time))]
 	var vc3Mid := Vector3.ZERO
 	var arrView: Array[Vector3] = dicCut.view
 	var fltAway := INF # From the camera to the nearest of them (there may be no view yet).
@@ -183,6 +191,15 @@ func _take_picture() -> void:
 	if not (dicCut.who as Array).is_empty() and float(_dicNow.time) - float(dicCut.since) > FLT_LEAST and fltAway > FLT_GONE:
 		_dicNow.left = 0.0
 	(_dicNow.frames as Array).append({"time": _dicNow.time, "ids": arrIds, "where": arrWhere, "moves": arrMoves, "look": vc3Look})
+
+
+## Which of a moment's cuts is on fltTime seconds into it.
+static func _cut_at(arrCuts: Array, fltTime: float) -> int:
+	var intCut := 0
+	for intI: int in arrCuts.size():
+		if float(arrCuts[intI].since) <= fltTime:
+			intCut = intI
+	return intCut
 
 
 ## The recording is over: keeps it, if it's worth it.
@@ -292,7 +309,7 @@ func _show(fltDelta: float) -> void:
 	var intB := mini(intAt + 1, arrFrames.size() - 1)
 	var dicB := arrFrames[intB]
 	var fltShare := clampf(inverse_lerp(float(dicA.time), float(dicB.time), _fltTime), 0.0, 1.0) if intB != intAt else 0.0
-	_look(dicMoment, intAt, (dicA.look as Vector3), fltDelta)
+	_look(dicMoment, (dicA.look as Vector3), fltDelta)
 	var vc3Camera := _objCameras.get_place()
 	var dicShown := {}
 	var arrIds: Array[int] = dicA.ids
@@ -330,12 +347,9 @@ static func _between(trnA: Transform3D, trnB: Transform3D, fltShare: float) -> T
 
 
 ## The view: the cut that was on then, following the same people.
-func _look(dicMoment: Dictionary, intFrame: int, vc3Look: Vector3, fltDelta: float) -> void:
+func _look(dicMoment: Dictionary, vc3Look: Vector3, fltDelta: float) -> void:
 	var arrCuts: Array = dicMoment.cuts
-	var intCut := 0
-	for intI: int in arrCuts.size():
-		if int(arrCuts[intI].from) <= intFrame:
-			intCut = intI
+	var intCut := _cut_at(arrCuts, _fltTime)
 	if intCut != _intCut:
 		_intCut = intCut
 		_objCameras.show_again(str(arrCuts[intCut].what), arrCuts[intCut].view, float(dicMoment.time) - _fltTime)

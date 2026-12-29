@@ -301,7 +301,7 @@ func _check_mate_stops() -> void:
 	await _until(func() -> bool: return nodArrival.is_playing() and nodJourney.enmPhase == Journey.Phase.READY)
 	for intI: int in 20 * 30:
 		await process_frame
-	_expect(nodArrival.is_playing() and nodMain.nodTrain.bolHeld and nodMain.nodMate.bolDriving, "Return to driving not ticked: the mate waits too")
+	_expect(nodArrival.is_playing() and nodMain.nodTrain.bolHeld and nodMain.nodMate.bolDriving, "Return to engine not ticked: the mate waits too")
 	nodJourney.fltDistanceDriven = Career.reset_distance(nodJourney.dicCareer) + 1.0
 	await process_frame
 	GameSettings.bolReturnToDriving = true

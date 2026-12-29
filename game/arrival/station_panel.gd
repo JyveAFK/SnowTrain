@@ -3,11 +3,12 @@ extends CanvasLayer
 ## The card at the bottom of the station view (ArrivalScene): the station's name and a line about
 ## who is getting off and on.
 ##
-## It has the button Continue this journey, and a tick box, Return to driving: ticked, the view goes back to the
+## It has the button Continue this journey on a row of its own (with Complete journey, when there is that), and below
+## it a tick box, Return to engine: ticked, the view goes back to the
 ## train by itself once everyone is aboard; if not, it stays here until Continue (GameSettings.bolReturnToDriving,
 ## remembered).
 ##
-## Beside it is Replay, which plays the stop's story or its happiest moment again: always there, greyed out
+## Beside that is Replay, which plays the stop's story or its happiest moment again: always there, greyed out
 ## while there is nothing to play (allow_replay()).
 ##
 ## In a career it also says how far there is to go until the journey can be completed ("Only 3.2 km
@@ -84,15 +85,15 @@ func _init() -> void:
 	_hbxStay.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vbxIn.add_child(_hbxStay)
 	_chkReturn = CheckBox.new()
-	_chkReturn.text = "Return to driving"
+	_chkReturn.text = "Return to engine"
 	_chkReturn.tooltip_text = "Ticked: back to the train by itself once everyone is aboard. If not, the view stays here until you continue."
 	_chkReturn.toggled.connect(_on_return_toggled)
-	_hbxStay.add_child(_chkReturn)
 	_btnReplay = Ui.button("Replay", _on_replay, 34.0)
 	_btnReplay.tooltip_text = "Watch what happened here again."
 	_btnReplay.custom_minimum_size.x = 110.0
 	_btnReplay.disabled = true
 	_hbxStay.add_child(_btnReplay)
+	_hbxStay.add_child(_chkReturn)
 	_lblNext = _line(vbxIn, 15)
 
 

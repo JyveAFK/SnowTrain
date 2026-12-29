@@ -811,6 +811,24 @@ Checks: `crossing_check` (new), `train_model_check`, `arrival_check`, `regulars_
 
 Checks: `regulars_check` (with `--story=` for each of the fifteen), `little_scenes_check`, `arrival_check`.
 
+## Done (train lights, calmer arrivals, 29 Dec 2026)
+
+- **`TrainLights`**: one `SpotLight3D` (24 bright, 110 m, no shadows) and one short red one, a lamp of each kind at
+  either end, of which one is on; swapped by `Train.get_direction()`. The beam aims at the rails 32 m ahead. On your own
+  models without markers a line along the middle of the car finds its front or back (`find_place()`). The embers' light
+  is what tints the smoke, whose puffs are lit.
+- **Opening of a stop** (`ArrivalScene._go_on_opening()`): the guard's view (6 s), the platform as the doors open (8 s), and with
+  the next cut everyone else (`_others_come()`), so nobody pops up in a view. Waiting people are hidden until then;
+  those who only get on, and whoever meets someone, walk out of the station house, on the right of its door.
+- **Views twice as long** (owner's wish): 6 to 13 s, 20 once everyone's aboard. **Nothing cuts a view short of 6 s any more**, not
+  even a story: a `StoryPlayer` bubble that needs another view waits for it (`may_look()`), so do the latecomer and the last
+  whistle; hugs and goodbyes wait a moment for the camera (`when_on()`). People walk and act at the same pace as before. A
+  stop takes 35 to 60 s; `fltLongest` is 160 of the scene's seconds (was 80).
+- **Replay** has the same least time between its cuts, and records up to 100 s (was 45).
+- **Card:** Continue this journey alone on its row; Replay and "Return to engine" (was "Return to driving") below it.
+
+Checks: `arrival_check` (the opening, how long views stay), `train_model_check` (lamps), `regulars_check`, `little_scenes_check`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

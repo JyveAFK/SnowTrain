@@ -164,6 +164,14 @@ func sit(cbUntil: Callable) -> Walker:
 	return self
 
 
+## Everything it has to do comes fltSeconds later (it turns to where it looks first).
+func hold_back(fltSeconds: float) -> void:
+	var intAt := 0
+	while intAt < _arrTodo.size() and str(_arrTodo[intAt].do) == "face":
+		intAt += 1
+	_arrTodo.insert(intAt, {"do": "wait", "time": fltSeconds, "tag": ""})
+
+
 ## Runs cbDo when it gets here in the list (to hand something over, take a step, ...).
 func then(cbDo: Callable) -> Walker:
 	_arrTodo.append({"do": "call", "call": cbDo, "tag": ""})

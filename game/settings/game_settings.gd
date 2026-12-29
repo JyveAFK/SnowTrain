@@ -139,7 +139,7 @@ static var dicVolume: Dictionary = {"Master": 0.9, "Music": 0.6}
 static var intMusicInstrument: int = -1
 ## Plays the arrival scene at each station call (passengers off and on, the guard's whistle).
 static var bolArrivalScene: bool = true
-## The station scene's "Return to driving": once everyone is aboard the view goes back to the train by
+## The station scene's "Return to engine": once everyone is aboard the view goes back to the train by
 ## itself. Off: it stays on the station until the player continues (ArrivalScene).
 static var bolReturnToDriving: bool = false
 ## New journeys are free rides: the whole train from the start, no points or upgrades (Career).

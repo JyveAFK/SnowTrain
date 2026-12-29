@@ -54,8 +54,9 @@ static func carried_size(dicItem: Dictionary) -> float:
 
 # ------------------------------------------------------------------ on the platform
 
-## Puts up what happens on the platform here, if anything.
-func begin(fltMiddle: float) -> void:
+## Puts up what happens on the platform here, if anything. It holds back fltHold seconds, so that the view it comes
+## up in has been there for long enough when it begins.
+func begin(fltMiddle: float, fltHold: float) -> void:
 	var strScene := str(_objRegulars.dicHere.get("scene", ""))
 	var bolRoom := false
 	if (_objRegulars.dicHere.get("chapter", {}) as Dictionary).has("beats"):
@@ -64,7 +65,11 @@ func begin(fltMiddle: float) -> void:
 		bolRoom = objPlayer.play(_objRegulars.dicHere.chapter, fltMiddle, _over.bind(strScene))
 		strScene = strScene if bolRoom else "%s: %s" % [_objRegulars.dicHere.story, strScene]
 	else:
+		var arrBefore := _objCrowd.get_walkers().duplicate()
 		bolRoom = _begin_first(strScene, fltMiddle)
+		for objWho: Walker in _objCrowd.get_walkers():
+			if not arrBefore.has(objWho):
+				objWho.hold_back(fltHold)
 	if strScene == "":
 		return
 	if bolRoom:

@@ -16,6 +16,8 @@ extends SceneTree
 ## town (the whole station from above, across the line) or
 ## crossing (from beside the nearest bridge or level crossing, looking at where the two
 ## tracks meet), windows (close beside the first carriages) or bridge (from above the end of the nearest one's deck, looking along it).
+## tail (from behind the last vehicle) and funnel (close to the chimney) are for the lamps at night; "--power=1" has the
+## engine work (0 to 1) and "--reverse" the train facing the other way.
 ## "--people=N" puts N people in the carriages, seen through the windows at night.
 
 var arrTrainShots: Array = [
@@ -34,6 +36,8 @@ var arrShots: Array = [
 
 var _fltHour := -1.0
 var _intPeople := 0
+var _fltPower := 0.0
+var _bolReverse := false
 
 
 func _init() -> void:
@@ -61,6 +65,10 @@ func _run() -> void:
 			_fltHour = float(strArg.trim_prefix("--hour="))
 		if strArg.begins_with("--people="):
 			_intPeople = int(strArg.trim_prefix("--people="))
+		if strArg.begins_with("--power="):
+			_fltPower = float(strArg.trim_prefix("--power="))
+		if strArg == "--reverse":
+			_bolReverse = true
 		if strArg.begins_with("--weather="):
 			fltWeather = float(strArg.trim_prefix("--weather="))
 		if strArg.begins_with("--career="):
@@ -169,6 +177,9 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 		nodTrain.place_at(-1, fltAt)
 		nodTrain.objDrive.fltSpeed = 0.0
 		nodTrain.objDrive.fltLever = 0.0
+		nodTrain.objDrive.fltPowerNow = _fltPower
+		if _bolReverse and nodTrain.get_direction() > 0:
+			nodTrain.change_direction()
 		nodRailway.fltFocus = fltAt
 		var strView: String = arrShot[2]
 		camChase.make_current()
@@ -190,6 +201,12 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 				"front":
 					camFly.global_position = vc3Train + vc3Flat * 32.0 - vc3Side * 14.0 + Vector3.UP * 6.0
 					camFly.look_at(vc3Train - vc3Flat * 15.0 + Vector3.UP * 2.0)
+				"tail":
+					camFly.global_position = vc3Train - vc3Flat * (nodTrain.get_train_length() + 13.0) + vc3Side * 4.5 + Vector3.UP * 3.4
+					camFly.look_at(vc3Train - vc3Flat * nodTrain.get_train_length() + Vector3.UP * 1.6)
+				"funnel":
+					camFly.global_position = vc3Train + vc3Flat * 3.0 + vc3Side * 4.0 + Vector3.UP * 5.6
+					camFly.look_at(vc3Train - vc3Flat * 1.8 + Vector3.UP * 4.2)
 				"above":
 					camFly.global_position = vc3Train - vc3Flat * 500.0 + vc3Side * 250.0 + Vector3.UP * 420.0
 					camFly.look_at(vc3Train + vc3Flat * 600.0)
