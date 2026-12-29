@@ -19,6 +19,8 @@ extends RefCounted
 
 ## Metres from the platform end to the stop board (where the front of the train stops).
 const FLT_STOP_MARGIN := 8.0
+## How far (m) an end of the train may be out past the platform and still be beside it.
+const FLT_SLACK := 3.0
 ## Share of stations (after the first) that are big ones.
 const FLT_BIG_SHARE := 0.15
 
@@ -64,8 +66,16 @@ func get_middle() -> float:
 
 ## True when the whole train (from fltBack to fltFront along the line) is beside the platform,
 ## with a little slack at either end.
-func holds(fltBack: float, fltFront: float, fltSlack: float = 3.0) -> bool:
-	return fltBack >= fltStart - fltSlack and fltFront <= fltEnd + fltSlack
+func holds(fltBack: float, fltFront: float) -> bool:
+	return overhang(fltBack, fltFront) == 0
+
+
+## Whole metres that end of the train is out past the platform and its slack: above 0 past the far end
+## (fltEnd), below 0 before the near one. Less than a metre is 0, and a good stop.
+func overhang(fltBack: float, fltFront: float) -> int:
+	var intFar := floori(fltFront - (fltEnd + FLT_SLACK))
+	var intNear := floori((fltStart - FLT_SLACK) - fltBack)
+	return intFar if intFar > 0 else -maxi(intNear, 0)
 
 
 ## "short", "normal" or "long" (the platform).

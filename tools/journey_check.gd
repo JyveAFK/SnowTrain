@@ -89,9 +89,14 @@ func _run() -> void:
 	await _move_to(nodMain, objNext.fltEnd + 15.0)
 	strPanel = "\n".join(nodPanel.describe())
 	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING and strPanel.contains("past the platform"), "loco past the platform: a hint, no call")
+	var arrOut := nodMain.nodTrain.get_track_span()
+	var fltToSlack: float = objNext.fltEnd + 15.0 - (float(arrOut[2]) - (objNext.fltEnd + RailStation.FLT_SLACK)) # The loco's end right at the slack.
+	await _move_to(nodMain, fltToSlack + 1.5)
+	strPanel = "\n".join(nodPanel.describe())
+	_expect(nodMain.nodJourney.enmPhase == Journey.Phase.TRAVELLING and strPanel.contains("1 m past the platform"), "1.5 m too far: 1 m past, no call")
 	var intForNext := nodMain.nodJourney.passengers_for(1)
 	var intDelivered := nodMain.nodJourney.intDeliveredPassengers
-	await _move_to(nodMain, objNext.stop_at(1) + 2.0)
+	await _move_to(nodMain, fltToSlack + 0.8) # Less than a metre too far: a good stop.
 	await _wait_ready(nodMain.nodJourney)
 	_expect(nodMain.nodJourney.objHere == objNext and nodMain.nodJourney.enmPhase == Journey.Phase.READY, "called at %s" % objNext.strName)
 	_expect(nodMain.nodJourney.intDeliveredPassengers == intDelivered + intForNext and nodMain.nodJourney.passengers_for(1) == 0, "%d passengers for there got off" % intForNext)

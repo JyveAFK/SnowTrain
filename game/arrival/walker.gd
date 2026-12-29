@@ -226,6 +226,7 @@ func show_icon(strIcon: String, fltSeconds: float) -> void:
 	_sprIcon.texture = texIcon
 	_sprIcon.pixel_size = FLT_ICON / float(texIcon.get_width())
 	_sprIcon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sprIcon.render_priority = 1 # After the glow of lit carriage windows, or it shines through.
 	_sprIcon.position = Vector3.UP * (fltTall + 0.38)
 	_sprIcon.scale = Vector3.ONE * 0.05
 	add_child(_sprIcon)

@@ -1090,11 +1090,13 @@ func _blow_whistle() -> void:
 		return
 	_objGuard.act("whistle", fltWhistleTime)
 	var lblWhistle := Label3D.new()
-	lblWhistle.text = "♪ Peeep!"
+	lblWhistle.text = "Peeep!" # (No ♪: a browser has no font for it.)
 	lblWhistle.font_size = 48
 	lblWhistle.pixel_size = 0.005
 	lblWhistle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lblWhistle.outline_size = 10
+	lblWhistle.outline_render_priority = 1 # Both after the glow of lit carriage windows, or it shines through them.
+	lblWhistle.render_priority = 2
 	lblWhistle.modulate = Color(1.0, 0.95, 0.7)
 	lblWhistle.position = Vector3(0.0, 2.3, 0.0)
 	_objGuard.add_child(lblWhistle)
