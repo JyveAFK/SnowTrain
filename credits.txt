@@ -1,0 +1,24 @@
+# What the About screen on the title screen shows, above Godot's own notices.
+#
+# Bringing in a model, sound, font or picture made by someone else? Add it here, for example:
+#
+#   Steam Engine by Ann Author
+#   Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+#   From: https://example.com/steam-engine
+#   Changed: smaller, new colours
+#
+# A line in [square brackets] is a heading. A line starting with # is a note and is not shown.
+# Everything else is shown as it is, empty lines too. If a licence asks for its whole text to
+# come with the game, paste the text in under the item.
+
+[SnowTrain]
+Made by JyveAFK.
+
+[Addons]
+NoisyTerrain by JyveAFK: the ground, trees and clouds.
+ModelOverride by JyveAFK: swapping in models.
+
+[Pictures]
+The Godot Engine logo on the opening picture, copyright (c) 2017 Andrea Calabró.
+Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changed: drawn in white, with a heart and a cross beside it.

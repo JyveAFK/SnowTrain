@@ -736,6 +736,14 @@ crowded platform someone still has to push through (once in about 70 scenes in t
 
 Checks: `little_scenes_check` (new), `arrival_check`.
 
+## Done (About screen, 29 Dec 2026)
+
+- About on the title screen (not the pause menu): `AboutMenu` shows `credits.txt`, then the licence, copyright and
+  licence texts `Engine` supplies for itself. Anything brought in from someone else gets its lines in `credits.txt`.
+- `.txt` files are left out of exports, so `addons/credits_export` adds it (as ModelOverride does its `.cfg`).
+
+Checks: `title_check` (new part), `title_shots -- --about`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

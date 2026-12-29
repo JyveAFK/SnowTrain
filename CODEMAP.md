@@ -49,7 +49,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `snow_mountain_settings.gd` (values in `mountains.tres`): valleys, peaks, ponds, thaws, the lake of a lake line. `snowy_tree.gd` (saved as `snowy_tree.tres`): the conifer, and its look without snow for the other seasons.
 - `settings/`: `game_settings.gd` (seed, mountain types, times of day, options, audio buses; `user://settings.cfg`), `save_game.gd` (`user://journey.cfg`). Both static, no autoloads.
 - `title/title_scene.gd`: the title view, with its own small ground, trees and track.
-- `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
+- `ui/`: `title_menu.gd` (also the pause menu), `options_menu.gd`, `about_menu.gd` (credits from `credits.txt`, then Godot's licences from the engine), `score_card.gd`, `loading_screen.gd`, `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
 - `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, stacked above the reverser by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
 - `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
 
@@ -77,6 +77,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied unchanged from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there.
 - `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
 - **Exports:** `addons/model_override/export_files.gd` puts `model_placeholders.cfg` into every exported game (web too); without it everything made with `ModelOverride.instantiate()` is missing there.
+- `credits.txt`: what the About screen says about us and anything from someone else; `addons/credits_export/plugin.gd` puts it into every export.
 - `tools/*_check.gd` and `check_scripts.gd`: headless checks, one per area. `route_map.gd`, `station_stats.gd`: planner output. `screenshot.gd`, `title_shots.gd`: pictures (need a display).
 
 ## Where to start for common jobs
@@ -104,6 +105,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |
 | The version on the title screen | `config/version` in `project.godot` (Jyve sets it by hand), `title_menu.gd` | `title_shots` |
+| A credit or licence for something brought in | `credits.txt` (it says how) | `title_check` |
 | Use your own model | `model_placeholders.cfg`, the matching `tools/build_*.gd` header | `train_model_check` (train) |
 | Fields | `farmland.gd` (`DIC_PALETTES`), `snow_terrain.gdshader` | `scenery_check`, `screenshot` |
 | Seasonal parcels, decorations | `season_props.gd` (`DIC_CARGO`, `DIC_DECOR`), `career.gd` (`DIC_CARGO_VALUE`), `folk.gd` (`DIC_WHY`), `tools/build_decor.gd` | `season_check` |
