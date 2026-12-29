@@ -10,6 +10,12 @@ extends CanvasLayer
 ## Drop it in: a CanvasLayer in the main scene with this script; point `nodTerrain`,
 ## `nodRailway` and `nodTrain` at the scene's own nodes. Untick `bolShow` to skip it.
 
+## The world is there and this is on its way out.
+signal finished
+
+## The room the title menu takes on the left.
+const FLT_MENU := 648.0
+
 ## Show the loading screen at all.
 @export var bolShow: bool = true
 @export var texImage: Texture2D = preload("res://LuvDGodot.png")
@@ -33,8 +39,17 @@ extends CanvasLayer
 ## Fade-out time (s).
 @export var fltFade: float = 0.6
 
+## Only the picture, to the right, and no line of words (the title menu is on the left and says it).
+var bolQuiet := false:
+	set(bolNew):
+		bolQuiet = bolNew
+		if _lblStage != null:
+			_lblStage.visible = not bolNew
+			_trcImage.offset_left = FLT_MENU if bolNew else 0.0
+
 var _ctlRoot: Control
 var _lblStage: Label
+var _trcImage: TextureRect
 var _intStartMsec := 0
 var _fltShown := 0.0
 var _fltNextCheck := 0.0
@@ -65,6 +80,8 @@ func _ready() -> void:
 	trcImage.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	trcImage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	trcImage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trcImage.offset_left = FLT_MENU if bolQuiet else 0.0
+	_trcImage = trcImage
 	_ctlRoot.add_child(trcImage)
 	_lblStage = Ui.text("", 22)
 	_lblStage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -79,7 +96,8 @@ func _ready() -> void:
 		nodTerrain.progress.connect(func(intDone: int, intTotal: int) -> void:
 			_intDone = intDone
 			_intTotal = intTotal)
-	_lblStage.text = _stage()
+	_lblStage.visible = not bolQuiet
+	_lblStage.text = get_stage()
 
 
 func _process(_fltDelta: float) -> void:
@@ -87,7 +105,7 @@ func _process(_fltDelta: float) -> void:
 		return
 	# Wall-clock time: frames can be long while the world builds.
 	_fltShown = float(Time.get_ticks_msec() - _intStartMsec) / 1000.0
-	_lblStage.text = _stage()
+	_lblStage.text = get_stage()
 	if _fltShown < _fltNextCheck:
 		return
 	_fltNextCheck = _fltShown + 0.25 # is_ready_around walks every cell, so not every frame.
@@ -113,6 +131,7 @@ func hide_now() -> void:
 	_bolHiding = true
 	if nodTerrain != null:
 		nodTerrain.hurry = false
+	finished.emit()
 	print("[SnowTrain] loaded in %.1f s" % _fltShown)
 	var twnFade := create_tween()
 	twnFade.tween_property(_ctlRoot, "modulate:a", 0.0, fltFade)
@@ -120,7 +139,7 @@ func hide_now() -> void:
 
 
 ## The line under the picture: what is being built and how far along it is.
-func _stage() -> String:
+func get_stage() -> String:
 	if nodRailway != null and nodRailway.is_planning_start():
 		return "Laying the line…   %.0f of %.0f km" % [nodRailway.fltStartPlanned / 1000.0,
 			maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]

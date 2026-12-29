@@ -72,7 +72,7 @@ func _run() -> void:
 
 
 func _forget() -> void:
-	for strPath: String in [SaveGame.strPath, Career.strPath]:
+	for strPath: String in [SaveGame.path(false), SaveGame.path(true), Career.strPath]:
 		if FileAccess.file_exists(strPath):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(strPath))
 	Career._strLoaded = ""

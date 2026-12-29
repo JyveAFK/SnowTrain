@@ -10,11 +10,13 @@ extends Control
 ## `closed`), without it the upgrades (the main scene after ArrivalScene.journey_completed, and
 ## the title screen when the game was closed there, Career.bolChoosing; listen for `set_off`).
 
-## Back to where it was opened from (the score only).
+## Back to where it was opened from (the score, and the upgrades with bolCanLeave).
 signal closed
 ## Start the next journey (the seed and mountains are in GameSettings).
 signal set_off
 
+## The upgrades: there is a way back to the title screen (`closed`), to choose later.
+var bolCanLeave := false
 ## The ride's journey for the score, or null for the upgrades.
 var nodJourney: Journey
 
@@ -99,6 +101,8 @@ func _show_upgrades() -> void:
 		Career.set_off()
 		set_off.emit(), 56.0)
 	vbxCard.add_child(btnGo)
+	if bolCanLeave:
+		vbxCard.add_child(Ui.button("Title screen", func() -> void: closed.emit(), 42.0))
 	_focus.call_deferred(btnGo)
 
 
@@ -154,7 +158,7 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 			or (evtInput as InputEventKey).keycode != KEY_ESCAPE:
 		return
 	get_viewport().set_input_as_handled()
-	if nodJourney != null:
+	if nodJourney != null or bolCanLeave:
 		closed.emit()
 
 

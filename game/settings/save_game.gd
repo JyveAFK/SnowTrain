@@ -6,6 +6,9 @@ extends RefCounted
 ## station has been called at. Written each time the train finishes calling at a station
 ## (and when a new journey starts), so the game carries on from the last station.
 ##
+## A career journey and a free ride are kept side by side, each in a file of its own (path()):
+## starting one never touches the other. Which one is in hand is GameSettings.bolFreeRide.
+##
 ## Drop it in: nothing to add; the Journey node writes it, the title screen and the main
 ## scene read it. Static, no autoload.
 
@@ -14,7 +17,7 @@ const STR_PLAYERS := "user://journey.cfg"
 ## Added to a file's name while a new one is written beside it (save_file()).
 const STR_NEW := ".new"
 
-## Where the journey is kept (the checks in tools/ point it at a file of their own).
+## Where the career's journey is kept, the free ride's beside it (the checks in tools/ point it at a file of their own).
 static var strPath: String = STR_PLAYERS
 
 ## Off: nothing is written (the headless tools turn it off so they never touch your journey).
@@ -26,8 +29,32 @@ static func is_players_own() -> bool:
 	return strPath == STR_PLAYERS
 
 
-static func exists() -> bool:
-	return FileAccess.file_exists(strPath) or FileAccess.file_exists(strPath + STR_NEW)
+## The file of the career's journey, or of the free ride.
+static func path(bolFree: bool = GameSettings.bolFreeRide) -> String:
+	return strPath.get_basename() + "_free.cfg" if bolFree else strPath
+
+
+static func exists(bolFree: bool = GameSettings.bolFreeRide) -> bool:
+	return FileAccess.file_exists(path(bolFree)) or FileAccess.file_exists(path(bolFree) + STR_NEW)
+
+
+## Before the two had a file each, a free ride (one without a career) was kept in the career's: moves
+## it, with its regulars' stories copied, to the free ride's. Safe to call again.
+static func part_free_ride() -> void:
+	if not bolEnabled or not exists(false) or exists(true):
+		return
+	var dicOld := read(false)
+	if dicOld.is_empty() or not (dicOld.get("career", {}) as Dictionary).is_empty():
+		return
+	for strOld: String in [strPath, strPath + STR_NEW]:
+		if FileAccess.file_exists(strOld):
+			var intErr := DirAccess.rename_absolute(ProjectSettings.globalize_path(strOld), ProjectSettings.globalize_path(strOld.replace(strPath, path(true))))
+			if intErr != OK:
+				push_warning("SaveGame: could not move %s (%s)" % [strOld, error_string(intErr)])
+				return
+	GameSettings.bolFreeRide = true
+	GameSettings.save_settings()
+	print("[SaveGame] the free ride has a save of its own now")
 
 
 ## The saved journey, or an empty dictionary when there is none (or it can't be read).
@@ -35,9 +62,9 @@ static func exists() -> bool:
 ## (Array of {to, kind}), delivered_passengers, delivered_parcels, visits ({index: count}),
 ## missed, regulars (Regulars.get_save()), points and career (Career.snapshot(); {} or missing: a free ride), line (Railway.get_line(): the planner's choices, so Continue lays the line fast),
 ## saved_at (text).
-static func read() -> Dictionary:
+static func read(bolFree: bool = GameSettings.bolFreeRide) -> Dictionary:
 	var cfgFile := ConfigFile.new()
-	if not load_file(cfgFile, strPath):
+	if not load_file(cfgFile, path(bolFree)):
 		return {}
 	if int(cfgFile.get_value("journey", "version", 0)) != INT_VERSION:
 		return {}
@@ -50,15 +77,15 @@ static func read() -> Dictionary:
 
 
 ## Forgets the saved journey (its career finished it).
-static func clear() -> void:
+static func clear(bolFree: bool = GameSettings.bolFreeRide) -> void:
 	if not bolEnabled:
 		return
-	for strOld: String in [strPath, strPath + STR_NEW]:
+	for strOld: String in [path(bolFree), path(bolFree) + STR_NEW]:
 		if FileAccess.file_exists(strOld):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(strOld))
 
 
-static func write(dicJourney: Dictionary) -> void:
+static func write(dicJourney: Dictionary, bolFree: bool = GameSettings.bolFreeRide) -> void:
 	if not bolEnabled:
 		return
 	var cfgFile := ConfigFile.new()
@@ -66,9 +93,9 @@ static func write(dicJourney: Dictionary) -> void:
 	for strKey: String in dicJourney:
 		cfgFile.set_value("journey", strKey, dicJourney[strKey])
 	cfgFile.set_value("journey", "saved_at", Time.get_datetime_string_from_system(false, true))
-	var intErr := save_file(cfgFile, strPath)
+	var intErr := save_file(cfgFile, path(bolFree))
 	if intErr != OK:
-		push_warning("SaveGame: could not save %s (%s)" % [strPath, error_string(intErr)])
+		push_warning("SaveGame: could not save %s (%s)" % [path(bolFree), error_string(intErr)])
 
 
 ## Saves a file so that a crash part way never loses the last one: written beside it first,

@@ -4,7 +4,8 @@ extends SceneTree
 ## mountains and time are GameSettings indexes; work (0 to 1) is how hard the loco works
 ## (the smoke), seconds how long to let the smoke build up. --seed=N sets the seed;
 ## --season=N the season (0 winter to 3 autumn);
-## --options shoots the options card, --about the About card. Does not save the settings.
+## --options shoots the options card, --about the About card, --new the New journey card. For the title
+## over a saved ride see title_ride_check.gd --shots. Does not save the settings.
 
 var arrShots: Array = [
 	["title", 1, 1, 0.08, 6.0],
@@ -27,6 +28,7 @@ func _run() -> void:
 	var arrCustom: Array = []
 	var bolOptions := false
 	var bolAbout := false
+	var bolNew := false
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--out="):
 			strOut = strArg.trim_prefix("--out=")
@@ -36,6 +38,8 @@ func _run() -> void:
 			GameSettings.enmSeason = Seasons.to_season(int(strArg.trim_prefix("--season=")))
 		if strArg == "--options":
 			bolOptions = true
+		if strArg == "--new":
+			bolNew = true
 		if strArg == "--about":
 			bolAbout = true
 		if strArg.begins_with("--shot="):
@@ -80,4 +84,10 @@ func _run() -> void:
 			await process_frame
 		root.get_texture().get_image().save_png("%s/about.png" % strOut)
 		print("[title_shots] about -> %s" % ProjectSettings.globalize_path("%s/about.png" % strOut))
+	if bolNew:
+		nodTitle._show_new(true)
+		for intI: int in 4:
+			await process_frame
+		root.get_texture().get_image().save_png("%s/new_journey.png" % strOut)
+		print("[title_shots] New journey -> %s" % ProjectSettings.globalize_path("%s/new_journey.png" % strOut))
 	quit()

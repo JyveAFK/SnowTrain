@@ -1,12 +1,14 @@
 class_name TitleScene
 extends Node3D
-## The title screen: the little train standing at the first station, a wisp of steam
-## from its chimney, the camera slowly circling it, and the title menu on the left.
+## The title screen for a new journey (TitleStart: with one saved the title is over the real ride
+## instead): the little train standing at the first station, a wisp of steam from its chimney, the
+## camera slowly circling it, and the title menu or the New journey card (NewJourneyMenu) on the left.
 ## The view is the real place for the chosen seed and type of mountains: the same world
 ## settings and route planner as the ride (GameSettings, RailRoute), so the line, the
 ## ground round the train and the mountains behind change as you change the choices
 ## (rebuilt on a worker thread a moment after you stop changing them). The time of day
-## eases the sun and sky across. All aboard saves the choices and loads the main scene.
+## eases the sun and sky across; another season builds the scene again. All aboard saves the
+## choices and loads the main scene. After a completed journey the upgrades come first (CareerPages).
 ## The seed's tune plays (RideMusic, a little hushed behind the menu; a new seed, a new
 ## tune) and carries on into the ride without starting again.
 ##
@@ -20,9 +22,13 @@ extends Node3D
 ## drawn with the game's snow shader; trees are scattered within `fltTreeRadius`.
 
 const INT_PEOPLE := 5 # In each carriage, seen through the windows at night.
-const STR_MAIN_SCENE := "res://game/main.tscn"
 ## Buildings are put up within this distance of the train (m).
 const FLT_BUILDINGS := 2500.0
+
+## Open on the New journey card (TitleStart.new_journey(); cleared when used).
+static var bolPickNew := false
+## The title this came from was over the free ride (Back goes there again).
+static var bolCameFree := false
 
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
@@ -67,6 +73,8 @@ const FLT_BUILDINGS := 2500.0
 @export var vc2TreeHeight: Vector2 = Vector2(9.0, 17.0)
 
 var _nodTitle: TitleMenu
+var _nodNew: NewJourneyMenu
+var _nodLayer: CanvasLayer
 var _mshGround: MeshInstance3D
 var _mshTrack: MeshInstance3D
 var _arrTreeNodes: Array[MultiMeshInstance3D] = [] # One for each Undergrowth.Kind.
@@ -97,12 +105,11 @@ var _twnTime: Tween
 var _bolLeaving := false
 
 
-## The season is the saved journey's, or the one a new journey would set off in.
+## The season is the one a new journey would set off in.
 func _enter_tree() -> void:
 	GameSettings.setup()
 	if SaveGame.bolEnabled: # (The tools set the season themselves.)
-		var dicSave := SaveGame.read()
-		GameSettings.enmSeason = GameSettings.next_season() if dicSave.is_empty() else GameSettings.season_of(dicSave)
+		GameSettings.enmSeason = GameSettings.next_season()
 	Seasons.watch_models(get_tree())
 
 
@@ -139,22 +146,76 @@ func _ready() -> void:
 	_nodBuildings = Buildings.new()
 	_nodBuildings.name = "Buildings"
 	add_child(_nodBuildings)
-	var nodLayer := CanvasLayer.new()
-	add_child(nodLayer)
+	_make_menus()
+	_apply_time_of_day(true)
+	_start_build()
+
+
+func _make_menus() -> void:
+	_nodLayer = CanvasLayer.new()
+	add_child(_nodLayer)
 	_nodTitle = TitleMenu.new()
 	_nodTitle.name = "TitleMenu"
-	nodLayer.add_child(_nodTitle)
+	_nodLayer.add_child(_nodTitle)
 	_nodTitle.drive_pressed.connect(_on_drive)
-	_nodTitle.continue_pressed.connect(_on_drive)
-	_nodTitle.ride_changed.connect(func() -> void:
+	_nodTitle.continue_pressed.connect(func() -> void:
+		GameSettings.bolContinue = true
+		_on_drive())
+	_nodTitle.other_pressed.connect(func() -> void:
+		GameSettings.bolFreeRide = not GameSettings.bolFreeRide
+		if TitleStart.is_choosing():
+			_open_upgrades()
+			return
+		GameSettings.bolContinue = true
+		_on_drive())
+	_nodTitle.upgrades_pressed.connect(_open_upgrades)
+	_nodTitle.new_pressed.connect(func() -> void: _show_new(true))
+	_nodNew = NewJourneyMenu.new()
+	_nodNew.name = "NewJourney"
+	_nodNew.theme = Ui.theme()
+	_nodNew.visible = bolPickNew
+	_nodLayer.add_child(_nodNew)
+	_nodNew.set_off.connect(func() -> void:
+		if TitleStart.is_choosing():
+			_open_upgrades()
+		else:
+			_on_drive())
+	_nodNew.closed.connect(_leave_new)
+	_nodNew.ride_changed.connect(func() -> void:
 		_make_train()
 		if _objRoute != null:
 			_place_train())
-	Career.setup()
-	if Career.bolEnabled and Career.bolChoosing:
-		_back_to_upgrades(nodLayer)
-	_apply_time_of_day(true)
-	_start_build()
+	_nodNew.season_changed.connect(func() -> void:
+		bolPickNew = true
+		if nodMusic != null:
+			nodMusic.carry()
+		get_tree().reload_current_scene())
+	_nodTitle.visible = not bolPickNew
+	if not bolPickNew and TitleStart.is_choosing():
+		_open_upgrades()
+	bolPickNew = false
+
+
+func _show_new(bolShow: bool) -> void:
+	_nodTitle.visible = not bolShow
+	_nodNew.visible = bolShow
+	if not bolShow:
+		_nodTitle.refresh()
+		_nodTitle._btnMain.grab_focus()
+
+
+## Back from the New journey card: to the title over the saved ride, or with none the menu here,
+## which then shows what was picked.
+func _leave_new() -> void:
+	var bolPicked := GameSettings.bolFreeRide
+	GameSettings.bolFreeRide = bolCameFree
+	if not TitleStart.has_save() and not TitleStart.has_save(not bolCameFree):
+		GameSettings.bolFreeRide = bolPicked
+		_show_new(false)
+		return
+	if nodMusic != null:
+		nodMusic.carry()
+	TitleStart.go(get_tree())
 
 
 ## The train standing at the start: the career's, or the whole one for a free ride.
@@ -175,14 +236,18 @@ func _make_train() -> void:
 		nodSmoke.fltWorkWithoutTrain = fltSmokeWork
 
 
-## The game was closed at the upgrades of a completed journey: back to them, in place of the menu.
-func _back_to_upgrades(nodLayer: CanvasLayer) -> void:
+## The upgrades of a completed journey (the game was closed there), in place of the menu.
+func _open_upgrades() -> void:
 	_nodTitle.visible = false
+	_nodNew.visible = false
 	var nodPages := CareerPages.new()
-	nodLayer.add_child(nodPages)
+	nodPages.bolCanLeave = true
+	_nodLayer.add_child(nodPages)
+	nodPages.closed.connect(func() -> void:
+		nodPages.queue_free()
+		_show_new(false))
 	nodPages.set_off.connect(func() -> void:
 		nodPages.queue_free()
-		GameSettings.bolContinue = false
 		_on_drive())
 
 
@@ -435,14 +500,8 @@ func _place_camera() -> void:
 	if camTitle == null:
 		return
 	var fltA := TAU * _fltTime / fltOrbitTime + atan2(_vc3Along.x, _vc3Along.z) + 2.2
-	var vc3Eye := _vc3Focus + Vector3(sin(fltA), 0.0, cos(fltA)) * fltOrbitDistance
-	vc3Eye.y = _vc3Focus.y + fltOrbitHeight + sin(_fltTime * 0.15) * 1.5
-	if _resWorld != null:
-		vc3Eye.y = maxf(vc3Eye.y, _resWorld.height(vc3Eye.x + _vc2Centre.x, vc3Eye.z + _vc2Centre.y) + 2.0)
-	camTitle.position = vc3Eye
-	var vc3To := (_vc3Focus - vc3Eye).normalized()
-	var vc3Right := vc3To.cross(Vector3.UP).normalized()
-	camTitle.look_at(_vc3Focus + Vector3.UP * 5.0 - vc3Right * fltOrbitDistance * 0.38, Vector3.UP)
+	TitleCamera.place(camTitle, _vc3Focus, fltA, fltOrbitDistance, fltOrbitHeight + sin(_fltTime * 0.15) * 1.5, func(vc3At: Vector3) -> float:
+		return _resWorld.height(vc3At.x + _vc2Centre.x, vc3At.z + _vc2Centre.y) if _resWorld != null else -INF)
 
 
 func _apply_time_of_day(bolAtOnce: bool) -> void:
@@ -492,7 +551,9 @@ func _make_ground_material() -> ShaderMaterial:
 ## mountains being built).
 func _on_drive() -> void:
 	_bolLeaving = true
+	GameSettings.save_settings()
 	_nodTitle.hide()
+	_nodNew.hide()
 	var nodLayer := CanvasLayer.new()
 	nodLayer.layer = 10
 	add_child(nodLayer)
@@ -515,4 +576,4 @@ func _on_drive() -> void:
 		_intTask = -1
 	if nodMusic != null:
 		nodMusic.carry() # The tune plays on into the ride.
-	get_tree().change_scene_to_file(STR_MAIN_SCENE)
+	get_tree().change_scene_to_file(TitleStart.STR_RIDE)
