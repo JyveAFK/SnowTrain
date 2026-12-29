@@ -115,6 +115,8 @@ func _ready() -> void:
 	PassengerLook.fltShortest = fltShortest
 	PassengerLook.fltTallest = fltTallest
 	PassengerLook.load_models()
+	if nodTrain != null:
+		changed.connect(func() -> void: nodTrain.show_people(arrPassengers.size()))
 	if nodRailway != null:
 		nodRailway.station_shown.connect(_on_station_shown)
 		nodRailway.sides_changed.connect(_on_sides_changed)

@@ -53,7 +53,7 @@ func _run() -> void:
 		if nodModel != null:
 			nodModel.free()
 	GameSettings.setup()
-	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene, "season": GameSettings.intLastSeason, "time": GameSettings.intTimeOfDay}
+	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene, "return": GameSettings.bolReturnToDriving, "season": GameSettings.intLastSeason, "time": GameSettings.intTimeOfDay}
 	SaveGame.strPath = STR_TEST_PATH
 	Career.bolEnabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
@@ -62,6 +62,7 @@ func _run() -> void:
 	GameSettings.intTimeOfDay = 1
 	GameSettings.bolContinue = false
 	GameSettings.bolArrivalScene = true
+	GameSettings.bolReturnToDriving = true # The scenes end by themselves.
 	GameSettings.intLastSeason = posmod(intSeason - 1, Seasons.ARR_NAMES.size()) # (A new journey moves it on by one.)
 	_nodMain = load("res://game/main.tscn").instantiate()
 	var nodGround: NoiseTerrain = _nodMain.get_node("NoiseTerrain")
@@ -116,6 +117,7 @@ func _run() -> void:
 	GameSettings.intWorldSeed = dicSettings.seed
 	GameSettings.intMountainType = dicSettings.type
 	GameSettings.bolArrivalScene = dicSettings.arrival
+	GameSettings.bolReturnToDriving = bool(dicSettings["return"])
 	GameSettings.intLastSeason = dicSettings.season
 	GameSettings.intTimeOfDay = dicSettings.time
 	print("[regulars_check] %s" % ("all passed" if _intFailed == 0 else "%d FAILED" % _intFailed))

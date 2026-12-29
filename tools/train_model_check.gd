@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks the train's ModelOverride hookup without the editor: the loco and carriage with
 ## their placeholders, then with a stand-in "own model" (made here, in a temporary folder)
 ## for train/engine. Checks wheels, smoke on the SmokeMarker, length from the coupling
-## markers, the roll animation and the train length. Your own models settings are put back
+## markers, the roll animation, the lit windows and the train length. Your own models settings are put back
 ## afterwards. Exits with code 1 if anything is wrong.
 ## godot --headless --path . -s tools/train_model_check.gd
 
@@ -33,6 +33,27 @@ func _run() -> void:
 	nodLoco.roll(1.0)
 	var nodWheel: Node3D = nodLoco.get("_arrWheels")[0]
 	_check(not nodWheel.basis.is_equal_approx(Basis.IDENTITY), "placeholder wheels turn")
+	_check(nodLoco.nodWindows == null and nodCarriage.nodWindows != null, "the carriage has windows to light")
+	var nodGlass := nodCarriage.find_child("Windows", true, false) as MeshInstance3D
+	var fltWasLights := GameSettings.fltNightLights
+	GameSettings.fltNightLights = 1.0
+	nodCarriage.show_people(30)
+	await process_frame
+	await process_frame
+	_check(nodGlass.material_overlay != null and nodCarriage.nodWindows._lgtInside.visible, "lit at night")
+	_check(nodCarriage.nodWindows.get_people() == CarriageWindows.INT_MOST, "%d people of 30 shown" % nodCarriage.nodWindows.get_people())
+	nodCarriage.show_people(3)
+	for intI: int in 600: # They move about and stay inside.
+		nodCarriage.nodWindows._move_people(0.1)
+	var bolInside := true
+	for objWho: CarriageWindows.Rider in nodCarriage.nodWindows._arrRiders:
+		bolInside = bolInside and absf(objWho.vc3At.x) < 1.2 and absf(objWho.vc3At.z) < 5.8
+	_check(nodCarriage.nodWindows.get_people() == 3 and bolInside, "3 left, all inside after a minute of moving about")
+	GameSettings.fltNightLights = 0.0
+	await process_frame
+	await process_frame
+	_check(nodGlass.material_overlay == null and not nodCarriage.nodWindows._lgtInside.visible, "dark by day")
+	GameSettings.fltNightLights = fltWasLights
 	nodLoco.queue_free()
 	nodCarriage.queue_free()
 
@@ -62,6 +83,7 @@ func _run() -> void:
 	_check(arrWheels.size() == 2, "2 wheels found by name, tyre child not counted (got %d)" % arrWheels.size())
 	var arrRadius: Array[float] = nodLoco.get("_arrWheelRadius")
 	_check(arrRadius.size() == 2 and is_equal_approx(arrRadius[0], 0.9), "wheel radius from its mesh (got %s)" % str(arrRadius))
+	_check(nodLoco.nodWindows != null and nodLoco.nodWindows._aabbGlass.get_center().is_equal_approx(Vector3(0, 3.0, 2.0)), "its own \"Windows...\" mesh is lit")
 	_check(nodLoco.get_marker("CabView") != null, "placeholder CabView kept when the model has none")
 	var aplRoll := nodLoco.get("_aplRoll") as AnimationPlayer
 	_check(aplRoll != null, "roll animation found")
@@ -100,6 +122,12 @@ func _make_test_engine() -> void:
 	nodBody.mesh = mshBox
 	nodBody.position = Vector3(0, 2.0, 0)
 	nodRoot.add_child(nodBody)
+	var nodGlass := MeshInstance3D.new()
+	nodGlass.name = "Windows_cab"
+	nodGlass.mesh = mshBox.duplicate() as BoxMesh
+	(nodGlass.mesh as BoxMesh).size = Vector3(2.6, 0.6, 3.0)
+	nodGlass.position = Vector3(0, 3.0, 2.0)
+	nodRoot.add_child(nodGlass)
 	for fltZ: float in [-4.0, 4.0]:
 		var nodWheel := Node3D.new()
 		nodWheel.name = "Wheel_%d" % int(fltZ)

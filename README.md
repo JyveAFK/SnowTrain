@@ -107,9 +107,10 @@ carriage doors, let the others off and get on. The porter carries the parcels fo
 for (they wave), up to three at a time, then loads the waiting parcels. Everyone walks round each other,
 the lamps, the benches and the parcels. The guard blows the whistle ("Peeep!"). The view stays at the
 station until you press **Continue this journey** (or Space or Enter), at any time; then the train
-is yours again. Until the journey can be completed the card says how far there is to go. While the
-driver's mate has the train it carries on by itself 10 seconds after everyone is aboard. On a free ride there
-is no card to press: the camera goes back by itself, and Space, Enter or a click skips the scene.
+is yours again. The driver's mate waits for that too. Tick **Return to driving** on the card and the view goes back to
+the train by itself 4 seconds after everyone is aboard (10 where the journey can be completed), so the mate can carry on
+without you; your choice is remembered. It works the same on a free ride. In a career the card also says how far there
+is to go until the journey can be completed.
 The levers do nothing while it plays. Options > "Station arrival scenes" turns it off (the old quick call
 comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger` (and `station/passenger_1` to `_8`), `people/porter` and
 `people/guard` (placeholders by `tools/build_people.gd`).
@@ -244,9 +245,9 @@ puffs fade out after about a fifth of their life, so the trail doesn't hide the 
 **HUD and buttons:** round buttons in the top corners, each with its key under it until you
 have used it once, so it all works
 with a mouse or a finger (web, mobile): top left **pause** (Esc); top right **HUD**
-(Tab), **camera** (C) and **route map** (M). Tab (or the HUD button) cycles the HUD: both
+(Tab) and **camera** (C). Tab (or the HUD button) cycles the HUD: both
 parts, the lower part only (card, dials, levers), the top part only (route map),
-none, then both again; the keys work whatever shows. The key hints on the
+none, then both again; M hides just the route map. The keys work whatever shows. The key hints on the
 levers and the points box go the same way once used; Options brings them back. The frame rate
 and camera only show with the read-out option ticked (off to begin with). The line being laid
 and the mountains being built go to the output.
@@ -369,6 +370,12 @@ Your own models replace them through ModelOverride: `building/cottage`, `house`,
 `barn`, `shed`, `silo`, `chapel` and `clock_tower` (all `building/...`). Sizes, windows that
 glow and clock hands are described at the top of `tools/build_buildings.gd`.
 
+**Carriage windows** glow at dusk and at night too, with a little light on the snow beside the train. The people aboard
+show as soft shapes behind the glass (up to 12 a carriage), looking round and now and then changing seats
+(`game/carriage_windows.gd`). In your own carriage, name the glass `Windows...` and leave the frames out of it.
+
+![The train at night](docs/carriage_windows.jpg)
+
 ## The choices (`game/settings/game_settings.gd`)
 
 `GameSettings` holds the choices (static values, no autoload) and the tables behind them:
@@ -422,9 +429,9 @@ Every node is its own node in the scene, to adjust in the editor:
 | `HUD/Top/Info` | Read-out (fly camera keys; frame rate and view if the option is on) and the snow line keys (`game/hud.gd`). |
 | `HUD/Lower` | The lower HUD, hidden with Tab: `JourneyPanel` (the card at the bottom: next stop and its platform, stopping help, who's getting on and off, what's aboard, `game/ui/journey_panel.gd`), `Dials`, `Throttle` and `Reverser` (`game/cab/`). |
 | `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
-| `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera, route map. |
+| `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera. |
 | `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
-| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long the driver's mate waits, how long each view stays. Untick `bolEnabled` (or the option) for quick calls. |
+| `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long it waits with Return to driving ticked, how long each view stays. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in above the reverser, stacked up the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |
 | `Loading` | The loading screen: `LuvDGodot.png` on black with what is being built under it, until the train is on the line and the ground round it is drawn; then it fades out (`game/ui/loading_screen.gd`). Untick `bolShow` to skip it. The same picture is the boot splash (Project Settings > Application > Boot Splash, black, at least 1.5 s). |
@@ -533,6 +540,7 @@ The **Crossing** node draws them near the train through ModelOverride: ids `brid
 the ground, never over the lower track), `bridge/abutment` (each end) and
 `crossing/diamond` (boards over a level crossing, along each track). Placeholders by
 `tools/build_crossing.gd`, whose header gives the origin and facing for your own models.
+Both tracks are drawn through every crossing that is, 300 m each way, however far along the line the other one is.
 
 ![A placeholder bridge carrying the line over itself (deep gorges, seed 3, 12.3 km)](docs/bridge_over_line.jpg)
 
@@ -612,6 +620,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
 - `scene_check.gd`: runs the main scene headless with full power for a minute: line planned
   before the ground, train placed and moving, track laid, planning keeps ahead, loco on the rails,
   the train moving on every frame at 144 a second.
+- `crossing_check.gd`: every bridge and level crossing drawn has its track, also when the other line through it is
+  kilometres away along the route (`-- --seed=3 --mountains=3 --km=26`). Run it with `--fixed-fps 60`.
 - `camera_check.gd`: C cycles chase -> front -> rear -> fly -> chase; the chase view swung right
   round the train keeps its distance, looks at the train and keeps every car in view.
 - `junction_check.gd`: counts sidings and passing loops on the route and checks the train's

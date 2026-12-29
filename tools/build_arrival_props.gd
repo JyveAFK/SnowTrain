@@ -66,21 +66,22 @@ func _build_suitcase() -> Node3D:
 func _build_window_seat() -> Node3D:
 	var nodRoot := Node3D.new()
 	nodRoot.name = "WindowSeat"
-	# The opening is 1.7 m by 0.95 m.
+	# The opening is 1.7 m by 0.95 m. The panels end inside the frame, and no two faces that show lie
+	# within a centimetre of each other: this close to the camera they would flicker.
 	for fltX: float in [-1.0, 1.0]:
 		_box(nodRoot, "Wall", Vector3(2.4, 3.0, 0.08), Vector3(fltX * 2.05, 0.0, 0.0), COL_PANEL)
 		_box(nodRoot, "Side", Vector3(0.08, 1.05, 0.14), Vector3(fltX * 0.87, 0.0, 0.02), COL_FRAME)
 		_box(nodRoot, "Curtain", Vector3(0.2, 1.12, 0.05), Vector3(fltX * 0.84, 0.0, 0.1), COL_CURTAIN)
-		_box(nodRoot, "Curtain fold", Vector3(0.05, 1.12, 0.07), Vector3(fltX * 0.79, 0.0, 0.11), COL_CURTAIN.darkened(0.2))
+		_box(nodRoot, "Curtain fold", Vector3(0.05, 1.12, 0.07), Vector3(fltX * 0.79, 0.0, 0.115), COL_CURTAIN.darkened(0.2))
 		_box(nodRoot, "Tie", Vector3(0.22, 0.04, 0.08), Vector3(fltX * 0.84, -0.25, 0.1), COL_BRASS)
-	_box(nodRoot, "Below", Vector3(1.7, 1.03, 0.08), Vector3(0, -0.99, 0), COL_PANEL)
-	_box(nodRoot, "Above", Vector3(1.7, 1.03, 0.08), Vector3(0, 0.99, 0), COL_CREAM)
-	_box(nodRoot, "Sill", Vector3(1.9, 0.05, 0.2), Vector3(0, -0.5, 0.06), COL_FRAME)
+	_box(nodRoot, "Below", Vector3(1.7, 1.015, 0.08), Vector3(0, -0.9975, 0), COL_PANEL)
+	_box(nodRoot, "Above", Vector3(1.7, 1.015, 0.08), Vector3(0, 0.9975, 0), COL_CREAM)
+	_box(nodRoot, "Sill", Vector3(1.9, 0.05, 0.21), Vector3(0, -0.5, 0.055), COL_FRAME)
 	_box(nodRoot, "Top", Vector3(1.9, 0.06, 0.14), Vector3(0, 0.5, 0.02), COL_FRAME)
 	_box(nodRoot, "Rail", Vector3(2.1, 0.03, 0.03), Vector3(0, 0.55, 0.12), COL_BRASS)
 	_box(nodRoot, "Ceiling", Vector3(6.4, 0.08, 2.6), Vector3(0, 1.45, 1.2), COL_CREAM)
 	_box(nodRoot, "Back", Vector3(6.4, 3.0, 0.08), Vector3(0, 0, 2.5), COL_PANEL)
-	_box(nodRoot, "Table", Vector3(0.62, 0.04, 0.42), Vector3(0.5, -0.46, 0.3), COL_FRAME)
+	_box(nodRoot, "Table", Vector3(0.61, 0.04, 0.42), Vector3(0.495, -0.46, 0.3), COL_FRAME)
 	_cylinder(nodRoot, "Mug", 0.04, 0.09, Vector3(0.36, -0.395, 0.3), COL_WHITE)
 	_cylinder(nodRoot, "Lamp foot", 0.05, 0.02, Vector3(0.66, -0.43, 0.26), COL_BRASS)
 	_cylinder(nodRoot, "Lamp stem", 0.01, 0.14, Vector3(0.66, -0.35, 0.26), COL_BRASS)

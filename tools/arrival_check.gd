@@ -2,8 +2,8 @@ extends SceneTree
 ## Checks the arrival scene in the main scene, with a journey file of its own (your saved
 ## journey is never touched): a new journey calls at the first station and the scene plays
 ## (the platform camera takes over, the HUD hides, the train is held, people come and go,
-## the steps are taken as they happen), the guard whistles and it ends by itself (the camera
-## you had comes back, all aboard, saved); at the next main-line station skipping it takes
+## the steps are taken as they happen), the guard whistles and, with Return to driving ticked, it ends by
+## itself (the camera you had comes back, all aboard, saved; not ticked, it stays until the player continues); at the next main-line station skipping it takes
 ## every step at once, and at the one after a crowd gets off and on (--off=, --on=, --parcels=).
 ## All the while nobody may walk through anyone or anything, or give up on getting somewhere, and
 ## the view has to change (C too). With --shots=DIR it saves a shot of every view there (needs a
@@ -48,7 +48,7 @@ func _run() -> void:
 		if strArg == "--quick":
 			bolQuick = true
 	GameSettings.setup()
-	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene}
+	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene, "return": GameSettings.bolReturnToDriving}
 	SaveGame.strPath = STR_TEST_PATH
 	Career.bolEnabled = false # The whole train.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
@@ -56,6 +56,7 @@ func _run() -> void:
 	GameSettings.intMountainType = 1
 	GameSettings.bolContinue = false
 	GameSettings.bolArrivalScene = true
+	GameSettings.bolReturnToDriving = true # The scenes end by themselves.
 	_strShots = strShots
 	if strShots != "":
 		DirAccess.make_dir_recursive_absolute(strShots)
@@ -198,12 +199,39 @@ func _run() -> void:
 		nodArrival._unhandled_input(evtKey)
 		_expect(nodArrival.is_playing() and objCameras.arrShown.size() == intViews + 1, "C goes to the next view")
 		objCameras.show_place("window")
-		nodArrival.skip()
+		await _check_staying(nodArrival, nodJourney)
 		_expect(not nodArrival.is_playing() and nodJourney.enmPhase == Journey.Phase.READY and nodJourney.get_steps().is_empty(), "skipping takes every step at once")
 		_expect(nodMain.nodChaseCamera.current and not nodTrain.bolHeld, "skipping gives the camera and train back")
 		_expect(_all_cars_shown(nodTrain), "skipping while looking out of the window shows the carriage again")
 		await _check_busy(nodMain, objNext.intIndex)
 	_end(dicSettings)
+
+
+## Return to driving not ticked: everyone gets aboard and the view stays; ticking it takes it back to the train.
+## Ticked again at the end; the player continues before that.
+func _check_staying(nodArrival: ArrivalScene, nodJourney: Journey) -> void:
+	var nodCard := nodArrival._pnlStation
+	var chkReturn := nodCard._chkReturn
+	_expect(chkReturn.is_visible_in_tree() and chkReturn.button_pressed, "the card has the tick box, as it was left")
+	chkReturn.set_pressed_no_signal(false) # (With its signal it would be saved.)
+	GameSettings.bolReturnToDriving = false
+	nodArrival._all_aboard()
+	for intI: int in 30 * 20:
+		await process_frame
+	_expect(nodArrival.is_playing() and nodArrival.camPlatform.current and nodJourney.enmPhase == Journey.Phase.READY, "not ticked: still at the station 20 s after everyone is aboard")
+	var evtClick := InputEventMouseButton.new()
+	evtClick.button_index = MOUSE_BUTTON_LEFT
+	evtClick.pressed = true
+	nodArrival._unhandled_input(evtClick)
+	_expect(nodArrival.is_playing(), "a click beside the buttons does nothing")
+	GameSettings.bolReturnToDriving = true
+	for intI: int in 30:
+		await process_frame
+	_expect(nodArrival.is_playing() and nodCard._lblNext.text.begins_with("Back to the train in"), "ticked: %s" % nodCard._lblNext.text)
+	var evtSpace := InputEventKey.new()
+	evtSpace.keycode = KEY_SPACE
+	evtSpace.pressed = true
+	nodArrival._unhandled_input(evtSpace)
 
 
 ## A station further on with a crowd: many getting off and on, and parcels both ways.
@@ -340,6 +368,7 @@ func _end(dicSettings: Dictionary) -> void:
 	GameSettings.intWorldSeed = dicSettings.seed
 	GameSettings.intMountainType = dicSettings.type
 	GameSettings.bolArrivalScene = dicSettings.arrival
+	GameSettings.bolReturnToDriving = bool(dicSettings["return"])
 	print("[arrival_check] %s" % ("all passed" if _intFailed == 0 else "%d FAILED" % _intFailed))
 	quit(1 if _intFailed > 0 else 0)
 

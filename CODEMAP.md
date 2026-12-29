@@ -21,7 +21,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `line_ground.gd` (`LineGround`): the levelled ground, trodden snow and tree-free strip over all routes together; what the terrain threads ask.
 - `rail_track.gd` (`RailTrack`): base for anything the train can run on; `RailRoute` and `rail_branch.gd` (`RailBranch`: sidings, station loops, passing loops, valley spurs) extend it.
 - `railway.gd` (`Railway`): the scene node. Makes the `RailLine` and runs its planning, holds the points settings (`dicPoints`), tells the views what to draw, darkens tunnels.
-- `line_view.gd` (`LineView`): streams one route's chunks, stations, crossings, branches with their signals, and tunnels.
+- `line_view.gd` (`LineView`): streams one route's chunks, stations, crossings (with the track on both lines through them), branches with their signals, and tunnels.
 - `track_mesh.gd` (`TrackMesh`): ballast, sleepers and rails for one chunk.
 - `rail_crossing.gd` (data) and `crossing/crossing.gd` (drawn): bridges and level crossings where the line meets itself.
 - `tunnel/`: `rail_tunnel.gd` (data), `tunnel.gd` (lining), `tunnel_portal.gd` (mouth, and the hole cut in the ground shader).
@@ -30,9 +30,9 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 ## `game/`: the train and the journey
 
 - `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go (drawn between physics ticks, `get_shown_distance()`). `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
-- `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
+- `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke. `carriage_windows.gd` (`CarriageWindows`): the windows lit at night, the light beside the train, and the people moving behind the glass.
 - `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels. `jobs/passenger_look.gd` (`PassengerLook`): which passenger model (`station/passenger`, `station/passenger_1` to `_8`), height and coat each person has, and their figure.
-- `arrival/`: `arrival_scene.gd` (the platform cutscene: who does what, and staying there until the player carries on), `arrival_cameras.gd` (`ArrivalCameras`: the views, when to cut, `film()` for something worth a close shot), `little_scenes.gd` (`LittleScenes`: the small wordless stories, which ones at a stop, waving the train off), `regulars.gd` (`Regulars`: the people whose stories go on from stop to stop: who, the chapters, how far each is, saving), `regular_scenes.gd` (`RegularScenes`: acting those chapters out), `walker.gd` (one person's queue of actions, the icons over their head), `person_moves.gd` (`PersonMoves`: a person model's animations by name, and what stands in for a missing one), `icons/` (those pictures), `platform_crowd.gd` (`PlatformCrowd`: people walking round each other and what stands there), `platform_door.gd` (`PlatformDoor`: one at a time through a door, the queue beside it), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey).
+- `arrival/`: `arrival_scene.gd` (the platform cutscene: who does what, and staying there until the player carries on), `arrival_cameras.gd` (`ArrivalCameras`: the views, when to cut, `film()` for something worth a close shot), `little_scenes.gd` (`LittleScenes`: the small wordless stories, which ones at a stop, waving the train off), `regulars.gd` (`Regulars`: the people whose stories go on from stop to stop: who, the chapters, how far each is, saving), `regular_scenes.gd` (`RegularScenes`: acting those chapters out), `walker.gd` (one person's queue of actions, the icons over their head), `person_moves.gd` (`PersonMoves`: a person model's animations by name, and what stands in for a missing one), `icons/` (those pictures), `platform_crowd.gd` (`PlatformCrowd`: people walking round each other and what stands there), `platform_door.gd` (`PlatformDoor`: one at a time through a door, the queue beside it), `station_panel.gd` (`StationPanel`: its card, with Continue this journey, Complete journey and the Return to driving tick box).
 - `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
 
 ## `game/career/`: the long game
@@ -73,6 +73,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 ## Shaders, addons, tools
 
 - `shaders/night_windows.gdshader`, `window_glow.gdshader` (your own models' windows): lit by the global `night_lights`, which `GameSettings.apply_time()` sets. `roof_snow.gdshader`: snow laid over the roofs.
+- `shaders/carriage_windows.gdshader`: the lit carriage windows and the people in them.
 - `shaders/snow_terrain.gdshader`: the ground. Its thaw pattern mirrors `SnowMountainSettings.thaw()`; change both together. `tunnel_cutout.gdshaderinc`: the tunnel mouths.
 - `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied unchanged from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there.
 - `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
@@ -87,6 +88,8 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Where the line goes, slopes, station spacing | `rail_route.gd` (settings on `railway.gd`) | `route_check`, `station_stats` |
 | Ground beside the track | `RailRoute.shape_ground()`, `snow_mountain_settings.gd` | `route_check` |
 | Sidings, loops, points | `rail_branch.gd`, `train_path.gd`, `railway.gd` | `junction_check` |
+| Bridges and level crossings: how they look, their track | `crossing.gd`, `tools/build_crossing.gd`, `LineView._get_crossing_chunks()` | `crossing_check` |
+| Carriage windows at night, people in them | `carriage_windows.gd` (constants at the top), `carriage_windows.gdshader` | `train_model_check`, `screenshot -- --hour=22 --people=20 --shot=night:3300:side` |
 | How the train drives | `train_drive.gd`, `train.gd` | `scene_check` |
 | Career: trains, prices, points, upgrades | `career.gd` (tables at the top) | `career_check` |
 | How people look: models, heights | `passenger_look.gd`, the Journey node's Passengers group in `main.tscn` | `passenger_check` |

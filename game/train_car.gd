@@ -19,6 +19,7 @@ extends Node3D
 ##   are along it counts). A VanDoor marker on the last carriage is where the porter loads
 ##   parcels and the guard stands. Without door markers the middle of the carriage is used.
 ## - A SeatView marker (carriages) is where the arrival scene looks out of the window from.
+## - Meshes named "Windows..." glow at night, with the people aboard moving behind them (CarriageWindows).
 ## See tools/build_train.gd for the whole list of markers.
 ##
 ## Drop it in: make a scene with a Node3D root carrying this script, a ModelSlot under it
@@ -41,6 +42,9 @@ const STR_ROLL_ANIMATION := "roll"
 
 ## The slot holding this car's model (null in an older scene without one).
 var nodSlot: ModelSlot = null
+
+## The lit windows and who is behind them, or null when the model has no "Windows..." meshes.
+var nodWindows: CarriageWindows = null
 
 var _arrWheels: Array[Node3D] = []
 var _arrWheelRest: Array[Basis] = []
@@ -72,6 +76,13 @@ func _ready() -> void:
 			_arrWheelAngle.append(0.0)
 	if bolOverride:
 		_find_roll_animation()
+	nodWindows = CarriageWindows.make(self)
+
+
+## How many people are aboard this car, seen through its windows at night.
+func show_people(intCount: int) -> void:
+	if nodWindows != null:
+		nodWindows.show_people(intCount)
 
 
 ## A marker of this car's model by name (yours first, then the placeholder's), or null.

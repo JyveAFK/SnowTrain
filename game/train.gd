@@ -92,6 +92,16 @@ func _ready() -> void:
 	visible = false
 
 
+## Shares intCount people out over the carriages, to be seen through the windows at night.
+func show_people(intCount: int) -> void:
+	var arrCarriages: Array[TrainCar] = []
+	for objCar: TrainCar in arrCars.slice(1):
+		if not objCar.bolCargo:
+			arrCarriages.append(objCar)
+	for intI: int in arrCarriages.size():
+		arrCarriages[intI].show_people(ceili(float(intCount - intI) / float(arrCarriages.size())))
+
+
 ## Metres from the front of the loco to the back of the last car.
 func get_train_length() -> float:
 	var fltTotal := 0.0

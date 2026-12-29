@@ -397,6 +397,11 @@ func get_station_node(intIndex: int) -> Station:
 	return null
 
 
+## The view of each route of the line.
+func get_views() -> Array[LineView]:
+	return _arrViews
+
+
 ## A LineView has laid out a station.
 func tell_station_shown(nodStation: Station) -> void:
 	station_shown.emit(nodStation)
