@@ -17,6 +17,9 @@ extends Node
 ## after fltMateWait. On a free ride the view cuts back to your camera after the whistle, and
 ## Space, Enter or a click skips the scene.
 ##
+## A few little stories go on meanwhile (LittleScenes), and some of the people who got off stay on the
+## platform and wave as the train pulls out; the rest of the cast goes with the scene.
+##
 ## Each step is taken (Journey.take_step()) as it happens, so the counts follow along; carrying on
 ## early takes the rest at once (Journey.finish_call()). The train is held while it
 ## plays (Train.bolHeld). Off in the options (GameSettings.bolArrivalScene): the Journey takes
@@ -30,8 +33,8 @@ extends Node
 ##
 ## People and props are ModelOverride ids, so your own models are used where you have them:
 ## station/passenger and station/passenger_1 to _8 (passengers, greeters and the people parcels
-## are for; PassengerLook picks the model, height and coat), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard. A model's AnimationPlayer with
-## "walk", "idle", "hug" or "wave" is played (Walker).
+## are for; PassengerLook picks the model, height and coat), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard. Their
+## own animations are played (PersonMoves has the names).
 ##
 ## Drop it in: a Node in the main scene with this script; point it at the Journey, Train,
 ## Railway and a Camera3D of its own (camPlatform, not current). The Journey's nodArrival
@@ -48,6 +51,8 @@ const STR_GUARD := "people/guard"
 const INT_ARMFUL := 3 # Parcels the porter carries at once.
 const STR_OPEN_DOOR := "train/open_door"
 const FLT_VAN_BESIDE := 2.8 # m from the last door to where the parcels go in, without a VanDoor marker.
+const FLT_LATE := 45.0 # s into the scene at which someone late comes at the latest.
+const FLT_FAR := 250.0 # m the train is away when those who stayed on the platform are taken off it.
 const FLT_DOOR_FACE := 1.42 # m from the track's centre to the open door (just off the carriage's side).
 
 @export var nodJourney: Journey
@@ -106,6 +111,8 @@ var _objPorter: Walker
 var _dicMeeting := {} # Pair key -> people arrived at the meeting point.
 var _objCrowd: PlatformCrowd
 var _objCameras: ArrivalCameras
+var _objLittle: LittleScenes
+var _nodStayed: Node3D # The cast of the last stop, those who stayed to wave.
 var _arrPlatformDoors: Array[PlatformDoor] = [] # One for each of _arrDoors.
 var _arrOpenDoors: Array[Node3D] = [] # The open doors put on carriages without their own.
 var _rngScene := RandomNumberGenerator.new()
@@ -174,6 +181,7 @@ func _open(objStation: RailStation) -> void:
 
 
 func _start(objStation: RailStation, nodStation: Station) -> void:
+	_clear_stayed()
 	_open(objStation)
 	_nodStation = nodStation
 	nodStation.build_pieces(INF) # Everything up now, waiting people included.
@@ -192,6 +200,9 @@ func _start(objStation: RailStation, nodStation: Station) -> void:
 	_make_doors()
 	_place_camera()
 	var arrSteps := nodJourney.get_steps()
+	_objLittle = LittleScenes.new()
+	_objLittle.setup(self, nodStation, _nodCast, _objCrowd, _rngScene.randi())
+	_objLittle.pick(arrSteps)
 	# First whoever stands on the platform already, so the others are put where there's room.
 	var arrPorterJobs: Array[Dictionary] = []
 	var arrLoads: Array[Dictionary] = []
@@ -219,7 +230,8 @@ func _start(objStation: RailStation, nodStation: Station) -> void:
 		fltOn += fltStagger * 0.5
 	if not arrPorterJobs.is_empty() or not arrLoads.is_empty():
 		_cast_porter(arrPorterJobs, arrLoads)
-	print("[ArrivalScene] at %s: %d steps" % [objStation.strName, arrSteps.size()])
+	_objLittle.add_bystanders(_fltTrainMid)
+	print("[ArrivalScene] at %s: %d steps%s" % [objStation.strName, arrSteps.size(), "" if _objLittle.arrPicked.is_empty() else "; " + ", ".join(_objLittle.arrPicked)])
 
 
 func _process(fltDelta: float) -> void:
@@ -235,6 +247,7 @@ func _process(fltDelta: float) -> void:
 			_start(objStation, nodWait)
 		return
 	if not _bolPlaying:
+		_watch_stayed()
 		return
 	_fltClock += fltDelta * fltPace
 	if _objCameras != null and is_instance_valid(_nodStation):
@@ -283,6 +296,9 @@ func _all_aboard() -> void:
 		_objCameras.bolQuiet = true
 	nodJourney.finish_call()
 	_pnlStation.say("All aboard!")
+	if _objLittle != null and not _objLittle.get_staying().is_empty():
+		var objWaves := _objLittle.get_staying()[0]
+		film("waving goodbye", [objWaves], objWaves.vc2Place, 4.0, 12.0)
 
 
 ## The points are about to become tickets: the main scene takes over from here.
@@ -337,9 +353,15 @@ func _finish() -> void:
 	_bolClosing = true
 	if _nodStation != null and is_instance_valid(_nodStation):
 		_nodStation.bolWaitingHeld = false
+	_clear_stayed()
 	if _nodCast != null and is_instance_valid(_nodCast):
-		_nodCast.queue_free()
+		_nodStayed = _nodCast
+		_nodStayed.name = "Stayed"
+		for nodOne: Node in _nodStayed.get_children():
+			if not (nodOne is Walker and (nodOne as Walker).bolStays and (nodOne as Walker).visible):
+				nodOne.queue_free()
 	_nodCast = null
+	_objLittle = null
 	if _objCameras != null:
 		_objCameras.stop()
 	_objCameras = null
@@ -359,6 +381,29 @@ func _finish() -> void:
 	_bolClosing = false
 	print("[ArrivalScene] all aboard at %s" % _objStation.strName)
 	closed.emit()
+
+
+## Those who stayed on the platform go once the train is well away (the station may be gone already).
+func _watch_stayed() -> void:
+	if _nodStayed == null:
+		return
+	if not is_instance_valid(_nodStayed):
+		_clear_stayed()
+		return
+	var vc3Away := nodTrain.arrCars[0].global_position - _nodStayed.global_position
+	if Vector2(vc3Away.x, vc3Away.z).length() > FLT_FAR: # (The station node itself is at height 0.)
+		_clear_stayed()
+
+
+func _clear_stayed() -> void:
+	if _nodStayed != null and is_instance_valid(_nodStayed):
+		_nodStayed.queue_free()
+	_nodStayed = null
+
+
+## True while the guard blows the whistle, until the train is gone or the card comes up.
+func is_whistling() -> bool:
+	return _bolPlaying and not _bolAllAboard and _fltWhistleAt >= 0.0
 
 
 # ------------------------------------------------------------------ the cast
@@ -473,32 +518,40 @@ func _walker(strId: String, vc3At: Vector3) -> Walker:
 
 
 ## A walker for a passenger, or someone from PassengerLook.someone().
-func _person(dicWho: Dictionary, vc3At: Vector3) -> Walker:
-	return _walk_model(PassengerLook.make(dicWho), vc3At)
+func add_person(dicWho: Dictionary, vc3At: Vector3) -> Walker:
+	return _walk_model(PassengerLook.make(dicWho), vc3At, 1.7 * PassengerLook.height_of(dicWho))
 
 
-func _walk_model(nodModel: Node3D, vc3At: Vector3) -> Walker:
+func _walk_model(nodModel: Node3D, vc3At: Vector3, fltTall: float = 1.75) -> Walker:
 	if nodModel == null:
 		nodModel = Node3D.new()
 	var objWalker := Walker.new()
 	objWalker.fltPace = fltPace
 	_nodCast.add_child(objWalker)
 	objWalker.setup(nodModel, vc3At)
+	objWalker.fltTall = fltTall
 	objWalker.join(_objCrowd)
 	objWalker.fltSpeed = Walker.FLT_WALK_SPEED * _rngScene.randf_range(0.9, 1.12)
 	return objWalker
 
 
+## objWho walks to the station house and is gone (fltAside metres beside the middle of the door).
+func go_indoors(objWho: Walker, fltAside: float = 0.0) -> void:
+	objWho.then(func() -> void: objWho.bolStays = true) \
+		.walk_to(_vc3Exit + _along() * fltAside, "", 0.5 + absf(fltAside) * 0.25).walk_straight_to(_vc3Indoors).vanish()
+
+
 ## The nearest point to vc3Near on the platform with room for someone (and fltRadius round them).
-func _room_near(vc3Near: Vector3, fltRadius: float = 0.35) -> Vector3:
+func room_near(vc3Near: Vector3, fltRadius: float = 0.35) -> Vector3:
 	return _objCrowd.to_point(_objCrowd.clear_spot(_objCrowd.to_place(vc3Near), fltRadius))
 
 
 ## The guard, near the edge just past the van, out of everyone's way, ready with the whistle.
 func _cast_guard() -> void:
 	var vc3Ahead := _along() * (1.0 if nodTrain.get_main_distance() >= _fltTrainMid else -1.0)
-	_objGuard = _walker(STR_GUARD, _room_near(_vc3Van + _out_at(_vc3Van) * 0.5 - vc3Ahead * 2.0))
+	_objGuard = _walker(STR_GUARD, room_near(_vc3Van + _out_at(_vc3Van) * 0.5 - vc3Ahead * 2.0))
 	_objGuard.face(_vc3Van + vc3Ahead * 30.0)
+	_objGuard.bolStays = true
 
 
 ## Someone getting off: steps out of a door once it's free, then walks off to the station house, or (if
@@ -511,7 +564,10 @@ func _cast_getting_off(dicStep: Dictionary, fltDelay: float) -> void:
 			objDoor = objOther
 	objDoor.intToGetOff += 1
 	var vc3Front := _objCrowd.to_point(objDoor.get_front())
-	var objWho := _person(dicWho, _objCrowd.to_point(objDoor.get_inside()))
+	var objWho := add_person(dicWho, _objCrowd.to_point(objDoor.get_inside()))
+	var strLittle := _objLittle.role_of(dicWho)
+	if strLittle == "lost bag":
+		objWho.hold(_objLittle.make_case(), 1.0)
 	objWho.visible = false
 	objWho.face(vc3Front)
 	_intBusy += 1
@@ -526,10 +582,14 @@ func _cast_getting_off(dicStep: Dictionary, fltDelay: float) -> void:
 			nodJourney.take_step(dicStep)
 			_intBusy -= 1)
 	if bool(dicWho.get("met", false)):
-		var vc3Meet := _room_near(vc3Front + _out_at(vc3Front) * 1.6 + _along() * _rngScene.randf_range(-2.5, 2.5), 0.75)
+		var vc3Meet := room_near(vc3Front + _out_at(vc3Front) * 1.6 + _along() * _rngScene.randf_range(-2.5, 2.5), 0.75)
 		_objCrowd.keep_spot(_objCrowd.to_place(vc3Meet), 0.75)
-		var vc3From := _room_near(_nodStation.platform_point(_objStation.get_middle() + _rngScene.randf_range(-20.0, 20.0), Station.FLT_BACK - 1.0))
-		var objGreeter := _person(PassengerLook.someone(_rngScene, dicWho), vc3From)
+		var vc3From := room_near(_nodStation.platform_point(_objStation.get_middle() + _rngScene.randf_range(-20.0, 20.0), Station.FLT_BACK - 1.0))
+		var dicGreeter := PassengerLook.someone(_rngScene, dicWho)
+		if strLittle == "child":
+			dicGreeter = _objLittle.child_like(dicGreeter)
+			vc3From = room_near(vc3Meet + _along() * (9.0 if _objCrowd.to_place(vc3Meet).x < _objStation.get_middle() else -9.0))
+		var objGreeter := add_person(dicGreeter, vc3From)
 		objGreeter.fltSpeed *= 1.25 # In a hurry.
 		objGreeter.face(vc3Meet)
 		var strKey := str(objWho.get_instance_id())
@@ -538,39 +598,61 @@ func _cast_getting_off(dicStep: Dictionary, fltDelay: float) -> void:
 		var vc3Side := _out_at(vc3Meet) * 0.33
 		objWho.walk_to(vc3Meet - vc3Side, strKey)
 		var vc2Meet := _objCrowd.to_place(vc3Meet)
-		objGreeter.wait_until(func() -> bool: return objWho.visible) \
-			.queue_at(func() -> Vector2: return vc2Meet, vc3Meet, func() -> bool: return objGreeter.vc2Place.distance_to(vc2Meet) < 4.0) \
-			.then(func() -> void: _film("a hug", [objWho, objGreeter], vc2Meet, 5.0, 6.0)) \
-			.walk_to(vc3Meet + vc3Side, strKey)
+		objGreeter.wait_until(func() -> bool: return objWho.visible)
+		if strLittle == "child":
+			objGreeter.then(func() -> void:
+				objGreeter.show_icon("exclaim", 1.5)
+				film("a child runs to them", [objWho, objGreeter], vc2Meet, 6.0, 7.0)).act("cheer", 0.8).run_to(vc3Meet + vc3Side, strKey)
+		else:
+			objGreeter.queue_at(func() -> Vector2: return vc2Meet, vc3Meet, func() -> bool: return objGreeter.vc2Place.distance_to(vc2Meet) < 4.0) \
+				.then(func() -> void: film("a present" if strLittle == "gift" else "a hug", [objWho, objGreeter], vc2Meet, 5.0, 6.0)) \
+				.walk_to(vc3Meet + vc3Side, strKey)
 		var cbArrived := func(strTag: String) -> void:
 			if strTag != strKey:
 				return
 			_dicMeeting[strKey] = int(_dicMeeting.get(strKey, 0)) + 1
 			if int(_dicMeeting[strKey]) < 2:
 				return
-			# Both here: a hug, then off together.
-			objWho.face(objGreeter.position).hug(2.8).walk_to(_vc3Exit + _along() * 0.4, "", 0.6).walk_straight_to(_vc3Indoors).vanish()
-			objGreeter.face(objWho.position).hug(2.8, "hugged").walk_to(_vc3Exit - _along() * 0.4, "", 0.6).walk_straight_to(_vc3Indoors).vanish()
+			# Both here: a hug, then off together, or they stay to wave.
+			objWho.show_icon("heart", 2.6)
+			objWho.face(objGreeter.position).hug(2.8)
+			objGreeter.face(objWho.position).hug(2.8, "" if strLittle == "gift" else "hugged")
+			if strLittle == "gift":
+				_objLittle.give_present(objGreeter, objWho, "hugged")
+			elif strLittle == "child":
+				_objLittle.arrDone.append("child")
+			if _objLittle.wants_to_stay():
+				_objLittle.see_off(objWho)
+				_objLittle.see_off(objGreeter)
+			else:
+				go_indoors(objWho, 0.4)
+				go_indoors(objGreeter, -0.4)
 		objWho.reached.connect(cbArrived)
 		objGreeter.reached.connect(cbArrived)
 		objGreeter.reached.connect(func(strTag: String) -> void:
 			if strTag == "hugged":
 				_intBusy -= 1)
+	elif strLittle == "lost bag":
+		_intBusy += 1
+		_objLittle.forget_case(objWho, vc3Front, _vc3Exit, func() -> void: _intBusy -= 1)
+		go_indoors(objWho)
+	elif _objLittle.wants_to_stay():
+		_objLittle.see_off(objWho)
 	else:
-		objWho.walk_to(_vc3Exit, "", 0.5).walk_straight_to(_vc3Indoors).vanish()
+		go_indoors(objWho)
 
 
 ## Takes over someone waiting on the platform, where they stand.
 func _take_waiting(dicWho: Dictionary) -> Walker:
 	var nodModel := _nodStation.take_waiting_node(dicWho)
 	if nodModel == null:
-		return _person(dicWho, _room_near(_vc3Exit))
+		return add_person(dicWho, room_near(_vc3Exit))
 	# The station stood it facing the track; the walker turns it from here, so back to its own
 	# transform (its height, and your model map's turn and offset), standing on the same spot.
 	var trnOwn: Transform3D = nodModel.get_meta(PassengerLook.STR_META_OWN, Transform3D.IDENTITY)
 	var trnStood := nodModel.global_transform * trnOwn.affine_inverse()
 	nodModel.transform = trnOwn
-	var objWho := _walk_model(nodModel, _nodCast.to_local(trnStood.origin))
+	var objWho := _walk_model(nodModel, _nodCast.to_local(trnStood.origin), 1.7 * PassengerLook.height_of(dicWho))
 	objWho.global_basis = trnStood.basis.orthonormalized() # Still looking the same way.
 	return objWho
 
@@ -584,14 +666,33 @@ func _cast_getting_on(dicStep: Dictionary, objWho: Walker, fltDelay: float) -> v
 	objDoor.intToGetOn += 1
 	_intBusy += 1
 	var vc3Inside := _objCrowd.to_point(objDoor.get_inside())
-	objWho.wait(fltDelay) \
-		.queue_at(objDoor.get_spot.bind(objWho), vc3Inside, objDoor.start_getting_on.bind(objWho)) \
+	var strLittle := _objLittle.role_of(dicStep.item)
+	if strLittle == "late":
+		_come_late(objWho)
+	elif strLittle == "goodbye":
+		_objLittle.say_goodbye(objWho, fltDelay)
+	else:
+		objWho.wait(fltDelay)
+	objWho.queue_at(objDoor.get_spot.bind(objWho), vc3Inside, objDoor.start_getting_on.bind(objWho), strLittle == "late") \
 		.then(func() -> void: _film_door("getting on", objDoor, objDoor.get_waiting())) \
 		.walk_straight_to(_objCrowd.to_point(objDoor.get_front() + Vector2(0.0, -0.4)), "", 0.3).walk_straight_to(vc3Inside, "", 0.1) \
 		.then(func() -> void:
 			objDoor.leave(objWho)
 			nodJourney.take_step(dicStep)
 			_intBusy -= 1).vanish()
+
+
+## Someone who is only just in time: out of the station house at a run once the others are aboard.
+func _come_late(objWho: Walker) -> void:
+	objWho.put_at(_vc3Indoors)
+	objWho.visible = false
+	objWho.wait_until(func() -> bool: return _intBusy <= 1 or _fltClock > FLT_LATE) \
+		.then(func() -> void:
+			objWho.visible = true
+			objWho.show_icon("exclaim", 2.5)
+			_objGuard.face(objWho.position).wave(2.5)
+			film("someone late", [objWho], _objCrowd.to_place(_vc3Exit), ArrivalCameras.FLT_AT_ONCE, 6.0)) \
+		.walk_straight_to(_vc3Exit, "", 0.4).then(func() -> void: _objLittle.arrDone.append("late"))
 
 
 ## A parcel waiting to be loaded, taken over where it stands: {"step", "node" (or null), "at"}.
@@ -637,7 +738,7 @@ func _cast_porter(arrUnload: Array[Dictionary], arrLoads: Array[Dictionary]) -> 
 		var arrRound := arrLoads.slice(intFrom, intFrom + INT_ARMFUL)
 		for dicLoad: Dictionary in arrRound:
 			_pick_up(objPorter, dicLoad)
-		objPorter.then(func() -> void: _film("loading", [objPorter], objPorter.vc2Place.lerp(_objCrowd.to_place(vc3ByVan), 0.3), 1.0, 5.0)) \
+		objPorter.then(func() -> void: film("loading", [objPorter], objPorter.vc2Place.lerp(_objCrowd.to_place(vc3ByVan), 0.3), 1.0, 5.0)) \
 			.walk_to(vc3ByVan, "", 0.3).walk_straight_to(vc3In, "", 0.1) \
 			.then(func() -> void:
 				objPorter.hold(null)
@@ -645,7 +746,7 @@ func _cast_porter(arrUnload: Array[Dictionary], arrLoads: Array[Dictionary]) -> 
 					nodJourney.take_step(dicLoad.step))
 		if intFrom + INT_ARMFUL < arrLoads.size():
 			objPorter.walk_straight_to(vc3ByVan, "", 0.3)
-	var vc3Done := _room_near(_vc3Van + vc3Out * 1.0 - _along() * 1.0)
+	var vc3Done := room_near(_vc3Van + vc3Out * 1.0 - _along() * 1.0)
 	if not arrLoads.is_empty():
 		objPorter.walk_straight_to(vc3ByVan, "", 0.3)
 	objPorter.walk_to(vc3Done, "", 0.15).face(_vc3Van + _along() * 30.0).then(func() -> void: _intBusy -= 1)
@@ -653,17 +754,23 @@ func _cast_porter(arrUnload: Array[Dictionary], arrLoads: Array[Dictionary]) -> 
 
 ## The porter brings a parcel to whoever it's for, who is waiting not far from the van.
 func _hand_over(objPorter: Walker, dicStep: Dictionary, vc3Out: Vector3) -> void:
-	var vc3For := _room_near(_vc3Van + vc3Out * _rngScene.randf_range(1.8, 3.0) + _along() * _rngScene.randf_range(-13.0, 13.0))
-	var objFor := _person(PassengerLook.someone(_rngScene), vc3For)
+	var vc3For := room_near(_vc3Van + vc3Out * _rngScene.randf_range(1.8, 3.0) + _along() * _rngScene.randf_range(-13.0, 13.0))
+	var objFor := add_person(PassengerLook.someone(_rngScene), vc3For)
 	objFor.face(_vc3Van)
 	var vc2For := _objCrowd.to_place(vc3For)
 	var vc3Hand := _objCrowd.to_point(_objCrowd.spot_beside(vc2For, _objCrowd.to_place(_vc3Van), 0.9))
-	objPorter.then(func() -> void: _film("a parcel", [objFor, objPorter], vc2For, 2.0, 14.0)) \
+	var dicNow := {"got": false}
+	objFor.wait_until(func() -> bool: return dicNow.got).face(vc3Hand).wave(1.2)
+	if _objLittle.role_of(dicStep.item) == "share":
+		_objLittle.share_parcel(objFor, dicStep.item, dicNow)
+	else:
+		go_indoors(objFor)
+	objPorter.then(func() -> void: film("a parcel", [objFor, objPorter], vc2For, 2.0, 14.0)) \
 		.walk_to(vc3Hand, "", 0.2).face(vc3For) \
 		.then(func() -> void:
 			objPorter.hand_to(objFor)
 			nodJourney.take_step(dicStep)
-			objFor.face(objPorter.position).wave(1.2).walk_to(_vc3Exit, "", 0.5).walk_straight_to(_vc3Indoors).vanish()) \
+			dicNow.got = true) \
 		.wait(0.6)
 
 
@@ -683,11 +790,11 @@ func _pick_up(objPorter: Walker, dicLoad: Dictionary) -> void:
 ## A door with several people still to go through is worth a look; the busier the better.
 func _film_door(strWhat: String, objDoor: PlatformDoor, intPeople: int) -> void:
 	if intPeople >= 2:
-		_film(strWhat, [], objDoor.get_front() + Vector2(0.0, -0.4), 1.0 + 0.2 * float(intPeople), 1.9 * float(intPeople))
+		film(strWhat, [], objDoor.get_front() + Vector2(0.0, -0.4), 1.0 + 0.2 * float(intPeople), 1.9 * float(intPeople))
 
 
 ## Tells the cameras about something worth seeing (see ArrivalCameras.film()).
-func _film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float, fltSeconds: float) -> void:
+func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float, fltSeconds: float) -> void:
 	if _objCameras != null:
 		_objCameras.film(strWhat, arrWho, vc2At, fltMatters, fltSeconds)
 
@@ -695,8 +802,8 @@ func _film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: f
 func _blow_whistle() -> void:
 	if _objGuard == null or not is_instance_valid(_objGuard):
 		return
-	_objGuard.wave(fltWhistleTime)
-	_film("the whistle", [_objGuard], _objGuard.vc2Place, ArrivalCameras.FLT_AT_ONCE, fltWhistleTime)
+	_objGuard.act("whistle", fltWhistleTime)
+	film("the whistle", [_objGuard], _objGuard.vc2Place, ArrivalCameras.FLT_AT_ONCE, fltWhistleTime)
 	var lblWhistle := Label3D.new()
 	lblWhistle.text = "♪ Peeep!"
 	lblWhistle.font_size = 48
@@ -706,6 +813,9 @@ func _blow_whistle() -> void:
 	lblWhistle.modulate = Color(1.0, 0.95, 0.7)
 	lblWhistle.position = Vector3(0.0, 2.3, 0.0)
 	_objGuard.add_child(lblWhistle)
+	var twnGone := lblWhistle.create_tween() # (The guard stays on the platform when the train goes.)
+	twnGone.tween_interval(fltWhistleTime / fltPace)
+	twnGone.tween_callback(lblWhistle.queue_free)
 
 
 # ------------------------------------------------------------------ captions

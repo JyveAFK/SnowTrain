@@ -37,7 +37,7 @@ var fltAfter := 10.0
 var fltFirst := 4.0
 ## True: stays on the view it has.
 var bolHold := false
-## True once everyone is aboard: slower, and nothing but views of the place.
+## True once everyone is aboard: slower, the views of the place in turn with whoever is still doing something.
 var bolQuiet := false
 ## The view that's up ("platform", "window", ..., or what film() was told).
 var strShot := ""
@@ -138,7 +138,7 @@ func _is_over() -> bool:
 	# People: until they've gone. A view of the place: until something better comes along.
 	if not _arrWho.is_empty():
 		return not _still_there(_arrWho)
-	if arrShown.size() == 1:
+	if arrShown.size() == 1 or bolQuiet:
 		return false
 	for dicFilm: Dictionary in _arrToFilm:
 		if float(dicFilm.matters) >= FLT_SOON:
@@ -220,7 +220,11 @@ func _show_people(dicFilm: Dictionary) -> bool:
 	var vc2At: Vector2 = dicFilm.at
 	var vc2Spot := Vector2.INF
 	var fltBest := INF
-	for fltAway: float in [3.9, 4.6, 3.3, 2.8]:
+	# Two people standing there: not from where one hides the other, and further back when they're apart.
+	var vc2Two := Vector2.ZERO
+	if arrWho.size() == 2 and not arrWho[0].is_walking() and not arrWho[1].is_walking() and maxf(arrWho[0].vc2Place.distance_to(vc2At), arrWho[1].vc2Place.distance_to(vc2At)) < 2.5:
+		vc2Two = arrWho[1].vc2Place - arrWho[0].vc2Place
+	for fltAway: float in ([3.9, 4.6, 3.3, 2.8] if vc2Two.length() < 2.0 else [4.6, 5.4, 3.9]):
 		for intI: int in 16:
 			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / 16.0) * fltAway
 			if vc2Try.y < FLT_FROM_TRAIN or vc2Try.distance_to(_objCrowd.clamp_place(vc2Try)) > 0.01 or not _objCrowd.is_clear(vc2Try, 0.35):
@@ -228,6 +232,9 @@ func _show_people(dicFilm: Dictionary) -> bool:
 			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 3.0 + _rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
 			# Along the platform there is more to see behind them than straight at a wall.
 			fltCost += absf(sin(TAU * float(intI) / 16.0)) * 0.6
+			if vc2Two != Vector2.ZERO:
+				var vc2Way := (vc2At - vc2Try).normalized()
+				fltCost += 2.2 * smoothstep(0.75, 0.97, absf(vc2Way.dot(vc2Two.normalized())))
 			# Nobody in it should come right past the camera on their way there.
 			for objWho: Walker in arrWho:
 				var vc2Near := Geometry2D.get_closest_point_to_segment(vc2Try, objWho.vc2Place, vc2At)

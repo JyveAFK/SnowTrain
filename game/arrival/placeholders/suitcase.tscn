@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f704g"]
+albedo_color = Color(0.55, 0.27, 0.12, 1)
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_wr0ir"]
+material = SubResource("StandardMaterial3D_f704g")
+size = Vector3(0.52, 0.36, 0.17)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3fmg3"]
+albedo_color = Color(0.93, 0.87, 0.72, 1)
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_rhmxl"]
+material = SubResource("StandardMaterial3D_3fmg3")
+size = Vector3(0.04, 0.37, 0.18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qwfrc"]
+material = SubResource("StandardMaterial3D_3fmg3")
+size = Vector3(0.04, 0.37, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_odo6q"]
+albedo_color = Color(0.3, 0.17, 0.09, 1)
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_8xgjd"]
+material = SubResource("StandardMaterial3D_odo6q")
+size = Vector3(0.16, 0.03, 0.03)
+
+[node name="Suitcase" type="Node3D" unique_id=1403550176]
+
+[node name="Case" type="MeshInstance3D" parent="." unique_id=161333801]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+mesh = SubResource("BoxMesh_wr0ir")
+
+[node name="Strap" type="MeshInstance3D" parent="." unique_id=1416099769]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0.18, 0)
+mesh = SubResource("BoxMesh_rhmxl")
+
+[node name="Strap2" type="MeshInstance3D" parent="." unique_id=906115225]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.18, 0)
+mesh = SubResource("BoxMesh_qwfrc")
+
+[node name="Handle" type="MeshInstance3D" parent="." unique_id=341259435]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.41, 0)
+mesh = SubResource("BoxMesh_8xgjd")

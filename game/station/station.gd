@@ -33,6 +33,10 @@ const FLT_RAMP_FOOT := -0.55
 ## Metres from the platform's middle where the season's decorations stand.
 const ARR_DECOR_ALONG: Array[float] = [-37.0, -22.0, -7.6, 7.6, 22.0, 37.0]
 
+## Metres from the platform's middle where the benches stand, and how far out from the track.
+const ARR_BENCHES: Array[float] = [-42.0, -14.0, 14.0, 42.0]
+const FLT_BENCH_OUT := FLT_BACK - 1.0
+
 const STR_BUILDING := "station/building"
 const STR_NAME_BOARD := "station/name_board"
 const STR_STOP_BOARD := "station/stop_board"
@@ -111,9 +115,9 @@ func build(objRoute: RailRoute, objNewStation: RailStation) -> void:
 			_arrThings.append(Vector3(fltS, FLT_BACK - 0.6, 0.15))
 			fltLamps.append(fltS)
 		fltS += 17.0
-	for fltAlong: float in [-42.0, -14.0, 14.0, 42.0]:
-		_arrTodo.append(_place.bind(STR_BENCH, fltMid + fltAlong, FLT_BACK - 1.0, 0.0))
-		_add_long_thing(fltMid + fltAlong, FLT_BACK - 1.0, 0.7, 0.3)
+	for fltAlong: float in ARR_BENCHES:
+		_arrTodo.append(_place.bind(STR_BENCH, fltMid + fltAlong, FLT_BENCH_OUT, 0.0))
+		_add_long_thing(fltMid + fltAlong, FLT_BENCH_OUT, 0.7, 0.3)
 	_decorate(fltMid, fltLamps)
 	# Stop boards: the front of a train going forwards stops at the far end's, going
 	# backwards at the near end's. Each faces the train coming towards it.

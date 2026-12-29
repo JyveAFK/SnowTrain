@@ -17,6 +17,7 @@ extends RefCounted
 const STR_PASSENGER := "station/passenger"
 ## Numbered slots besides that one: station/passenger_1, _2, ...
 const INT_SLOTS := 8
+const FLT_CHILD := 0.62 # A child ("child" in its dictionary) is this much of a grown-up's height.
 const INT_PICKS := 1000000 # "pick" is 0 to one less than this.
 
 ## Meta on each figure: its own transform before it was placed (your model map's turn and
@@ -90,7 +91,7 @@ static func model_of(dicWho: Dictionary) -> String:
 
 ## How tall someone is, as a share of their model's own height.
 static func height_of(dicWho: Dictionary) -> float:
-	return lerpf(fltShortest, fltTallest, float(dicWho.get("tall", 50)) / 100.0)
+	return lerpf(fltShortest, fltTallest, float(dicWho.get("tall", 50)) / 100.0) * (FLT_CHILD if bool(dicWho.get("child", false)) else 1.0)
 
 
 ## Their figure: the model, at their height, in their coat. Null if there is no model at all.
@@ -102,4 +103,8 @@ static func make(dicWho: Dictionary) -> Node3D:
 	nodPerson.transform = Transform3D(Basis.from_scale(Vector3.ONE * height_of(dicWho)), Vector3.ZERO) * nodPerson.transform
 	nodPerson.set_meta(STR_META_OWN, nodPerson.transform)
 	Station.dress(nodPerson, Station.ARR_COATS[int(dicWho.get("coat", 0)) % Station.ARR_COATS.size()])
+	# Standing about, each in their own time (ArrivalScene's Walkers take it from there).
+	var objMoves := PersonMoves.new(nodPerson)
+	objMoves.play("idle")
+	objMoves.start_at(float(int(dicWho.get("pick", 0)) % 100) / 100.0)
 	return nodPerson

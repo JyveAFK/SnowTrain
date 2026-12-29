@@ -112,9 +112,40 @@ driver's mate has the train it carries on by itself 10 seconds after everyone is
 is no card to press: the camera goes back by itself, and Space, Enter or a click skips the scene.
 The levers do nothing while it plays. Options > "Station arrival scenes" turns it off (the old quick call
 comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger` (and `station/passenger_1` to `_8`), `people/porter` and
-`people/guard` (placeholders by `tools/build_people.gd`); they walk, hug and wave by
-bobbing and leaning, or play `walk`, `idle`, `hug` and `wave` from an AnimationPlayer in
-your model.
+`people/guard` (placeholders by `tools/build_people.gd`).
+
+**Little scenes:** at most stops two or three small wordless stories go on besides, told with movement and small
+pictures over people's heads: a child runs to whoever they're meeting, someone has a present behind their back, a
+latecomer dashes for the train, friends say goodbye, a forgotten case is brought back, a child comes to see what was in
+the parcel, two people chat, someone dozes on a bench, and children play with snowballs (winter), bubbles (spring), a
+ball (summer) or leaves (autumn). Which ones depends on who gets off and on, the cargo and the season, and the last few
+don't come round again at once. Some of the people who get off stay, and wave as the train pulls out. The table at the
+top of `game/arrival/little_scenes.gd` sets how often each comes up; the pictures are the files in `game/arrival/icons/`,
+and the forgotten case is the ModelOverride id `people/suitcase`.
+
+**Animations for your own people:** the game plays these by name from an AnimationPlayer in the model (the ids
+`station/passenger*`, `people/porter` and `people/guard`). None are needed: for one that isn't there it plays the nearest
+it has, and without any it bobs and leans the model.
+
+| Name | What it is | Without it |
+| --- | --- | --- |
+| `idle` | standing | nothing |
+| `walk` | about 1.4 m/s | `idle`, bobbing |
+| `run` | about 3 m/s (latecomers, children) | `walk`, faster |
+| `wave` | an arm up, standing | `idle`, hopping |
+| `hug` | arms round someone 0.65 m in front | `idle`, leaning in |
+| `sit` | on a bench: hips over the origin 0.5 m up, feet on the ground in front | nobody on the bench |
+| `talk` | chatting with small gestures | `idle` |
+| `cheer` | arms up, a happy hop | `wave` |
+| `carry`, `carry_walk` | holding something in both arms (0.75 m up, 0.38 m in front), standing and walking | `idle`, `walk` |
+| `give` | holding something out, about 1 s | `carry` |
+| `pick_up` | bending down and up again, about 1 s | `idle`, leaning |
+| `throw` | about 1 s | `idle` |
+| `whistle` | the guard, with the flag up | `wave` |
+
+Capitals don't matter, nor does what an exporter puts in front (`Armature|Walk`); the game loops the ones that go on.
+Animate on the spot (the game moves people), about 1.7 m tall, feet at the origin, facing -Z. Children are the same
+models at 0.62 of the size. The placeholders have simple versions of all of them (`tools/placeholder_moves.gd`).
 
 **Many angles:** the view cuts between the platform, its far end, the front of the station house, high over the
 roof, a window seat inside a carriage and the front of the engine, and goes close when something happens: a hug, a
@@ -134,6 +165,9 @@ getting off, saved journeys included.
 ![From a window seat](docs/arrival_1.jpg)
 ![A hug](docs/arrival_2.jpg)
 ![In front of the engine](docs/arrival_3.jpg)
+![A goodbye](docs/arrival_4.jpg)
+![Snowballs](docs/arrival_5.jpg)
+![Asleep on a bench](docs/arrival_6.jpg)
 
 **Route map:** **M** shows a strip across the top of the screen: the line ahead to the right,
 stations (with how many are waiting and how many aboard are for each), branches and tunnels,
@@ -567,8 +601,12 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   camera back), a second one shows every view and is skipped, and a third has a crowd (`--off= --on=
   --parcels=`). Fails when anyone walks through anyone or anything. Run it with `--fixed-fps 30`.
   `-- --shots=DIR --quick` saves a shot of each view and needs a display.
-- `build_arrival_props.gd`: rebuilds the window seat and open door placeholders.
-- `build_people.gd`: rebuilds the porter and guard placeholders in `game/arrival/placeholders/`.
+- `little_scenes_check.gd`: every little scene once, to its end and with nobody walking through anyone, people waving as
+  the train pulls out, and different ones at every stop (`-- --seed=7 --season=0 --scene=late --shots=DIR`; season 0 is
+  winter). Run it with `--fixed-fps 30`; `--shots` needs a display.
+- `build_arrival_props.gd`: rebuilds the window seat, open door and suitcase placeholders.
+- `build_people.gd`: rebuilds the porter and guard placeholders in `game/arrival/placeholders/` (`placeholder_moves.gd`
+  gives them and the passenger their arms, legs and animations).
 - `build_junction.gd` / `build_tunnel.gd`: rebuild the signal and tunnel portal placeholders.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.

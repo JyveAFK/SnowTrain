@@ -32,7 +32,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `train.gd` (`Train`): driving keys, points ahead, next stop, where the cars go (drawn between physics ticks, `get_shown_distance()`). `train_drive.gd`: the speed and power sums. `train_path.gd`: the way through the points.
 - `train_car.gd` (`TrainCar`): one vehicle, its wheels, doors and markers; used by `loco.tscn` (and `loco_small`, `loco_medium`), `carriage.tscn` and `van.tscn`. `engine_smoke.gd`: chimney smoke.
 - `journey.gd` (`Journey`): station calls, who is aboard and waiting, missed stations, totals. `jobs/folk.gd`: names, reasons, parcels. `jobs/passenger_look.gd` (`PassengerLook`): which passenger model (`station/passenger`, `station/passenger_1` to `_8`), height and coat each person has, and their figure.
-- `arrival/`: `arrival_scene.gd` (the platform cutscene: who does what, and staying there until the player carries on), `arrival_cameras.gd` (`ArrivalCameras`: the views, when to cut, `film()` for something worth a close shot), `walker.gd` (one person's queue of actions), `platform_crowd.gd` (`PlatformCrowd`: people walking round each other and what stands there), `platform_door.gd` (`PlatformDoor`: one at a time through a door, the queue beside it), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey).
+- `arrival/`: `arrival_scene.gd` (the platform cutscene: who does what, and staying there until the player carries on), `arrival_cameras.gd` (`ArrivalCameras`: the views, when to cut, `film()` for something worth a close shot), `little_scenes.gd` (`LittleScenes`: the small wordless stories, which ones at a stop, waving the train off), `walker.gd` (one person's queue of actions, the icons over their head), `person_moves.gd` (`PersonMoves`: a person model's animations by name, and what stands in for a missing one), `icons/` (those pictures), `platform_crowd.gd` (`PlatformCrowd`: people walking round each other and what stands there), `platform_door.gd` (`PlatformDoor`: one at a time through a door, the queue beside it), `station_panel.gd` (`StationPanel`: its card, with Continue this journey and Complete journey).
 - `chase_camera.gd` (chase, front and rear views), `fly_camera.gd` (free flight).
 
 ## `game/career/`: the long game
@@ -95,6 +95,8 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | How Continue lays the line again | `RailLine.lay()`, `RailRoute.replay()`, `Railway.dicLine` | `continue_check`, `fork_check` |
 | Something made from code is missing in an export | `model_placeholders.cfg`, `export_files.gd` | the exported game |
 | Station cutscene: who does what | `arrival_scene.gd`, `walker.gd` | `arrival_check` |
+| Little scenes on the platform: which, how often, a new one | `little_scenes.gd` | `little_scenes_check` |
+| Animations a person model can have | `person_moves.gd`; the placeholders' own: `tools/placeholder_moves.gd` | `little_scenes_check` |
 | Station cutscene: views, when it cuts | `arrival_cameras.gd` | `arrival_check -- --shots=DIR` |
 | People bumping into things on the platform | `platform_crowd.gd`, `platform_door.gd`, `Station.get_things()` | `arrival_check` |
 | Completing a journey: the card, the confirm, the way to the upgrades | `station_panel.gd`, `arrival_scene.gd`, `SnowTrainMain._complete_journey()` | `career_check -- --part=station` |
