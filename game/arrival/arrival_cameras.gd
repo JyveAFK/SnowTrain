@@ -449,16 +449,17 @@ func back() -> void:
 ## The guard from the front and a little to the side, with the platform and the train behind him: from the end of
 ## the train, or from the other side of him where there is no platform left there.
 func _show_guard(objGuard: Walker) -> void:
-	for fltWay: float in [-_fltWay, _fltWay]:
-		for fltOut: float in [4.6, 4.0, 5.2]:
-			var vc2From := Vector2(objGuard.vc2Place.x + fltWay * 3.9, fltOut)
-			if vc2From.distance_to(_objCrowd.clamp_place(vc2From)) > 0.01 or not _objCrowd.is_clear(vc2From, 0.35) or _objCrowd.count_between(vc2From, objGuard.vc2Place, [objGuard]) > 0:
-				continue
-			var vc3Look := _objCrowd.to_point(objGuard.vc2Place + Vector2(-fltWay * 2.0, 0.75), 1.15)
-			_begin("the guard", _objCrowd.to_point(vc2From, 1.6), _objCrowd.to_point(vc2From + Vector2(fltWay * 0.5, 0.1), 1.75), vc3Look, 1.0)
-			_light_faces()
-			objGuard.face(_objCrowd.to_point(vc2From + Vector2(0.0, -0.6)))
-			return
+	for intInTheWay: int in [0, 1, 3]: # (In a crowd, better someone half in front of him than not to begin with him.)
+		for fltWay: float in [-_fltWay, _fltWay]:
+			for fltOut: float in [4.6, 4.0, 5.2, 3.4]:
+				var vc2From := Vector2(objGuard.vc2Place.x + fltWay * 3.9, fltOut)
+				if vc2From.distance_to(_objCrowd.clamp_place(vc2From)) > 0.01 or not _objCrowd.is_clear(vc2From, 0.35) or _objCrowd.count_between(vc2From, objGuard.vc2Place, [objGuard]) > intInTheWay:
+					continue
+				var vc3Look := _objCrowd.to_point(objGuard.vc2Place + Vector2(-fltWay * 2.0, 0.75), 1.15)
+				_begin("the guard", _objCrowd.to_point(vc2From, 1.6), _objCrowd.to_point(vc2From + Vector2(fltWay * 0.5, 0.1), 1.75), vc3Look, 1.0)
+				_light_faces()
+				objGuard.face(_objCrowd.to_point(vc2From + Vector2(0.0, -0.6)))
+				return
 	_show_place("platform")
 
 

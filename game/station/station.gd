@@ -261,15 +261,6 @@ func get_waiting_nodes() -> Array[Node3D]:
 	return arrNodes
 
 
-## Those of them who are people, and the parcels that someone in a story has with them.
-func get_waiting_people() -> Array[Node3D]:
-	var arrPeople: Array[Node3D] = []
-	for dicItem: Dictionary in _dicWaitingNodes:
-		if is_instance_valid(_dicWaitingNodes[dicItem]) and (not dicItem.has("kind") or dicItem.has("story")):
-			arrPeople.append(_dicWaitingNodes[dicItem])
-	return arrPeople
-
-
 ## The figure (or parcel) put up for a waiting passenger (or parcel) dictionary, or null
 ## (not up yet, or not waiting here). The arrival scene takes it over (reparents it).
 func take_waiting_node(dicItem: Dictionary) -> Node3D:

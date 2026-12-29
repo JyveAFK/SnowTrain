@@ -27,8 +27,6 @@ signal asking
 ## Yes, complete the journey.
 signal complete_pressed
 
-const STR_VIEW := "C: another view"
-
 var _nodJourney: Journey
 var _bolAsking := false
 var _lblName: Label
@@ -126,9 +124,10 @@ func say(strLine: String) -> void:
 	_show_state() # (The points may have grown.)
 
 
-## The small line under the buttons: what happens next ("" for nothing), and what the C key does.
-func say_next(strLine: String, strKey: String = STR_VIEW) -> void:
-	_lblNext.text = strKey if strLine == "" else "%s   %s" % [strLine, strKey]
+## The small line under the buttons: what happens next ("" for nothing: no line).
+func say_next(strLine: String) -> void:
+	_lblNext.text = strLine
+	_lblNext.visible = strLine != ""
 
 
 ## Lets the keyboard press Continue this journey (Space or Enter).
