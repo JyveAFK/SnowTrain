@@ -35,6 +35,7 @@ const FLT_LEFT := 3.7 # m people are from where it happened when their view is o
 const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
 const FLT_ONE_VIEW := 14.0 # s stay_with() keeps the same view.
 const FLT_PEOPLE_FOV := 0.86 # Close shots: this much of the camera's own angle.
+const INT_ROUND := 24 # Directions tried round them.
 const FLT_WHOLE_FROM := 4.2 # m, and from any nearer a wider one.
 const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card). Lower for the small, see face_of().
 const FLT_GROWN := 1.7 # m, how tall people are for whom these are meant.
@@ -319,25 +320,25 @@ static func _fov_for(arrView: Array[Vector3]) -> float:
 func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: RandomNumberGenerator) -> Array[Vector3]:
 	var vc2Spot := Vector2.INF
 	var fltBest := INF
-	# Two or more standing there: not from where one hides the other (the two furthest apart), and from their side.
+	# Two or more: not from where one hides the other (the two furthest apart), and from their side.
 	var vc2Two := Vector2.ZERO
 	for objA: Walker in arrWho:
 		for objB: Walker in arrWho:
-			if not objA.is_walking() and not objB.is_walking() and maxf(objA.vc2Place.distance_to(vc2At), objB.vc2Place.distance_to(vc2At)) < 2.8 and objA.vc2Place.distance_to(objB.vc2Place) > vc2Two.length():
+			if maxf(objA.vc2Place.distance_to(vc2At), objB.vc2Place.distance_to(vc2At)) < 2.8 and objA.vc2Place.distance_to(objB.vc2Place) > vc2Two.length():
 				vc2Two = objB.vc2Place - objA.vc2Place
 	var fltFace := face_of(arrWho)
 	var fltEyes := lerpf(FLT_EYES_LOW, FLT_EYES, fltFace / FLT_FACE)
-	for fltAway: float in ([3.9, 4.6, 3.3, 2.8] if vc2Two == Vector2.ZERO else [3.3, 3.9, 2.8, 4.6] if vc2Two.length() < 2.0 else [3.9, 4.6, 3.3, 5.4]):
-		for intI: int in 16:
-			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / 16.0) * fltAway
+	for fltAway: float in ([3.9, 4.6, 3.3, 2.8] if vc2Two == Vector2.ZERO else [3.3, 3.9, 2.8, 4.6] if vc2Two.length() < 2.0 else [3.9, 4.6, 3.3, 2.8, 5.4]):
+		for intI: int in INT_ROUND:
+			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / float(INT_ROUND)) * fltAway
 			if vc2Try.y < FLT_FROM_TRAIN or vc2Try.distance_to(_objCrowd.clamp_place(vc2Try)) > 0.01 or not _objCrowd.is_clear(vc2Try, 0.35):
 				continue
 			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 6.0 + rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
 			# Along the platform there is more to see behind them than straight at a wall.
-			fltCost += absf(sin(TAU * float(intI) / 16.0)) * 0.6
+			fltCost += absf(sin(TAU * float(intI) / float(INT_ROUND))) * 0.6
 			if vc2Two != Vector2.ZERO:
 				var vc2Way := (vc2At - vc2Try).normalized()
-				fltCost += 2.6 * smoothstep(0.65, 0.95, absf(vc2Way.dot(vc2Two.normalized())))
+				fltCost += 3.4 * maxf(absf(vc2Way.dot(vc2Two.normalized())) - 0.6, 0.0) / 0.4
 			# Rather their faces than their backs, once they stand there.
 			for objWho: Walker in arrWho:
 				if not objWho.is_walking() and objWho.vc2Place.distance_to(vc2At) < 2.5:

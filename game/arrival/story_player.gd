@@ -103,10 +103,20 @@ func _find_room(dicChapter: Dictionary, fltNear: float) -> bool:
 			arrPlaces.append(Vector3(arrBeat[2], arrBeat[3], FLT_ROOM))
 		elif str(arrBeat[1]) == "prop":
 			arrPlaces.append(Vector3(arrBeat[4], arrBeat[5], maxf(float(arrBeat[6]), 0.35)))
+	# Side by side, looking at the train: at the back, with room for the camera in front of them.
+	var intRow := 0
+	for strKey: String in dicChapter.cast:
+		var arrOne: Array = dicChapter.cast[strKey]
+		if str(arrOne[3]) == "track" and not _has_option(arrOne, "train"):
+			intRow += 1
+	for arrBeat: Array in _all_beats():
+		if str(arrBeat[1]) == "look" and arrBeat.size() > 3 and float(arrBeat[3]) < -3.0:
+			intRow += 1
+	var bolRow := intRow > 1
 	var fltHouse := _nodStation.objStation.get_middle()
 	for intTry: int in INT_TRIES:
 		var fltFar := lerpf(3.0, FLT_FURTHEST, float(intTry) / float(INT_TRIES))
-		_vc2Middle = Vector2(fltNear + _rngPick.randf_range(-fltFar, fltFar), _rngPick.randf_range(3.5, 4.2)) # (Room for a camera at their side.)
+		_vc2Middle = Vector2(fltNear + _rngPick.randf_range(-fltFar, fltFar), _rngPick.randf_range(5.0, 5.8) if bolRow and intTry < INT_TRIES / 2 else _rngPick.randf_range(3.5, 4.2)) # (Room for a camera at their side.)
 		_fltWay = 1.0 if _rngPick.randf() < 0.5 else -1.0
 		var bolFree := true
 		for vc3Place: Vector3 in arrPlaces:
