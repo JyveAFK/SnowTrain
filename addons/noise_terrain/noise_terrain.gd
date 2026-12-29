@@ -449,13 +449,17 @@ func is_loading() -> bool:
 ## screen until it looks right, without waiting for every far cell or the ones behind you.
 ## coarser: past `radius`, the ground in front may still be this many levels coarser than it will be.
 func is_ready_around(radius: float, ahead_radius: float = 0.0, coarser: int = 0) -> bool:
-	if _last_select.x == INF:
+	if _last_select.x == INF or (_surface_stream != null and not _surface_stream.is_covered()):
 		return false
+	return count_unready_around(radius, ahead_radius, coarser) == 0
+
+
+## How many cells is_ready_around() is still waiting for: count down from the most seen for a progress figure.
+func count_unready_around(radius: float, ahead_radius: float = 0.0, coarser: int = 0) -> int:
+	var count: int = 0
 	for key: Vector3i in _base:
 		if not _nodes.has(key):
-			return false
-	if _surface_stream != null and not _surface_stream.is_covered():
-		return false
+			count += 1
 	if ahead_radius > 0.0:
 		_view_at = _view()
 	for key: Vector3i in _desired:
@@ -465,12 +469,12 @@ func is_ready_around(radius: float, ahead_radius: float = 0.0, coarser: int = 0)
 			continue
 		var d: float = float(_desired[key])
 		if d < radius:
-			return false
-		if d < ahead_radius and _view_factor(key) < 1.0:
+			count += 1
+		elif d < ahead_radius and _view_factor(key) < 1.0:
 			var level: int = _shown_level(key)
 			if coarser <= 0 or (level >= 0 and level < key.x - coarser): # (-1: finer cells show there.)
-				return false
-	return true
+				count += 1
+	return count
 
 
 ## Seconds on the tree fade clock (see tree_fresh in tree_fade.gdshaderinc).

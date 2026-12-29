@@ -38,8 +38,8 @@ var _lblStage: Label
 var _intStartMsec := 0
 var _fltShown := 0.0
 var _fltNextCheck := 0.0
-var _intDone := 0
-var _intTotal := 0
+var _intMostWaiting := 0 # The most cells it has waited for, and the share of them done.
+var _fltGroundDone := 0.0
 var _bolHiding := false
 
 
@@ -76,9 +76,6 @@ func _ready() -> void:
 	_ctlRoot.add_child(_lblStage)
 	if nodTerrain != null:
 		nodTerrain.hurry = true # Nothing to see behind this screen, so nothing to keep smooth.
-		nodTerrain.progress.connect(func(intDone: int, intTotal: int) -> void:
-			_intDone = intDone
-			_intTotal = intTotal)
 	_lblStage.text = _stage()
 
 
@@ -87,10 +84,11 @@ func _process(_fltDelta: float) -> void:
 		return
 	# Wall-clock time: frames can be long while the world builds.
 	_fltShown = float(Time.get_ticks_msec() - _intStartMsec) / 1000.0
-	_lblStage.text = _stage()
 	if _fltShown < _fltNextCheck:
 		return
-	_fltNextCheck = _fltShown + 0.25 # is_ready_around walks every cell, so not every frame.
+	_fltNextCheck = _fltShown + 0.25 # This walks every cell, so not every frame.
+	_count_ground()
+	_lblStage.text = _stage()
 	if (_fltShown >= fltMinShow and is_world_ready()) or _fltShown >= fltMaxShow:
 		hide_now()
 
@@ -119,13 +117,23 @@ func hide_now() -> void:
 	twnFade.tween_callback(queue_free)
 
 
+## How much of the ground this screen waits for is there; it never goes back down.
+func _count_ground() -> void:
+	if nodTerrain == null or not nodTerrain.is_loading():
+		return
+	var intWaiting := nodTerrain.count_unready_around(fltReadyRadius, fltReadyAhead, intReadyCoarser)
+	_intMostWaiting = maxi(_intMostWaiting, intWaiting)
+	if _intMostWaiting > 0:
+		_fltGroundDone = maxf(_fltGroundDone, 1.0 - float(intWaiting) / float(_intMostWaiting))
+
+
 ## The line under the picture: what is being built and how far along it is.
 func _stage() -> String:
 	if nodRailway != null and nodRailway.is_planning_start():
 		return "Laying the line…   %.0f of %.0f km" % [nodRailway.fltStartPlanned / 1000.0,
 			maxf(nodRailway.fltStartTarget, nodRailway.fltStartPlanned) / 1000.0]
 	if nodTerrain != null and nodTerrain.is_loading():
-		if _intTotal > 0:
-			return "Building the mountains…   %d%%" % floori(float(_intDone) * 100.0 / float(maxi(_intTotal, 1)))
+		if _intMostWaiting > 0:
+			return "Building the mountains…   %d%%" % floori(_fltGroundDone * 100.0)
 		return "Building the mountains…"
 	return "Nearly there…"
