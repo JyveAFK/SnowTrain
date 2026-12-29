@@ -336,8 +336,10 @@ func _process(fltDelta: float) -> void:
 								_hop(0.16)
 							"whistle":
 								_hop(0.08)
-							"give", "throw":
+							"give", "throw", "shake_hands", "sad":
 								_fltLeanWant = 0.6
+							"play":
+								_hop(0.05)
 							"pick_up":
 								_fltLeanWant = 1.8 if _fltTimer < float(dicNow.time) * 0.5 else 0.0
 				"vanish":

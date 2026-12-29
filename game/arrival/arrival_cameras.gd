@@ -13,6 +13,9 @@ extends RefCounted
 ## and nothing stands in between. With FLT_AT_ONCE it cuts there straight away. Later scenes between
 ## people only need to call film() too. Without anyone given it looks at the spot itself (a busy door).
 ##
+## At night a soft light goes with the camera for the shots of people (FLT_NIGHT_LIGHT), whose faces would be
+## black against the lamps otherwise.
+##
 ## Drop it in: you don't; ArrivalScene makes one for each stop, sets the numbers from its Cameras
 ## group, calls start(), then step() every frame, and stop() at the end. next() is the C key.
 
@@ -20,6 +23,7 @@ extends RefCounted
 ## place; below that the two take turns.
 const FLT_AT_ONCE := 10.0
 const FLT_SOON := 3.0
+const FLT_STORY := 8.0 # From here on it also goes before other people's shots, and is tried again if there's no clear view.
 const ARR_PLACES: Array[String] = ["platform", "far end", "house", "roof", "window", "engine"]
 const STR_WINDOW_SEAT := "train/window_seat"
 const STR_SEAT_MARKER := "SeatView" # In your own carriage: used instead of the window seat model.
@@ -27,6 +31,8 @@ const FLT_WINDOW_UP := 2.2 # m above the platform to the middle of the carriage 
 const FLT_CAR_SIDE := 1.36 # m from the track's centre to the side of a carriage.
 const FLT_FROM_TRAIN := 3.4 # m from the track's centre, close shots: not right against the carriages.
 const FLT_EYES := 1.5 # m above the platform, close shots.
+const FLT_LEFT := 3.7 # m people are from where it happened when their view is over.
+const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
 const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card).
 
 ## Shortest and longest a view stays up (s), and how long once everyone is aboard.
@@ -65,6 +71,10 @@ var _arrWho: Array[Walker] = [] # Who the view follows (empty: a view of the pla
 var _arrToFilm: Array[Dictionary] = [] # {"what", "who", "matters", "at" (Vector2), "left" (s)}
 var _arrPlacesLeft: Array[String] = []
 var _bolPlaceNext := false
+var _fltMatters := 0.0 # How much what's on the view matters (0: a view of the place).
+var _vc2Film := Vector2.ZERO # Where the people on the view are (or will be).
+var _bolWereThere := false
+var _lgtFill: OmniLight3D
 var _nodSeat: Node3D # The window seat model.
 var _objSeatCar: TrainCar # The carriage it is in (hidden while it's up), if any.
 
@@ -82,6 +92,13 @@ func start(camPlatform: Camera3D, nodStation: Station, nodTrain: Train, nodTerra
 	_fltBack = nodTrain.objPath.main_distance(nodTrain.objDrive.fltDistance - nodTrain.get_train_length())
 	_fltMiddle = (_fltFront + _fltBack) * 0.5
 	_fltWay = 1.0 if _fltFront >= _fltBack else -1.0
+	_lgtFill = OmniLight3D.new()
+	_lgtFill.light_color = Color(1.0, 0.9, 0.78)
+	_lgtFill.omni_range = 11.0
+	_lgtFill.light_specular = 0.0
+	_lgtFill.position = Vector3(-0.8, 0.9, 0.0)
+	_lgtFill.visible = false
+	camPlatform.add_child(_lgtFill)
 	_show_place("platform")
 	_fltStay = fltFirst
 
@@ -95,6 +112,8 @@ func stop() -> void:
 	_objCrowd.vc2Camera = Vector2.INF
 	if is_instance_valid(_camPlatform):
 		_camPlatform.fov = _fltFov
+	if is_instance_valid(_lgtFill):
+		_lgtFill.queue_free()
 
 
 ## Something worth a look is about to happen to arrWho, round vc2At (a PlatformCrowd place), for the next
@@ -135,15 +154,28 @@ func _is_over() -> bool:
 		return true
 	if _fltUp < fltLeast:
 		return false
+	for dicFilm: Dictionary in _arrToFilm:
+		if float(dicFilm.matters) >= FLT_STORY and _fltMatters < FLT_STORY:
+			return true
 	# People: until they've gone. A view of the place: until something better comes along.
 	if not _arrWho.is_empty():
-		return not _still_there(_arrWho)
+		return not _still_there(_arrWho) or _have_left()
 	if arrShown.size() == 1 or bolQuiet:
 		return false
 	for dicFilm: Dictionary in _arrToFilm:
 		if float(dicFilm.matters) >= FLT_SOON:
 			return true
 	return false
+
+
+## True when the people on the view have been where it was to happen, and gone off.
+func _have_left() -> bool:
+	var vc2Mid := Vector2.ZERO
+	for objWho: Walker in _arrWho:
+		vc2Mid += objWho.vc2Place / float(_arrWho.size())
+	var fltAway := vc2Mid.distance_to(_vc2Film)
+	_bolWereThere = _bolWereThere or fltAway < FLT_LEFT * 0.5
+	return _bolWereThere and fltAway > FLT_LEFT
 
 
 static func _still_there(arrWho: Array) -> bool:
@@ -162,6 +194,8 @@ func _cut() -> void:
 		_arrToFilm.erase(dicFilm)
 		if _show_people(dicFilm):
 			return
+		if float(dicFilm.matters) >= FLT_STORY:
+			_arrToFilm.append(dicFilm)
 	for intTry: int in ARR_PLACES.size() * 2:
 		if _arrPlacesLeft.is_empty():
 			_arrPlacesLeft = ARR_PLACES.duplicate()
@@ -182,6 +216,8 @@ func _begin(strNew: String, vc3From: Vector3, vc3To: Vector3, vc3Look: Vector3, 
 	strShot = strNew
 	arrShown.append(strNew)
 	_arrWho = []
+	_fltMatters = 0.0
+	_lgtFill.visible = false
 	_fltUp = 0.0
 	_fltStay = fltAfter if bolQuiet else fltMost
 	_vc3From = vc3From
@@ -235,6 +271,11 @@ func _show_people(dicFilm: Dictionary) -> bool:
 			if vc2Two != Vector2.ZERO:
 				var vc2Way := (vc2At - vc2Try).normalized()
 				fltCost += 2.2 * smoothstep(0.75, 0.97, absf(vc2Way.dot(vc2Two.normalized())))
+			# Rather their faces than their backs, once they stand there.
+			for objWho: Walker in arrWho:
+				if not objWho.is_walking() and objWho.vc2Place.distance_to(vc2At) < 2.5:
+					var vc3Way := _objCrowd.to_direction(vc2Try, (vc2At - vc2Try).normalized())
+					fltCost += 1.8 * maxf(-objWho.basis.z.dot(vc3Way) - 0.1, 0.0) / float(arrWho.size())
 			# Nobody in it should come right past the camera on their way there.
 			for objWho: Walker in arrWho:
 				var vc2Near := Geometry2D.get_closest_point_to_segment(vc2Try, objWho.vc2Place, vc2At)
@@ -248,6 +289,11 @@ func _show_people(dicFilm: Dictionary) -> bool:
 	var vc3Look := _objCrowd.to_point(vc2At, FLT_FACE)
 	_begin(str(dicFilm.what), vc3From, vc3From.lerp(vc3Look, 0.12) + Vector3.UP * 0.05, vc3Look, 0.86)
 	_arrWho = arrWho
+	_vc2Film = vc2At
+	_bolWereThere = false
+	_fltMatters = float(dicFilm.matters)
+	_lgtFill.light_energy = FLT_NIGHT_LIGHT * GameSettings.fltNightLights
+	_lgtFill.visible = GameSettings.fltNightLights > 0.01
 	if arrWho.is_empty():
 		_fltStay = clampf(float(dicFilm.left), fltLeast, fltMost)
 	_bolPlaceNext = true

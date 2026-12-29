@@ -1,0 +1,299 @@
+extends SceneTree
+## Plays the regulars' stories (Regulars, RegularScenes) through from the first chapter to the last and what
+## comes after, going between two stations by turns with a journey file of its own (your saved journey is never
+## touched): every chapter has to come, get to its end in time, move its story on and be in the save, with nobody
+## walking through anyone. Before that, the order of things by themselves: with and without seats, parcels
+## lost with an old journey, and starting all over.
+## With --seats=0 it does the train without seats; --story=dog only that one; with --shots=DIR (needs a
+## display: xvfb-run) it saves pictures of the close views.
+## godot --headless --path . --fixed-fps 30 -s tools/regulars_check.gd [-- --seed=7 --season=0 --hour=12 --seats=0 --story=dog --shots=DIR]
+
+const STR_TEST_PATH := "user://regulars_check.cfg"
+const FLT_TOUCH := 0.44
+const INT_MOST_STOPS := 34
+
+var _intFailed := 0
+var _strShots := ""
+var _intShots := 0
+var _dicShot := {}
+var _nodMain: SnowTrainMain
+var _nodArrival: ArrivalScene
+
+
+func _init() -> void:
+	_run()
+
+
+func _run() -> void:
+	var intSeed := 7
+	var intSeason := 0
+	var intSeats := -1
+	var fltHour := 12.0
+	var strOnly := ""
+	for strArg: String in OS.get_cmdline_user_args():
+		if strArg.begins_with("--seed="):
+			intSeed = int(strArg.trim_prefix("--seed="))
+		if strArg.begins_with("--season="):
+			intSeason = int(strArg.trim_prefix("--season="))
+		if strArg.begins_with("--seats="):
+			intSeats = int(strArg.trim_prefix("--seats="))
+		if strArg.begins_with("--hour="):
+			fltHour = float(strArg.trim_prefix("--hour="))
+		if strArg.begins_with("--story="):
+			strOnly = strArg.trim_prefix("--story=")
+		if strArg.begins_with("--shots="):
+			_strShots = strArg.trim_prefix("--shots=")
+			DirAccess.make_dir_recursive_absolute(_strShots)
+	_check_order(true)
+	_check_order(false)
+	_check_lost()
+	for strWho: String in Regulars.DIC_PEOPLE:
+		var nodModel := PassengerLook.make(Regulars.look(strWho))
+		_expect(nodModel != null and nodModel.find_children("*", "MeshInstance3D", true, false).size() > 3, "%s has a model" % strWho)
+		if nodModel != null:
+			nodModel.free()
+	GameSettings.setup()
+	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene, "season": GameSettings.intLastSeason, "time": GameSettings.intTimeOfDay}
+	SaveGame.strPath = STR_TEST_PATH
+	Career.bolEnabled = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
+	GameSettings.intWorldSeed = intSeed
+	GameSettings.intMountainType = 1
+	GameSettings.intTimeOfDay = 1
+	GameSettings.bolContinue = false
+	GameSettings.bolArrivalScene = true
+	GameSettings.intLastSeason = posmod(intSeason - 1, Seasons.ARR_NAMES.size()) # (A new journey moves it on by one.)
+	_nodMain = load("res://game/main.tscn").instantiate()
+	var nodGround: NoiseTerrain = _nodMain.get_node("NoiseTerrain")
+	nodGround.view_cells = 1 if _strShots == "" else 3
+	nodGround.max_lod = 2 if _strShots == "" else 4
+	nodGround.tree_grid = 8 if _strShots == "" else 16
+	(_nodMain.get_node("Loading") as LoadingScreen).bolShow = false
+	root.add_child(_nodMain)
+	_nodArrival = _nodMain.get_node("Arrival")
+	await _wait_for_scene()
+	_nodArrival.skip()
+	_nodMain._fltHour = fltHour
+	_nodMain._show_hour()
+	root.disable_3d = _strShots != ""
+	var nodJourney := _nodMain.nodJourney
+	if intSeats >= 0:
+		nodJourney.intSeats = intSeats
+	var objRoute := _nodMain.nodRailway.objRoute
+	var arrStations: Array[RailStation] = []
+	var intI := 1
+	while arrStations.size() < 2 and intI < 20:
+		while not objRoute.is_finished() and (objRoute.get_station_count() <= intI or objRoute.get_length() < objRoute.get_station(intI).fltEnd + 500.0):
+			_nodMain.nodRailway.plan_step_now()
+		if objRoute.get_station_count() <= intI:
+			break
+		if objRoute.get_station(intI).intBranch < 0:
+			arrStations.append(objRoute.get_station(intI))
+		intI += 1
+	_expect(arrStations.size() == 2, "two main-line stations further on")
+	var dicSeen := {}
+	var intStop := 0
+	if arrStations.size() == 2:
+		nodJourney.arrPassengers.clear()
+		nodJourney.arrParcels.clear()
+		var objRegulars := Regulars.new()
+		nodJourney.objRegulars = objRegulars
+		if strOnly != "":
+			for strStory: String in Regulars.DIC_STORIES:
+				if strStory != strOnly:
+					objRegulars.dicAt[strStory] = Regulars._count(strStory)
+		while intStop < INT_MOST_STOPS and not objRegulars._all_over():
+			await _stop(arrStations[intStop % 2], arrStations[(intStop + 1) % 2], dicSeen)
+			intStop += 1
+		_expect(objRegulars._all_over(), "every story is over after %d stops: %s" % [intStop, objRegulars.dicAt])
+		# What comes after each: every one of them has to be possible.
+		for strStory: String in Regulars.DIC_STORIES:
+			if strOnly == "" or strStory == strOnly:
+				await _after(strStory, arrStations[intStop % 2], arrStations[(intStop + 1) % 2], dicSeen)
+				intStop += 1
+	print("[regulars_check] scenes seen: %s" % ", ".join(dicSeen.keys()))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
+	GameSettings.intWorldSeed = dicSettings.seed
+	GameSettings.intMountainType = dicSettings.type
+	GameSettings.bolArrivalScene = dicSettings.arrival
+	GameSettings.intLastSeason = dicSettings.season
+	GameSettings.intTimeOfDay = dicSettings.time
+	print("[regulars_check] %s" % ("all passed" if _intFailed == 0 else "%d FAILED" % _intFailed))
+	quit(1 if _intFailed > 0 else 0)
+
+
+# ------------------------------------------------------------------ without a train
+
+## Plays a stop: what's aboard gets off, the chapter happens. Returns the chapter.
+static func _pretend_stop(objRegulars: Regulars, arrAboard: Array[Dictionary], bolSeats: bool, rngPick: RandomNumberGenerator) -> Dictionary:
+	var dicChapter := objRegulars.begin_call(arrAboard, true, bolSeats, bolSeats, rngPick)
+	for dicItem: Dictionary in arrAboard:
+		objRegulars.step_taken("off" if dicItem.has("name") else "unload", dicItem)
+	arrAboard.clear()
+	match str(dicChapter.get("what", "")):
+		"load", "on":
+			var dicLoad := Regulars.make_load(dicChapter)
+			objRegulars.step_taken(str(dicChapter.what), dicLoad)
+			arrAboard.append(dicLoad)
+		"platform":
+			objRegulars.finished()
+	return dicChapter
+
+
+func _check_order(bolSeats: bool) -> void:
+	var objRegulars := Regulars.new()
+	var rngPick := RandomNumberGenerator.new()
+	rngPick.seed = 5
+	var arrAboard: Array[Dictionary] = []
+	var intStops := 0
+	var arrScenes: Array[String] = []
+	while not objRegulars._all_over() and intStops < 60:
+		# Saved and read back each time, as Continue does.
+		var cfgFile := ConfigFile.new()
+		cfgFile.set_value("a", "b", objRegulars.get_save())
+		var cfgRead := ConfigFile.new()
+		cfgRead.parse(cfgFile.encode_to_text())
+		objRegulars = Regulars.new()
+		objRegulars.restore(cfgRead.get_value("a", "b"))
+		var dicChapter := _pretend_stop(objRegulars, arrAboard, bolSeats, rngPick)
+		if not dicChapter.is_empty():
+			arrScenes.append(str(dicChapter.scene))
+		intStops += 1
+	_expect(objRegulars._all_over(), "%s: every story ends, in %d stops: %s" % ["with seats" if bolSeats else "without", intStops, ", ".join(arrScenes)])
+	_expect(arrScenes.has("reunion") != bolSeats and arrScenes.has("set off") == bolSeats, "travelling themselves only with seats")
+	while objRegulars._all_over() and intStops < 200:
+		_pretend_stop(objRegulars, arrAboard, bolSeats, rngPick)
+		intStops += 1
+	_expect(not objRegulars._all_over(), "and it all starts again (stop %d)" % intStops)
+
+
+## A letter that went with an old journey is posted again; a save without stories starts at the beginning.
+func _check_lost() -> void:
+	var objRegulars := Regulars.new()
+	objRegulars.dicAt["letters"] = 1
+	var arrNone: Array[Dictionary] = []
+	var dicNext := objRegulars._next_chapter("letters")
+	_expect(dicNext.scene == "send letter" and int(dicNext.at) == 0, "a lost letter is sent again")
+	objRegulars.dicAt["letters"] = 2
+	objRegulars.dicAt["dog"] = 2
+	_expect(str(objRegulars._next_chapter("dog").scene) == "found dog", "and the dog is found again")
+	var dicPick := objRegulars.begin_call(arrNone, false, false, true, RandomNumberGenerator.new())
+	_expect(dicPick.is_empty(), "nothing goes aboard a full train")
+	objRegulars.restore({})
+	_expect(int(objRegulars.dicAt["letters"]) == 0, "an old save starts at the first chapter")
+
+
+# ------------------------------------------------------------------ on the platform
+
+func _after(strStory: String, objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -> void:
+	var objRegulars := _nodMain.nodJourney.objRegulars
+	for strOther: String in Regulars.DIC_STORIES:
+		objRegulars.dicAt[strOther] = Regulars._count(strOther)
+	Regulars.strAfterOnly = strStory
+	await _stop(objStation, objNext, dicSeen)
+	Regulars.strAfterOnly = ""
+	_expect(dicSeen.has(Regulars.DIC_STORIES[strStory].after), "\"%s\" came" % Regulars.DIC_STORIES[strStory].after)
+
+
+func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -> void:
+	var nodJourney := _nodMain.nodJourney
+	var objRegulars := nodJourney.objRegulars
+	var rngWho := RandomNumberGenerator.new()
+	rngWho.seed = objStation.intIndex + dicSeen.size()
+	nodJourney.arrPassengers.assign(nodJourney.arrPassengers.filter(func(dicItem: Dictionary) -> bool: return dicItem.has("story")))
+	nodJourney.arrParcels.assign(nodJourney.arrParcels.filter(func(dicItem: Dictionary) -> bool: return dicItem.has("story")))
+	for dicItem: Dictionary in nodJourney.arrPassengers + nodJourney.arrParcels:
+		dicItem["to"] = objStation.intIndex
+	var dicWaiting := nodJourney.waiting_at(objStation.intIndex)
+	(dicWaiting.passengers as Array).clear()
+	(dicWaiting.parcels as Array).clear()
+	var bolSeats := nodJourney.intSeats > 0
+	if bolSeats:
+		for intP: int in 3:
+			nodJourney.arrPassengers.append(_someone(rngWho, 0, objStation.intIndex, true))
+			(dicWaiting.passengers as Array).append(_someone(rngWho, objStation.intIndex, objNext.intIndex, false))
+	for intP: int in 1 if bolSeats else 4:
+		nodJourney.arrParcels.append(Journey._parcel(rngWho, 0, objStation.intIndex))
+		(dicWaiting.parcels as Array).append(Journey._parcel(rngWho, objStation.intIndex, objNext.intIndex))
+	PassengerLook.give_looks(nodJourney.arrPassengers, 1)
+	PassengerLook.give_looks(dicWaiting.passengers, 2)
+	var dicBefore := objRegulars.dicAt.duplicate()
+	_nodMain.nodTrain.objDrive.fltDistance = objStation.stop_at(1)
+	_nodMain.nodTrain.objDrive.fltSpeed = 0.0
+	await _wait_for_scene()
+	var objScenes := _nodArrival._objRegular
+	var objCrowd := _nodArrival._objCrowd
+	var objCameras := _nodArrival._objCameras
+	if objScenes == null:
+		_expect(false, "a scene at %s" % objStation.strName)
+		return
+	var fltScene := 0.0
+	var fltNearest := INF
+	var strNearest := ""
+	while _nodArrival.is_playing() and fltScene < 200.0:
+		await process_frame
+		fltScene += _nodArrival.get_process_delta_time()
+		var arrAll := objCrowd.get_walkers()
+		for intA: int in arrAll.size():
+			for intB: int in intA:
+				var objA := arrAll[intA]
+				var objB := arrAll[intB]
+				if not objA.visible or not objB.visible or objA.bolStraight or objB.bolStraight or objA.scale.x < 0.99 or objB.scale.x < 0.99:
+					continue
+				var fltApart := objA.vc2Place.distance_to(objB.vc2Place)
+				if fltApart < fltNearest:
+					fltNearest = fltApart
+					strNearest = "%s %s and %s %s at %.1f s" % [objA.nodModel.name, objA.vc2Place, objB.nodModel.name, objB.vc2Place, _nodArrival._fltClock]
+		if _strShots != "" and _is_ours(objCameras) and objCameras._fltUp > 1.0:
+			var strKey := "%s_%d" % [objCameras.strShot, int(objCameras._fltUp / 1.7)]
+			if not _dicShot.has(strKey + str(objScenes.arrOn)):
+				_dicShot[strKey + str(objScenes.arrOn)] = true
+				await _shoot(objCameras.strShot.replace(" ", "_"))
+	var strAt := "%s at %s" % [", ".join(objScenes.arrOn), objStation.strName]
+	_expect(not _nodArrival.is_playing() and fltScene * _nodArrival.fltPace < _nodArrival.fltLongest, "%s: ended in time (%.0f s)" % [strAt, fltScene * _nodArrival.fltPace])
+	for strScene: String in objScenes.arrOn:
+		dicSeen[strScene] = true
+		_expect(objScenes.arrDone.has(strScene), "\"%s\" got to its end; views: %s" % [strScene, ", ".join(objCameras.arrShown)])
+	_expect(fltNearest > FLT_TOUCH, "nobody walked through anyone (%.2f m: %s)" % [fltNearest, strNearest])
+	_expect(objCrowd.intGaveUp == 0, "nobody got stuck (%d)" % objCrowd.intGaveUp)
+	if not objScenes.arrOn.is_empty() and not dicBefore.values().all(func(varAt: Variant) -> bool: return int(varAt) >= 3):
+		_expect(objRegulars.dicAt != dicBefore, "the stories went on: %s" % objRegulars.dicAt)
+	var dicSaved: Dictionary = SaveGame.read().get("regulars", {})
+	_expect(dicSaved.get("at", {}) == objRegulars.dicAt, "and that is in the save")
+	_nodMain.nodTrain.objDrive.fltSpeed = 6.0
+	for intI: int in 40:
+		await process_frame
+		_nodMain.nodTrain.objDrive.fltSpeed = 6.0
+
+
+## True when the view is of one of the stories' scenes.
+func _is_ours(objCameras: ArrivalCameras) -> bool:
+	for objWho: Walker in objCameras._arrWho:
+		if is_instance_valid(objWho) and objWho.nodModel != null and objWho.nodModel.scene_file_path.get_file().get_basename() in Regulars.DIC_PEOPLE:
+			return true
+	return false
+
+
+static func _someone(rngWho: RandomNumberGenerator, intFrom: int, intTo: int, bolMet: bool) -> Dictionary:
+	return {"from": intFrom, "to": intTo, "name": Folk.first_name(rngWho), "coat": rngWho.randi() % Folk.INT_COATS, "why": Folk.reason(rngWho), "met": bolMet}
+
+
+func _wait_for_scene() -> void:
+	var intStart := Time.get_ticks_msec()
+	while not (_nodArrival.is_playing() and _nodArrival.camPlatform.current) and Time.get_ticks_msec() - intStart < 120000:
+		await physics_frame
+
+
+func _shoot(strName: String) -> void:
+	root.disable_3d = false # (Drawn in software here: only what's looked at.)
+	for intI: int in 2:
+		await process_frame
+	_intShots += 1
+	root.get_texture().get_image().save_png("%s/%02d_%s.png" % [_strShots, _intShots, strName])
+	root.disable_3d = true
+
+
+func _expect(bolOk: bool, strWhat: String) -> void:
+	print("[regulars_check] %s %s" % ["ok  " if bolOk else "FAIL", strWhat])
+	if not bolOk:
+		_intFailed += 1

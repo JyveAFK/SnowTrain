@@ -79,6 +79,34 @@ static func moves(nodRoot: Node3D) -> void:
 	_add(libMoves, "pick_up", 1.0, {"ArmL": [0.0, Vector3.ZERO, 0.5, Vector3(75, 0, 0), 1.0, Vector3(62, 0, 0)], "ArmR": [0.0, Vector3.ZERO, 0.5, Vector3(75, 0, 0), 1.0, Vector3(62, 0, 0)], "Body": [0.0, Vector3.ZERO, 0.5, Vector3(-48, 0, 0), 1.0, Vector3.ZERO], "LegL": [0.0, Vector3.ZERO, 0.5, Vector3(48, 0, 0), 1.0, Vector3.ZERO], "LegR": [0.0, Vector3.ZERO, 0.5, Vector3(48, 0, 0), 1.0, Vector3.ZERO]})
 	_add(libMoves, "throw", 1.0, {"ArmR": [0.0, Vector3.ZERO, 0.3, Vector3(-150, 0, 0), 0.45, Vector3(-260, 0, 0), 1.0, Vector3(-360, 0, 0)], "ArmL": [0.0, Vector3.ZERO, 0.3, Vector3(50, 0, 0), 1.0, Vector3.ZERO], "Body": [0.0, Vector3.ZERO, 0.3, Vector3(9, 0, 0), 0.5, Vector3(-12, 0, 0), 1.0, Vector3.ZERO]})
 	_add(libMoves, "whistle", 1.0, {"ArmL": [0.0, Vector3(135, 0, 22)], "ArmR": [0.0, Vector3(0, 0, 160), 0.5, Vector3(0, 0, 172), 1.0, Vector3(0, 0, 160)], "Body": [0.0, Vector3(4, 0, 0)]})
+	_add(libMoves, "shake_hands", 0.5, {"ArmR": [0.0, Vector3(62, 0, -6), 0.25, Vector3(84, 0, -6), 0.5, Vector3(62, 0, -6)], "Body": [0.0, Vector3(-4, 0, 0)]})
+	_add(libMoves, "play", 1.0, {"ArmL": [0.0, Vector3(58, 0, 4), 0.25, Vector3(74, 0, -14), 0.5, Vector3(58, 0, 4), 0.75, Vector3(74, 0, -14), 1.0, Vector3(58, 0, 4)], "ArmR": [0.0, Vector3(74, 0, 14), 0.25, Vector3(58, 0, -4), 0.5, Vector3(74, 0, 14), 0.75, Vector3(58, 0, -4), 1.0, Vector3(74, 0, 14)], "Body": [0.0, Vector3(0, 0, 4), 0.5, Vector3(0, 0, -4), 1.0, Vector3(0, 0, 4)], "Body:position": [0.0, Vector3.ZERO, 0.25, Vector3(0, 0.03, 0), 0.5, Vector3.ZERO, 0.75, Vector3(0, 0.03, 0), 1.0, Vector3.ZERO]})
+	_add(libMoves, "sad", 3.0, {"ArmL": [0.0, Vector3(14, 0, 2)], "ArmR": [0.0, Vector3(14, 0, -2)], "Body": [0.0, Vector3(-13, 0, 2), 1.5, Vector3(-15, 0, -2), 3.0, Vector3(-13, 0, 2)]})
+	aplMoves.add_animation_library("", libMoves)
+
+
+## A dog's: ArmL and ArmR are its front legs, "Tail" wags.
+static func dog_moves(nodRoot: Node3D) -> void:
+	var aplMoves := AnimationPlayer.new()
+	aplMoves.name = "AnimationPlayer"
+	nodRoot.add_child(aplMoves)
+	var libMoves := AnimationLibrary.new()
+	var arrWag: Array = [0.0, Vector3(0, 0, -28), 0.2, Vector3(0, 0, 28), 0.4, Vector3(0, 0, -28)]
+	_add(libMoves, "RESET", 0.1, {"Tail": [0.0, Vector3.ZERO]})
+	_add(libMoves, "idle", 0.4, {"Tail": arrWag})
+	_add(libMoves, "sad", 0.4, {"Tail": [0.0, Vector3(70, 0, 0)], "Body": [0.0, Vector3(-6, 0, 0)]})
+	var dicWalk := _steps(0.6, 26.0, 26.0, 0.0)
+	dicWalk["Tail"] = [0.0, Vector3(0, 0, -20), 0.3, Vector3(0, 0, 20), 0.6, Vector3(0, 0, -20)]
+	_add(libMoves, "walk", 0.6, dicWalk)
+	var dicRun := {"Tail": [0.0, Vector3(30, 0, 0)], "Body": [0.0, Vector3(9, 0, 0), 0.18, Vector3(-9, 0, 0), 0.36, Vector3(9, 0, 0)],
+		"Body:position": [0.0, Vector3.ZERO, 0.18, Vector3(0, 0.09, 0), 0.36, Vector3.ZERO]}
+	for strLeg: String in ["ArmL", "ArmR"]:
+		dicRun[strLeg] = [0.0, Vector3(50, 0, 0), 0.18, Vector3(-40, 0, 0), 0.36, Vector3(50, 0, 0)]
+	for strLeg: String in ["LegL", "LegR"]:
+		dicRun[strLeg] = [0.0, Vector3(-45, 0, 0), 0.18, Vector3(45, 0, 0), 0.36, Vector3(-45, 0, 0)]
+	_add(libMoves, "run", 0.36, dicRun)
+	_add(libMoves, "cheer", 0.4, {"Tail": arrWag, "Body": [0.0, Vector3.ZERO, 0.2, Vector3(20, 0, 0), 0.4, Vector3.ZERO],
+		"Body:position": [0.0, Vector3.ZERO, 0.2, Vector3(0, 0.2, 0), 0.4, Vector3.ZERO], "ArmL": [0.0, Vector3.ZERO, 0.2, Vector3(50, 0, 0), 0.4, Vector3.ZERO], "ArmR": [0.0, Vector3.ZERO, 0.2, Vector3(50, 0, 0), 0.4, Vector3.ZERO]})
 	aplMoves.add_animation_library("", libMoves)
 
 
@@ -100,7 +128,10 @@ static func _add(libMoves: AnimationLibrary, strName: String, fltTime: float, di
 	animNew.length = fltTime
 	if strName != "RESET" and strName not in ["give", "pick_up", "throw", "whistle"]:
 		animNew.loop_mode = Animation.LOOP_LINEAR
-	for strWhat: String in ["Body", "Body:position", "ArmL", "ArmR", "LegL", "LegR"]:
+	var arrParts: Array[String] = ["Body", "Body:position", "ArmL", "ArmR", "LegL", "LegR"]
+	if dicMoves.has("Tail"):
+		arrParts.append("Tail")
+	for strWhat: String in arrParts:
 		var arrKeys: Array = dicMoves.get(strWhat, [0.0, Vector3.ZERO])
 		var strNode := strWhat.get_slice(":", 0)
 		var strProperty := ":position" if strWhat.ends_with(":position") else ":rotation_degrees"

@@ -63,7 +63,7 @@ static func give_looks(arrWho: Array[Dictionary], intSeed: int) -> void:
 	rngLook.seed = intSeed
 	var arrDeal: Array[String] = []
 	for dicWho: Dictionary in arrWho:
-		if dicWho.has("tall"):
+		if dicWho.has("tall") or dicWho.has("regular"):
 			continue
 		if arrDeal.is_empty():
 			arrDeal = get_models().duplicate()
@@ -84,6 +84,8 @@ static func someone(rngWho: RandomNumberGenerator, dicOther: Dictionary = {}) ->
 
 ## The model id for someone: their own, or another of yours if you've taken that one away.
 static func model_of(dicWho: Dictionary) -> String:
+	if dicWho.has("regular"):
+		return str(dicWho.model) # (Always themselves, see Regulars.)
 	var arrModels := get_models()
 	var strId := str(dicWho.get("model", ""))
 	return strId if strId in arrModels else arrModels[int(dicWho.get("pick", 0)) % arrModels.size()]
@@ -91,6 +93,8 @@ static func model_of(dicWho: Dictionary) -> String:
 
 ## How tall someone is, as a share of their model's own height.
 static func height_of(dicWho: Dictionary) -> float:
+	if dicWho.has("regular"):
+		return 1.0
 	return lerpf(fltShortest, fltTallest, float(dicWho.get("tall", 50)) / 100.0) * (FLT_CHILD if bool(dicWho.get("child", false)) else 1.0)
 
 
@@ -102,7 +106,8 @@ static func make(dicWho: Dictionary) -> Node3D:
 	# Scaled about the ground it stands on, so an offset in your model map scales as well.
 	nodPerson.transform = Transform3D(Basis.from_scale(Vector3.ONE * height_of(dicWho)), Vector3.ZERO) * nodPerson.transform
 	nodPerson.set_meta(STR_META_OWN, nodPerson.transform)
-	Station.dress(nodPerson, Station.ARR_COATS[int(dicWho.get("coat", 0)) % Station.ARR_COATS.size()])
+	if not dicWho.has("regular"):
+		Station.dress(nodPerson, Station.ARR_COATS[int(dicWho.get("coat", 0)) % Station.ARR_COATS.size()])
 	# Standing about, each in their own time (ArrivalScene's Walkers take it from there).
 	var objMoves := PersonMoves.new(nodPerson)
 	objMoves.play("idle")

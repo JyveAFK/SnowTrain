@@ -22,6 +22,9 @@ extends Node
 ## and first calls earn points, and on the early journeys loads go only as far as one station past
 ## the furthest called at, often back again. With no seats only parcels wait, a few more of them.
 ##
+## With arrival scenes on, the regulars' stories (Regulars) go on here too: now and then a parcel or a
+## passenger of theirs is taken aboard besides the ones waiting.
+##
 ## Drop it in: a Node in the main scene with this script; point it at the Train and the
 ## Railway. The main scene (game/main.gd) hands it a saved journey to carry on from
 ## (`dicStart`) before the ride starts; with none it starts a new journey at the first
@@ -95,6 +98,8 @@ var objLastMissed: RailStation
 var dicVisits := {}
 var intLastStation := 0
 var enmPhase := Phase.TRAVELLING
+## The people whose stories go on from stop to stop.
+var objRegulars := Regulars.new()
 ## The station being called at (or just called at), else null.
 var objHere: RailStation
 
@@ -153,11 +158,13 @@ func _start() -> void:
 	_intSeed = nodRailway.objRoute.intSeed
 	if dicStart.is_empty():
 		intLastStation = 0
+		objRegulars.restore_last()
 		_dicPassing[0] = false # Starting there counts as calling.
 		_save()
 		print("[Journey] a new journey from %s" % RailStation.make_name(_intSeed, 0))
 	else:
 		intLastStation = nodRailway.get_start_station(int(dicStart.get("station", 0)))
+		objRegulars.restore(dicStart.get("regulars", {}))
 		arrPassengers = _dictionaries(dicStart.get("passengers", []))
 		arrParcels = _dictionaries(dicStart.get("parcels", []))
 		intDeliveredPassengers = int(dicStart.get("delivered_passengers", 0))
@@ -217,10 +224,32 @@ func _begin_call(objStation: RailStation) -> void:
 			break
 		_arrSteps.append({"what": "load", "item": dicParcel})
 		intRoomFree -= 1
+	_add_regulars(objStation, dicWaiting, intSeatsFree, intRoomFree)
 	print("[Journey] calling at %s: %d off, %d on, %d parcels off, %d on" % [objStation.strName,
 		_count(_arrSteps, "off"), _count(_arrSteps, "on"), _count(_arrSteps, "unload"), _count(_arrSteps, "load")])
 	changed.emit()
 	call_started.emit(objStation)
+
+
+## The regulars' chapter at this stop: what goes aboard for it joins the ones waiting here.
+func _add_regulars(objStation: RailStation, dicWaiting: Dictionary, intSeatsFree: int, intRoomFree: int) -> void:
+	if nodArrival == null or not nodArrival.bolEnabled or not GameSettings.bolArrivalScene or objStation.is_cargo_only():
+		objRegulars.dicHere = {}
+		return
+	var intHere := objStation.intIndex
+	var rngPick := RandomNumberGenerator.new()
+	rngPick.seed = hash(Vector4i(_intSeed, intHere, int(dicVisits.get(intHere, 0)), 8117))
+	var dicChapter := objRegulars.begin_call(arrPassengers + arrParcels, intRoomFree > 0, intSeatsFree > 0, intSeats > 0, rngPick)
+	var strWhat := str(dicChapter.get("what", ""))
+	if strWhat != "load" and strWhat != "on":
+		return
+	var objRoute := nodRailway.objRoute
+	var intStations := objRoute.get_station_count() if objRoute.is_finished() else objRoute.intEndStation + 1
+	var dicLoad := Regulars.make_load(dicChapter)
+	dicLoad["from"] = intHere
+	dicLoad["to"] = _keep_near(intHere, pick_destination(rngPick, intHere, 0.0, intStations, objRoute.bolLoop))
+	(dicWaiting["passengers" if strWhat == "on" else "parcels"] as Array).append(dicLoad)
+	_arrSteps.append({"what": strWhat, "item": dicLoad})
 
 
 ## True while the arrival scene is playing this call (it takes the steps then).
@@ -276,6 +305,7 @@ func _take_step() -> void:
 		"load":
 			(dicWaiting.parcels as Array).erase(dicItem)
 			arrParcels.append(dicItem)
+	objRegulars.step_taken(str(dicStep.what), dicItem)
 	_show_waiting(objHere.intIndex)
 	step_taken.emit(str(dicStep.what), dicItem)
 	changed.emit()
@@ -353,7 +383,9 @@ func _save() -> void:
 		"missed": intMissedStations,
 		"shape": nodRailway.enmShape,
 		"line": nodRailway.get_line(),
+		"regulars": objRegulars.get_save(),
 	})
+	objRegulars.keep()
 
 
 ## Notes stations the train runs alongside, and counts one as missed once the whole train

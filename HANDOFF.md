@@ -736,6 +736,20 @@ crowded platform someone still has to push through (once in about 70 scenes in t
 
 Checks: `little_scenes_check` (new), `arrival_check`.
 
+## Done (arrival scenes part 3: the regulars, 29 Dec 2026)
+
+- **`Regulars`** (one on the Journey) knows how far each story is. `begin_call()` picks at most one chapter for a stop: two
+  stories at a time are open, the one that waited longest goes first, one with something aboard waits until it gets there.
+  Loads are ordinary passengers and parcels with "story" and "at" in their dictionary, so everything else (seats, room,
+  points, the route map, saving) treats them as usual. `step_taken()` and `finished()` move a story on.
+- **Lost loads:** after a new journey a story whose load went with the old one steps back to sending it off.
+- **`RegularScenes`** acts them out; ArrivalScene asks it wherever a load has a "story". A platform scene keeps the
+  whistle waiting until its end.
+- **`ArrivalScene.meet()`** is the one place two people meet: hug, reunion, child, gift or handshake.
+- **Cameras:** `FLT_STORY` shots go before the others and are tried again; at night a soft light goes with the close shots.
+
+Checks: `regulars_check` (new), `little_scenes_check`, `arrival_check`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
