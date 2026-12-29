@@ -38,49 +38,26 @@ height = 0.044
 radial_segments = 14
 rings = 7
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hu1wy"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smvse"]
 albedo_color = Color(0.75, 0.13, 0.12, 1)
 roughness = 0.8
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_smvse"]
-material = SubResource("StandardMaterial3D_hu1wy")
+[sub_resource type="CylinderMesh" id="CylinderMesh_mrryn"]
+material = SubResource("StandardMaterial3D_smvse")
 top_radius = 0.06
 bottom_radius = 0.06
 height = 0.5
 radial_segments = 8
 rings = 1
 
-[sub_resource type="SphereMesh" id="SphereMesh_mrryn"]
+[sub_resource type="SphereMesh" id="SphereMesh_cwwvu"]
 material = SubResource("StandardMaterial3D_27h7n")
 radius = 0.065
 height = 0.13
 radial_segments = 8
 rings = 4
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_cwwvu"]
-material = SubResource("StandardMaterial3D_crx1u")
-top_radius = 0.075
-bottom_radius = 0.075
-height = 0.5
-radial_segments = 8
-rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_fkj8t"]
-material = SubResource("StandardMaterial3D_hu1wy")
-top_radius = 0.06
-bottom_radius = 0.06
-height = 0.5
-radial_segments = 8
-rings = 1
-
-[sub_resource type="SphereMesh" id="SphereMesh_wic05"]
-material = SubResource("StandardMaterial3D_27h7n")
-radius = 0.065
-height = 0.13
-radial_segments = 8
-rings = 4
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_ww3jo"]
 material = SubResource("StandardMaterial3D_crx1u")
 top_radius = 0.075
 bottom_radius = 0.075
@@ -88,27 +65,42 @@ height = 0.5
 radial_segments = 8
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rice3"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_wic05"]
+material = SubResource("StandardMaterial3D_smvse")
+top_radius = 0.06
+bottom_radius = 0.06
+height = 0.5
+radial_segments = 8
+rings = 1
+
+[sub_resource type="SphereMesh" id="SphereMesh_ww3jo"]
+material = SubResource("StandardMaterial3D_27h7n")
+radius = 0.065
+height = 0.13
+radial_segments = 8
+rings = 4
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rice3"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.075
+bottom_radius = 0.075
+height = 0.5
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f3dip"]
 albedo_color = Color(0.3, 0.17, 0.08, 1)
 roughness = 0.8
 
-[sub_resource type="SphereMesh" id="SphereMesh_f3dip"]
-material = SubResource("StandardMaterial3D_rice3")
+[sub_resource type="SphereMesh" id="SphereMesh_lwqyx"]
+material = SubResource("StandardMaterial3D_f3dip")
 radius = 0.185
 height = 0.37
 radial_segments = 14
 rings = 7
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_lwqyx"]
-material = SubResource("StandardMaterial3D_hu1wy")
-top_radius = 0.246
-bottom_radius = 0.246
-height = 0.07
-radial_segments = 14
-rings = 1
-
 [sub_resource type="CylinderMesh" id="CylinderMesh_6aetk"]
-material = SubResource("StandardMaterial3D_hu1wy")
+material = SubResource("StandardMaterial3D_smvse")
 top_radius = 0.246
 bottom_radius = 0.246
 height = 0.07
@@ -116,14 +108,22 @@ radial_segments = 14
 rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_n5u6x"]
-material = SubResource("StandardMaterial3D_hu1wy")
+material = SubResource("StandardMaterial3D_smvse")
 top_radius = 0.246
 bottom_radius = 0.246
 height = 0.07
 radial_segments = 14
 rings = 1
 
-[sub_resource type="Animation" id="Animation_lp4sl"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_lp4sl"]
+material = SubResource("StandardMaterial3D_smvse")
+top_radius = 0.246
+bottom_radius = 0.246
+height = 0.07
+radial_segments = 14
+rings = 1
+
+[sub_resource type="Animation" id="Animation_3qgs3"]
 length = 0.1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -198,7 +198,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_3qgs3"]
+[sub_resource type="Animation" id="Animation_dnd1l"]
 length = 2.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -274,7 +274,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_dnd1l"]
+[sub_resource type="Animation" id="Animation_jik4o"]
 length = 0.95
 loop_mode = 1
 tracks/0/type = "value"
@@ -350,7 +350,7 @@ tracks/5/keys = {
 "values": [Vector3(-26, 0, 0), Vector3(26, 0, 0), Vector3(-26, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_jik4o"]
+[sub_resource type="Animation" id="Animation_8dg1c"]
 length = 0.6
 loop_mode = 1
 tracks/0/type = "value"
@@ -426,7 +426,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_8dg1c"]
+[sub_resource type="Animation" id="Animation_aqt2m"]
 length = 1.2
 loop_mode = 1
 tracks/0/type = "value"
@@ -502,7 +502,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(24, 0, 8), Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_aqt2m"]
+[sub_resource type="Animation" id="Animation_yf043"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -576,7 +576,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_yf043"]
+[sub_resource type="Animation" id="Animation_w5wqw"]
 length = 1.6
 loop_mode = 1
 tracks/0/type = "value"
@@ -652,7 +652,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_w5wqw"]
+[sub_resource type="Animation" id="Animation_4jyar"]
 length = 1.6
 loop_mode = 1
 tracks/0/type = "value"
@@ -728,7 +728,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_4jyar"]
+[sub_resource type="Animation" id="Animation_wnh2w"]
 length = 3.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -804,7 +804,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_wnh2w"]
+[sub_resource type="Animation" id="Animation_iw253"]
 length = 3.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -880,7 +880,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_iw253"]
+[sub_resource type="Animation" id="Animation_o17g5"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -954,7 +954,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0), Vector3(48, 0, 0), Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_o17g5"]
+[sub_resource type="Animation" id="Animation_e0qs6"]
 loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -1029,7 +1029,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_e0qs6"]
+[sub_resource type="Animation" id="Animation_ih5u3"]
 length = 0.55
 loop_mode = 1
 tracks/0/type = "value"
@@ -1105,7 +1105,7 @@ tracks/5/keys = {
 "values": [Vector3(-48, 0, 0), Vector3(48, 0, 0), Vector3(-48, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_ih5u3"]
+[sub_resource type="Animation" id="Animation_ju6i0"]
 length = 3.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -1181,7 +1181,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_ju6i0"]
+[sub_resource type="Animation" id="Animation_ps6ci"]
 length = 0.5
 loop_mode = 1
 tracks/0/type = "value"
@@ -1257,7 +1257,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_ps6ci"]
+[sub_resource type="Animation" id="Animation_v0v7k"]
 length = 4.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -1333,7 +1333,7 @@ tracks/5/keys = {
 "values": [Vector3(84, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_v0v7k"]
+[sub_resource type="Animation" id="Animation_g01h7"]
 length = 2.4
 loop_mode = 1
 tracks/0/type = "value"
@@ -1409,7 +1409,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_g01h7"]
+[sub_resource type="Animation" id="Animation_klsci"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1483,7 +1483,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_klsci"]
+[sub_resource type="Animation" id="Animation_2vu0h"]
 length = 0.95
 loop_mode = 1
 tracks/0/type = "value"
@@ -1559,7 +1559,7 @@ tracks/5/keys = {
 "values": [Vector3(-28, 0, 0), Vector3(28, 0, 0), Vector3(-28, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_2vu0h"]
+[sub_resource type="Animation" id="Animation_b4f15"]
 length = 0.8
 loop_mode = 1
 tracks/0/type = "value"
@@ -1635,7 +1635,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_b4f15"]
+[sub_resource type="Animation" id="Animation_tdjf8"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1709,105 +1709,105 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_tdjf8"]
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_kd44w"]
 _data = {
-&"RESET": SubResource("Animation_lp4sl"),
-&"carry": SubResource("Animation_3qgs3"),
-&"carry_walk": SubResource("Animation_dnd1l"),
-&"cheer": SubResource("Animation_jik4o"),
-&"dance": SubResource("Animation_8dg1c"),
-&"give": SubResource("Animation_aqt2m"),
-&"hold_hands": SubResource("Animation_yf043"),
-&"hug": SubResource("Animation_w5wqw"),
-&"idle": SubResource("Animation_4jyar"),
-&"look_up": SubResource("Animation_wnh2w"),
-&"pick_up": SubResource("Animation_iw253"),
-&"play": SubResource("Animation_o17g5"),
-&"run": SubResource("Animation_e0qs6"),
-&"sad": SubResource("Animation_ih5u3"),
-&"shake_hands": SubResource("Animation_ju6i0"),
-&"sit": SubResource("Animation_ps6ci"),
-&"talk": SubResource("Animation_v0v7k"),
-&"throw": SubResource("Animation_g01h7"),
-&"walk": SubResource("Animation_klsci"),
-&"wave": SubResource("Animation_2vu0h"),
-&"whistle": SubResource("Animation_b4f15")
+&"RESET": SubResource("Animation_3qgs3"),
+&"carry": SubResource("Animation_dnd1l"),
+&"carry_walk": SubResource("Animation_jik4o"),
+&"cheer": SubResource("Animation_8dg1c"),
+&"dance": SubResource("Animation_aqt2m"),
+&"give": SubResource("Animation_yf043"),
+&"hold_hands": SubResource("Animation_w5wqw"),
+&"hug": SubResource("Animation_4jyar"),
+&"idle": SubResource("Animation_wnh2w"),
+&"look_up": SubResource("Animation_iw253"),
+&"pick_up": SubResource("Animation_o17g5"),
+&"play": SubResource("Animation_e0qs6"),
+&"run": SubResource("Animation_ih5u3"),
+&"sad": SubResource("Animation_ju6i0"),
+&"shake_hands": SubResource("Animation_ps6ci"),
+&"sit": SubResource("Animation_v0v7k"),
+&"talk": SubResource("Animation_g01h7"),
+&"throw": SubResource("Animation_klsci"),
+&"walk": SubResource("Animation_2vu0h"),
+&"wave": SubResource("Animation_b4f15"),
+&"whistle": SubResource("Animation_tdjf8")
 }
 
-[node name="Robin" type="Node3D" unique_id=1208462377]
+[node name="Robin" type="Node3D" unique_id=1425269746]
 
-[node name="Figure" type="Node3D" parent="." unique_id=711263939]
+[node name="Figure" type="Node3D" parent="." unique_id=1218838885]
 transform = Transform3D(0.66, 0, 0, 0, 0.66, 0, 0, 0, 0.66, 0, 0, 0)
 
-[node name="Body" type="Node3D" parent="Figure" unique_id=542980577]
+[node name="Body" type="Node3D" parent="Figure" unique_id=772240336]
 
-[node name="Outfit" type="MeshInstance3D" parent="Figure/Body" unique_id=324537341]
+[node name="Outfit" type="MeshInstance3D" parent="Figure/Body" unique_id=1782102786]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 0)
 mesh = SubResource("CapsuleMesh_b0xh5")
 
-[node name="Head" type="MeshInstance3D" parent="Figure/Body" unique_id=527663279]
+[node name="Head" type="MeshInstance3D" parent="Figure/Body" unique_id=2061027862]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
 mesh = SubResource("SphereMesh_1js5k")
 
-[node name="Eye" type="MeshInstance3D" parent="Figure/Body" unique_id=1252995213]
+[node name="Eye" type="MeshInstance3D" parent="Figure/Body" unique_id=692176920]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.06, 1.48, -0.155)
 mesh = SubResource("SphereMesh_de7l7")
 
-[node name="Eye2" type="MeshInstance3D" parent="Figure/Body" unique_id=916042237]
+[node name="Eye2" type="MeshInstance3D" parent="Figure/Body" unique_id=1608738543]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 1.48, -0.155)
 mesh = SubResource("SphereMesh_huap0")
 
-[node name="ArmL" type="Node3D" parent="Figure/Body" unique_id=1728261568]
+[node name="ArmL" type="Node3D" parent="Figure/Body" unique_id=1160806437]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, 1.18, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Figure/Body/ArmL" unique_id=1132558631]
+[node name="Sleeve" type="MeshInstance3D" parent="Figure/Body/ArmL" unique_id=51381337]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
-mesh = SubResource("CylinderMesh_smvse")
+mesh = SubResource("CylinderMesh_mrryn")
 
-[node name="Hand" type="MeshInstance3D" parent="Figure/Body/ArmL" unique_id=1055081615]
+[node name="Hand" type="MeshInstance3D" parent="Figure/Body/ArmL" unique_id=25679304]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-mesh = SubResource("SphereMesh_mrryn")
+mesh = SubResource("SphereMesh_cwwvu")
 
-[node name="LegL" type="Node3D" parent="Figure/Body" unique_id=1599054469]
+[node name="LegL" type="Node3D" parent="Figure/Body" unique_id=698154861]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.5, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="Figure/Body/LegL" unique_id=864308309]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
-mesh = SubResource("CylinderMesh_cwwvu")
-
-[node name="ArmR" type="Node3D" parent="Figure/Body" unique_id=424907696]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 1.18, 0)
-
-[node name="Sleeve" type="MeshInstance3D" parent="Figure/Body/ArmR" unique_id=717458034]
+[node name="Trouser" type="MeshInstance3D" parent="Figure/Body/LegL" unique_id=2003890696]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_fkj8t")
 
-[node name="Hand" type="MeshInstance3D" parent="Figure/Body/ArmR" unique_id=723502619]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-mesh = SubResource("SphereMesh_wic05")
+[node name="ArmR" type="Node3D" parent="Figure/Body" unique_id=616402496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 1.18, 0)
 
-[node name="LegR" type="Node3D" parent="Figure/Body" unique_id=295773397]
+[node name="Sleeve" type="MeshInstance3D" parent="Figure/Body/ArmR" unique_id=1015703504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+mesh = SubResource("CylinderMesh_wic05")
+
+[node name="Hand" type="MeshInstance3D" parent="Figure/Body/ArmR" unique_id=1328320358]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("SphereMesh_ww3jo")
+
+[node name="LegR" type="Node3D" parent="Figure/Body" unique_id=1706324592]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.5, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="Figure/Body/LegR" unique_id=453464343]
+[node name="Trouser" type="MeshInstance3D" parent="Figure/Body/LegR" unique_id=1364117286]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
-mesh = SubResource("CylinderMesh_ww3jo")
+mesh = SubResource("CylinderMesh_rice3")
 
-[node name="Hair" type="MeshInstance3D" parent="Figure/Body" unique_id=1713371826]
+[node name="Hair" type="MeshInstance3D" parent="Figure/Body" unique_id=20465245]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.045)
-mesh = SubResource("SphereMesh_f3dip")
+mesh = SubResource("SphereMesh_lwqyx")
 
-[node name="Stripe" type="MeshInstance3D" parent="Figure/Body" unique_id=397114213]
+[node name="Stripe" type="MeshInstance3D" parent="Figure/Body" unique_id=1334417725]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
-mesh = SubResource("CylinderMesh_lwqyx")
-
-[node name="Stripe2" type="MeshInstance3D" parent="Figure/Body" unique_id=886782962]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
 mesh = SubResource("CylinderMesh_6aetk")
 
-[node name="Stripe3" type="MeshInstance3D" parent="Figure/Body" unique_id=406966634]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.06, 0)
+[node name="Stripe2" type="MeshInstance3D" parent="Figure/Body" unique_id=1301061157]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
 mesh = SubResource("CylinderMesh_n5u6x")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="Figure" unique_id=1132748528]
-libraries/ = SubResource("AnimationLibrary_tdjf8")
+[node name="Stripe3" type="MeshInstance3D" parent="Figure/Body" unique_id=974031466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.06, 0)
+mesh = SubResource("CylinderMesh_lp4sl")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Figure" unique_id=713665457]
+libraries/ = SubResource("AnimationLibrary_kd44w")

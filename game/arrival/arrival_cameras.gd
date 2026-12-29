@@ -33,9 +33,12 @@ const FLT_FROM_TRAIN := 3.4 # m from the track's centre, close shots: not right 
 const FLT_EYES := 1.5 # m above the platform, close shots.
 const FLT_LEFT := 3.7 # m people are from where it happened when their view is over.
 const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
-const FLT_ONE_VIEW := 14.0 # s follow() stays with the same view.
+const FLT_ONE_VIEW := 14.0 # s stay_with() keeps the same view.
 const FLT_PEOPLE_FOV := 0.86 # Close shots: this much of the camera's own angle.
-const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card).
+const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card). Lower for the small, see face_of().
+const FLT_GROWN := 1.7 # m, how tall people are for whom these are meant.
+const FLT_EYES_LOW := 0.85 # m, instead of FLT_EYES for the very smallest.
+const FLT_TOO_LOW := 0.2 # rad below the middle of the picture: any lower, and the card hides them.
 
 ## Shortest and longest a view stays up (s), and how long once everyone is aboard.
 var fltLeast := 3.0
@@ -131,7 +134,7 @@ func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: fl
 
 ## The same, now: someone is about to have a bubble that nobody should miss (StoryPlayer). Stays on them for
 ## fltSeconds, or goes there; with no clear view of them it's tried like any other film().
-func follow(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltSeconds: float) -> void:
+func stay_with(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltSeconds: float) -> void:
 	_arrToFilm = _arrToFilm.filter(func(dicFilm: Dictionary) -> bool: return str(dicFilm.what) != strWhat)
 	if bolHold:
 		return
@@ -253,7 +256,7 @@ func _aim(fltDelta: float) -> void:
 		var vc3Mid := Vector3.ZERO
 		for objWho: Walker in _arrWho:
 			vc3Mid += objWho.position / float(_arrWho.size())
-		_vc3Look = _vc3Look.lerp(vc3Mid + Vector3.UP * FLT_FACE, 1.0 - exp(-3.0 * fltDelta))
+		_vc3Look = _vc3Look.lerp(vc3Mid + Vector3.UP * face_of(_arrWho), 1.0 - exp(-3.0 * fltDelta))
 	var fltT := smoothstep(0.0, maxf(_fltStay, 0.1) * 1.2, _fltUp)
 	var vc3At := _vc3From.lerp(_vc3To, fltT)
 	_camPlatform.global_position = _nodStation.to_global(vc3At)
@@ -292,6 +295,19 @@ func _light_faces() -> void:
 	_lgtFill.visible = GameSettings.fltNightLights > 0.01
 
 
+## How high above the platform a close shot of these people looks: lower for children and dogs.
+static func face_of(arrWho: Array[Walker]) -> float:
+	if arrWho.is_empty():
+		return FLT_FACE
+	var fltMean := 0.0
+	var fltSmallest := 1.0
+	for objWho: Walker in arrWho:
+		var fltShare := minf(objWho.fltTall / FLT_GROWN, 1.0)
+		fltMean += fltShare / float(arrWho.size())
+		fltSmallest = minf(fltSmallest, fltShare)
+	return FLT_FACE * (fltMean + fltSmallest) * 0.5
+
+
 ## Where to see arrWho round vc2At from: camera, where it drifts to, what it looks at (station-local). Empty:
 ## nowhere is clear, unless bolAny (then the best there is).
 func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: RandomNumberGenerator) -> Array[Vector3]:
@@ -301,6 +317,8 @@ func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: Ra
 	var vc2Two := Vector2.ZERO
 	if arrWho.size() == 2 and not arrWho[0].is_walking() and not arrWho[1].is_walking() and maxf(arrWho[0].vc2Place.distance_to(vc2At), arrWho[1].vc2Place.distance_to(vc2At)) < 2.5:
 		vc2Two = arrWho[1].vc2Place - arrWho[0].vc2Place
+	var fltFace := face_of(arrWho)
+	var fltEyes := lerpf(FLT_EYES_LOW, FLT_EYES, fltFace / FLT_FACE)
 	for fltAway: float in ([3.9, 4.6, 3.3, 2.8] if vc2Two.length() < 2.0 else [4.6, 5.4, 3.9]):
 		for intI: int in 16:
 			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / 16.0) * fltAway
@@ -316,11 +334,14 @@ func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: Ra
 			for objWho: Walker in arrWho:
 				if not objWho.is_walking() and objWho.vc2Place.distance_to(vc2At) < 2.5:
 					var vc3Way := _objCrowd.to_direction(vc2Try, (vc2At - vc2Try).normalized())
-					fltCost += 1.8 * maxf(-objWho.basis.z.dot(vc3Way) - 0.1, 0.0) / float(arrWho.size())
+					fltCost += 2.8 * maxf(-objWho.basis.z.dot(vc3Way) - 0.1, 0.0) / float(arrWho.size())
 			# Nobody in it should come right past the camera on their way there.
 			for objWho: Walker in arrWho:
 				var vc2Near := Geometry2D.get_closest_point_to_segment(vc2Try, objWho.vc2Place, vc2At)
 				fltCost += 3.0 * maxf(2.2 - vc2Near.distance_to(vc2Try), 0.0)
+				# Nor should a dog in front of the others be down behind the card.
+				var fltBelow := atan2(fltEyes - objWho.fltTall * 0.5, maxf(objWho.vc2Place.distance_to(vc2Try), 0.1)) - atan2(fltEyes - fltFace, fltAway)
+				fltCost += 12.0 * maxf(fltBelow - FLT_TOO_LOW, 0.0)
 			if fltCost < fltBest:
 				fltBest = fltCost
 				vc2Spot = vc2Try
@@ -328,8 +349,8 @@ func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: Ra
 		vc2Spot = _objCrowd.clamp_place(vc2At + Vector2(3.0, 2.5))
 	elif fltBest > 3.5 and not bolAny:
 		return []
-	var vc3From := _objCrowd.to_point(vc2Spot, FLT_EYES)
-	var vc3Look := _objCrowd.to_point(vc2At, FLT_FACE)
+	var vc3From := _objCrowd.to_point(vc2Spot, fltEyes)
+	var vc3Look := _objCrowd.to_point(vc2At, fltFace)
 	return [vc3From, vc3From.lerp(vc3Look, 0.12) + Vector3.UP * 0.05, vc3Look]
 
 
@@ -347,11 +368,11 @@ func show_again(strWhat: String, arrView: Array[Vector3], fltSeconds: float) -> 
 	_light_faces()
 
 
-## Turns to where the people are now (INF: nobody there to look at).
+## Turns to where the people are now, at the height of face_of() (INF: nobody there to look at).
 func follow(vc3Middle: Vector3, fltDelta: float) -> void:
 	_fltUp += fltDelta
 	if vc3Middle != Vector3.INF:
-		_vc3Look = _vc3Look.lerp(vc3Middle + Vector3.UP * FLT_FACE, 1.0 - exp(-3.0 * fltDelta))
+		_vc3Look = _vc3Look.lerp(vc3Middle, 1.0 - exp(-3.0 * fltDelta))
 	_aim(fltDelta)
 
 

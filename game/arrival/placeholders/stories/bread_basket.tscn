@@ -60,28 +60,28 @@ height = 0.42
 radial_segments = 14
 rings = 1
 
-[node name="BreadBasket" type="Node3D" unique_id=2128777535]
+[node name="BreadBasket" type="Node3D" unique_id=1738816874]
 
-[node name="Basket" type="MeshInstance3D" parent="." unique_id=74802103]
+[node name="Basket" type="MeshInstance3D" parent="." unique_id=131316028]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
 mesh = SubResource("CylinderMesh_hvqa2")
 
-[node name="Rim" type="MeshInstance3D" parent="." unique_id=1178585911]
+[node name="Rim" type="MeshInstance3D" parent="." unique_id=1984427738]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.185, 0)
 mesh = SubResource("CylinderMesh_1opbq")
 
-[node name="Loaf" type="MeshInstance3D" parent="." unique_id=127627552]
+[node name="Loaf" type="MeshInstance3D" parent="." unique_id=678997175]
 transform = Transform3D(1, 0, 0, 0, 0.4535961, -0.8912074, 0, 0.8912074, 0.4535961, -0.13, 0.2, 0)
 mesh = SubResource("CylinderMesh_mffff")
 
-[node name="Loaf2" type="MeshInstance3D" parent="." unique_id=48120142]
+[node name="Loaf2" type="MeshInstance3D" parent="." unique_id=156804054]
 transform = Transform3D(1, 0, 0, 0, 0.4535961, -0.8912074, 0, 0.8912074, 0.4535961, -0.04, 0.2, 0.03)
 mesh = SubResource("CylinderMesh_t37pb")
 
-[node name="Loaf3" type="MeshInstance3D" parent="." unique_id=802209974]
+[node name="Loaf3" type="MeshInstance3D" parent="." unique_id=185248825]
 transform = Transform3D(1, 0, 0, 0, 0.4535961, -0.8912074, 0, 0.8912074, 0.4535961, 0.05, 0.2, 0)
 mesh = SubResource("CylinderMesh_5ttwu")
 
-[node name="Loaf4" type="MeshInstance3D" parent="." unique_id=1710085518]
+[node name="Loaf4" type="MeshInstance3D" parent="." unique_id=1834059549]
 transform = Transform3D(1, 0, 0, 0, 0.4535961, -0.8912074, 0, 0.8912074, 0.4535961, 0.14, 0.2, 0.03)
 mesh = SubResource("CylinderMesh_30mkm")

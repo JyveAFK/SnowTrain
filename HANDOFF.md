@@ -794,6 +794,23 @@ Checks: `title_check` (new part), `title_shots -- --about`.
 
 Checks: `crossing_check` (new), `train_model_check`, `arrival_check`, `regulars_check` (Replay), `career_check -- --part=station` and `--part=matestops`.
 
+## Done (slow stories, 29 Dec 2026)
+
+- **`SlowStories`** is only tables: fifteen stories, 91 chapters, each a cast, things and a list of beats. **`StoryPlayer`** finds
+  room on the platform (or a bench), puts everyone there and does the beats in order; its bubbles come one at a time, each
+  once the camera is on whoever has it. A new story needs a table and models, no code.
+- **Pacing** (`Regulars.begin_call()`): one story moves on at a stop, none at 15% (`FLT_QUIET`) or where a story's load arrives.
+  Three ordinary stories are open at a time and two more that wait for a season or an hour, so those hold up nobody. In
+  the check's long career (the seasons and hours going round) everything is over after about 200 stops, the romance runs from
+  stop 12 to 68 and the puppy from 21 to 115.
+- **Cameras:** `stay_with()` keeps one view for a whole small scene, `face_of()` looks lower for children and dogs, and what
+  stands right where the camera looks (a chess table) no longer counts as in the way.
+- **Replay** has the whole scene: `story_over()` ends the recording with the last beat.
+- The kite is stuck on a signpost, not the station house roof: up there no platform camera sees it.
+- "Dawn", "dusk" and "night" follow the hour the game shows (the clock), so someone who always plays at noon doesn't get those.
+
+Checks: `regulars_check` (with `--story=` for each of the fifteen), `little_scenes_check`, `arrival_check`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

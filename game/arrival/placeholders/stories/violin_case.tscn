@@ -8,16 +8,16 @@ roughness = 0.8
 material = SubResource("StandardMaterial3D_ihsc2")
 size = Vector3(0.62, 0.22, 0.14)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lga11"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_444v1"]
 albedo_color = Color(0.85, 0.68, 0.25, 1)
 roughness = 0.8
 
 [sub_resource type="BoxMesh" id="BoxMesh_8yfsj"]
-material = SubResource("StandardMaterial3D_lga11")
+material = SubResource("StandardMaterial3D_444v1")
 size = Vector3(0.05, 0.05, 0.15)
 
 [sub_resource type="BoxMesh" id="BoxMesh_hy4x5"]
-material = SubResource("StandardMaterial3D_lga11")
+material = SubResource("StandardMaterial3D_444v1")
 size = Vector3(0.05, 0.05, 0.15)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
@@ -28,20 +28,20 @@ roughness = 0.8
 material = SubResource("StandardMaterial3D_crx1u")
 size = Vector3(0.14, 0.03, 0.04)
 
-[node name="ViolinCase" type="Node3D" unique_id=446463477]
+[node name="ViolinCase" type="Node3D" unique_id=132291256]
 
-[node name="Case" type="MeshInstance3D" parent="." unique_id=231153813]
+[node name="Case" type="MeshInstance3D" parent="." unique_id=1926194339]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
 mesh = SubResource("BoxMesh_7dpvc")
 
-[node name="Clasp" type="MeshInstance3D" parent="." unique_id=575265054]
+[node name="Clasp" type="MeshInstance3D" parent="." unique_id=34602712]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.2, 0)
 mesh = SubResource("BoxMesh_8yfsj")
 
-[node name="Clasp2" type="MeshInstance3D" parent="." unique_id=1502204863]
+[node name="Clasp2" type="MeshInstance3D" parent="." unique_id=644942181]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.2, 0)
 mesh = SubResource("BoxMesh_hy4x5")
 
-[node name="Grip" type="MeshInstance3D" parent="." unique_id=1129133230]
+[node name="Grip" type="MeshInstance3D" parent="." unique_id=1770000897]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.245, 0)
 mesh = SubResource("BoxMesh_lvxpf")

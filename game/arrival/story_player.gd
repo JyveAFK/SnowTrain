@@ -17,6 +17,7 @@ const FLT_TAIL := 3.6
 const FLT_NEAR := 0.66 # m between two people who stand together.
 const FLT_ROOM := 0.42 # m of room round everyone's places.
 const FLT_IN_VIEW := 2.3 # m from whoever has the bubble: these are in the picture too.
+const FLT_LOOKED_AT := 4.6 # m, and this far for who they are looking at.
 const INT_TRIES := 160
 const FLT_FURTHEST := 40.0 # m along the platform from the middle of the train.
 const FLT_PUSH := 0.8 # m in front that a pram or trolley is.
@@ -251,6 +252,7 @@ func _next() -> void:
 		return
 	_intBeat += 1
 	if _intBeat >= _arrBeats.size():
+		_nodStage.story_over()
 		_cbOver.call()
 		return
 	var arrBeat: Array = _arrBeats[_intBeat]
@@ -403,11 +405,14 @@ func _say(strKey: String, strIcon: String, strMove: String, fltSeconds: float) -
 			.act(strMove, fltSeconds + FLT_AFTER))
 
 
-## Someone and whoever of the scene is near them.
+## Someone, whoever of the scene is near them and who they are looking at, if that one isn't far.
 func _group(objWho: Walker) -> Array[Walker]:
 	var arrGroup: Array[Walker] = [objWho]
 	for strKey: String in _dicWho:
-		if _is_here(strKey) and _dicWho[strKey] != objWho and (_dicWho[strKey] as Walker).vc2Place.distance_to(objWho.vc2Place) < FLT_IN_VIEW:
+		if not _is_here(strKey) or _dicWho[strKey] == objWho:
+			continue
+		var bolLooks := str(_dicLook[str(_dicWho.find_key(objWho))]) == strKey
+		if (_dicWho[strKey] as Walker).vc2Place.distance_to(objWho.vc2Place) < (FLT_LOOKED_AT if bolLooks else FLT_IN_VIEW):
 			arrGroup.append(_dicWho[strKey])
 	return arrGroup
 

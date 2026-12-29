@@ -149,6 +149,32 @@ over to the next journey (`user://journey_regulars.cfg`). Afterwards they turn u
 starts again. They only come with the station arrival scenes on. The stories are the tables at the top of
 `game/arrival/regulars.gd`; the placeholders are made by `tools/build_regulars.gd`.
 
+**The slow stories:** fifteen more, each a small step at a time, so it can take dozens of stops to see how one ends.
+Only one story moves on at a stop (now and then none), and there is never more than one bubble up at once.
+
+| Story | What happens | When | Who (ModelOverride ids) |
+| --- | --- | --- | --- |
+| Hazel and Rowan | Two strangers stand a little closer each time | any | `people/hazel`, `people/rowan` |
+| The stray puppy | Jasper wins over Pickle, loses him (look at the engine's cab) and gets him back; Pickle and Biscuit become friends, and so do Jasper and Poppy | any, after the lost dog | `people/jasper`, `people/pickle` |
+| The grumpy commuter | Dot keeps smiling at Mr Grimble | any | `people/grimble`, `people/dot` |
+| The nervous musician | Viola hardly dares to play for people | any | `people/viola` |
+| Old friends' chess | One game, a few moves at a stop | any | `people/albert`, `people/stanley` |
+| The new baby | Nell and Tom, and then Bea | any | `people/nell`, `people/tom`, `people/bea`, `people/ivy` |
+| The apprentice porter | Alfie learns the job from Old Mr Briggs | any | `people/alfie`, `people/briggs` |
+| The snowman | Wilf builds one, bigger every stop | winter | `people/wilf` |
+| The flower tub | Fern plants one | spring | `people/fern` |
+| The kite | Robin's gets stuck | summer | `people/robin`, `people/twig` |
+| The leaf pile | Mr Twig sweeps | autumn | `people/twig` |
+| The scarf | Granny Purl knits, longer and longer | winter | `people/purl` |
+| The baker | Morris is asleep on his feet until Bettina brings warm bread | dawn | `people/bettina`, `people/morris` |
+| The lamplighter | Mr Wick on his round | dusk | `people/wick`, `people/pip` |
+| The stargazer | Stella and her telescope | night | `people/stella` |
+
+A story that belongs to a season or an hour waits for it without holding up the others. The first stories have touches of
+the season too (an umbrella in spring, a blanket in winter). Everything they use has a ModelOverride id as well, `story/...` in
+`model_placeholders.cfg`. The stories are tables in `game/arrival/slow_stories.gd` (its header says how to write a new one,
+no code needed), the bubbles are in `game/arrival/icons/`, and the placeholders are made by `tools/build_stories.gd`.
+
 **Animations for your own people:** the game plays these by name from an AnimationPlayer in the model (the ids
 `station/passenger*`, `people/porter`, `people/guard` and the regulars'). None are needed: for one that isn't there it plays the nearest
 it has, and without any it bobs and leans the model.
@@ -171,6 +197,9 @@ it has, and without any it bobs and leans the model.
 | `shake_hands` | a hand out to someone 0.65 m in front, going up and down | `give` |
 | `play` | playing the instrument they have on them (Felix, Clementine) | `talk` |
 | `sad` | head down, standing | `idle`, leaning |
+| `hold_hands` | a hand out to the side, to someone 0.66 m away | `idle` |
+| `dance` | a happy little dance on the spot | `cheer` |
+| `look_up` | head back, looking at the sky | `idle` |
 
 Capitals don't matter, nor does what an exporter puts in front (`Armature|Walk`); the game loops the ones that go on.
 Animate on the spot (the game moves people), about 1.7 m tall, feet at the origin, facing -Z. Children are the same
@@ -646,11 +675,13 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   winter). Run it with `--fixed-fps 30`; `--shots` needs a display.
 - `regulars_check.gd`: the regulars' stories from the first chapter to the last and what comes after, each to its end and
   in the save (`-- --seed=7 --season=0 --hour=12 --seats=0 --story=dog --shots=DIR`; `--seats=0` is the train without
-  seats, `--hour=23` night). Run it with `--fixed-fps 30`; `--shots` needs a display.
+  seats, `--hour=23` night). That is the first four stories; `--story=romance` plays one of the slow ones, whatever the
+  season, and `--from=3` starts at its fourth chapter. Run it with `--fixed-fps 30`; `--shots` needs a display.
 - `build_arrival_props.gd`: rebuilds the window seat, open door and suitcase placeholders.
 - `build_people.gd`: rebuilds the porter and guard placeholders in `game/arrival/placeholders/` (`placeholder_moves.gd`
   gives them and the passenger their arms, legs and animations).
 - `build_regulars.gd`: rebuilds the regulars' placeholders, their letter and the tea trolley.
+- `build_stories.gd`: rebuilds the slow stories' people and things in `game/arrival/placeholders/stories/`.
 - `build_junction.gd` / `build_tunnel.gd`: rebuild the signal and tunnel portal placeholders.
 - `route_map.gd`: draws the planned line over a shaded map (`-- --km=30 --out=/tmp/map.png`);
   red where the cutting or embankment is over 12 m.

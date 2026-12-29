@@ -36,28 +36,28 @@ size = Vector3(0.12, 0.05, 0.02)
 material = SubResource("StandardMaterial3D_vv07h")
 size = Vector3(0.12, 0.05, 0.02)
 
-[node name="Kite" type="Node3D" unique_id=855722473]
+[node name="Kite" type="Node3D" unique_id=798483975]
 
-[node name="Kite" type="MeshInstance3D" parent="." unique_id=1974356459]
+[node name="Kite" type="MeshInstance3D" parent="." unique_id=2086771791]
 transform = Transform3D(0.70710677, -0.70710677, 0, 0.70710677, 0.70710677, 0, 0, 0, 1, 0, 0.25, -0.05)
 mesh = SubResource("BoxMesh_jseov")
 
-[node name="Spar" type="MeshInstance3D" parent="." unique_id=937848056]
+[node name="Spar" type="MeshInstance3D" parent="." unique_id=19693875]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -0.05)
 mesh = SubResource("BoxMesh_uk4yk")
 
-[node name="Spar2" type="MeshInstance3D" parent="." unique_id=589417231]
+[node name="Spar2" type="MeshInstance3D" parent="." unique_id=1814191358]
 transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0, 0.25, -0.05)
 mesh = SubResource("BoxMesh_8xfqi")
 
-[node name="Tail" type="MeshInstance3D" parent="." unique_id=748006141]
+[node name="Tail" type="MeshInstance3D" parent="." unique_id=192918613]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0.110000014, -0.05)
 mesh = SubResource("BoxMesh_63ag0")
 
-[node name="Tail2" type="MeshInstance3D" parent="." unique_id=1839784566]
+[node name="Tail2" type="MeshInstance3D" parent="." unique_id=1631093516]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, -0.21000001, -0.05)
 mesh = SubResource("BoxMesh_ph8tu")
 
-[node name="Tail3" type="MeshInstance3D" parent="." unique_id=192750082]
+[node name="Tail3" type="MeshInstance3D" parent="." unique_id=446528568]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0.31, -0.05)
 mesh = SubResource("BoxMesh_ynreu")

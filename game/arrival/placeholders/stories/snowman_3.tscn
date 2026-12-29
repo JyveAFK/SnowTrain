@@ -76,40 +76,40 @@ height = 0.06
 radial_segments = 14
 rings = 7
 
-[node name="Snowman3" type="Node3D" unique_id=42821074]
+[node name="Snowman3" type="Node3D" unique_id=2064465465]
 
-[node name="Ball" type="MeshInstance3D" parent="." unique_id=2060309415]
+[node name="Ball" type="MeshInstance3D" parent="." unique_id=1387692046]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
 mesh = SubResource("SphereMesh_f4sju")
 
-[node name="Ball2" type="MeshInstance3D" parent="." unique_id=899752140]
+[node name="Ball2" type="MeshInstance3D" parent="." unique_id=1140494548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
 mesh = SubResource("SphereMesh_gbm86")
 
-[node name="Ball3" type="MeshInstance3D" parent="." unique_id=1799244441]
+[node name="Ball3" type="MeshInstance3D" parent="." unique_id=158290211]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.36, 0)
 mesh = SubResource("SphereMesh_4ektq")
 
-[node name="Carrot" type="MeshInstance3D" parent="." unique_id=153711349]
+[node name="Carrot" type="MeshInstance3D" parent="." unique_id=305663110]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 1.36, -0.29)
 mesh = SubResource("CylinderMesh_i1xyf")
 
-[node name="Eye" type="MeshInstance3D" parent="." unique_id=751750922]
+[node name="Eye" type="MeshInstance3D" parent="." unique_id=640210283]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 1.43, -0.185)
 mesh = SubResource("SphereMesh_lot8p")
 
-[node name="Eye2" type="MeshInstance3D" parent="." unique_id=1036556018]
+[node name="Eye2" type="MeshInstance3D" parent="." unique_id=2052369489]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 1.43, -0.185)
 mesh = SubResource("SphereMesh_cpair")
 
-[node name="Button" type="MeshInstance3D" parent="." unique_id=1977670842]
+[node name="Button" type="MeshInstance3D" parent="." unique_id=250579747]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, -0.3)
 mesh = SubResource("SphereMesh_tgtu5")
 
-[node name="Button2" type="MeshInstance3D" parent="." unique_id=1274905754]
+[node name="Button2" type="MeshInstance3D" parent="." unique_id=874642219]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, -0.3)
 mesh = SubResource("SphereMesh_60trj")
 
-[node name="Button3" type="MeshInstance3D" parent="." unique_id=1890205196]
+[node name="Button3" type="MeshInstance3D" parent="." unique_id=2022380594]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -0.3)
 mesh = SubResource("SphereMesh_hcxp6")

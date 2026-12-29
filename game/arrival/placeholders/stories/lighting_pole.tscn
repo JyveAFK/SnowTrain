@@ -1,11 +1,11 @@
 [gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_862lq"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q162l"]
 albedo_color = Color(0.5, 0.31, 0.17, 1)
 roughness = 0.8
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_r5mkd"]
-material = SubResource("StandardMaterial3D_862lq")
+material = SubResource("StandardMaterial3D_q162l")
 top_radius = 0.02
 bottom_radius = 0.02
 height = 1.9
@@ -29,13 +29,13 @@ height = 0.1
 radial_segments = 14
 rings = 7
 
-[node name="LightingPole" type="Node3D" unique_id=1026042155]
+[node name="LightingPole" type="Node3D" unique_id=399339175]
 
-[node name="Pole" type="MeshInstance3D" parent="." unique_id=421060059]
+[node name="Pole" type="MeshInstance3D" parent="." unique_id=1133503848]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 mesh = SubResource("CylinderMesh_r5mkd")
 
-[node name="Wick" type="MeshInstance3D" parent="." unique_id=1146686611]
+[node name="Wick" type="MeshInstance3D" parent="." unique_id=1347604558]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.17, 0)
 material_override = SubResource("StandardMaterial3D_vth08")
 mesh = SubResource("SphereMesh_6k0pv")

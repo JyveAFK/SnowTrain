@@ -1,11 +1,11 @@
 [gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_862lq"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q162l"]
 albedo_color = Color(0.5, 0.31, 0.17, 1)
 roughness = 0.8
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_utgxl"]
-material = SubResource("StandardMaterial3D_862lq")
+material = SubResource("StandardMaterial3D_q162l")
 top_radius = 0.012
 bottom_radius = 0.012
 height = 0.35171008
@@ -13,7 +13,7 @@ radial_segments = 14
 rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_0s1pq"]
-material = SubResource("StandardMaterial3D_862lq")
+material = SubResource("StandardMaterial3D_q162l")
 top_radius = 0.012
 bottom_radius = 0.012
 height = 0.35171008
@@ -32,32 +32,32 @@ size = Vector3(0.2, 0.12, 0.035)
 material = SubResource("StandardMaterial3D_ue3cu")
 size = Vector3(0.2, 0.12, 0.035)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u36lx"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hu1wy"]
 albedo_color = Color(0.88, 0.74, 0.4, 1)
 roughness = 0.8
 
 [sub_resource type="BoxMesh" id="BoxMesh_w056f"]
-material = SubResource("StandardMaterial3D_u36lx")
+material = SubResource("StandardMaterial3D_hu1wy")
 size = Vector3(0.2, 0.12, 0.035)
 
-[node name="Scarf1" type="Node3D" unique_id=215644785]
+[node name="Scarf1" type="Node3D" unique_id=2099113990]
 
-[node name="Needle" type="MeshInstance3D" parent="." unique_id=2137402443]
+[node name="Needle" type="MeshInstance3D" parent="." unique_id=499822021]
 transform = Transform3D(0.343601, -0.93827283, -0.03978176, 0.93827283, 0.34118998, 0.056865018, -0.03978176, -0.056865018, 0.997589, -0.004999995, 0.36, -0.03)
 mesh = SubResource("CylinderMesh_utgxl")
 
-[node name="Needle2" type="MeshInstance3D" parent="." unique_id=720693394]
+[node name="Needle2" type="MeshInstance3D" parent="." unique_id=1922499278]
 transform = Transform3D(0.343601, 0.93827283, 0.03978176, -0.93827283, 0.34118998, 0.056865018, 0.03978176, -0.056865018, 0.997589, 0.004999995, 0.36, -0.03)
 mesh = SubResource("CylinderMesh_0s1pq")
 
-[node name="Row" type="MeshInstance3D" parent="." unique_id=286740938]
+[node name="Row" type="MeshInstance3D" parent="." unique_id=94938501]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, -0.04)
 mesh = SubResource("BoxMesh_ckeym")
 
-[node name="Row2" type="MeshInstance3D" parent="." unique_id=843662066]
+[node name="Row2" type="MeshInstance3D" parent="." unique_id=1220344750]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, -0.04)
 mesh = SubResource("BoxMesh_sh3cu")
 
-[node name="Row3" type="MeshInstance3D" parent="." unique_id=414028836]
+[node name="Row3" type="MeshInstance3D" parent="." unique_id=593903184]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -0.04)
 mesh = SubResource("BoxMesh_w056f")

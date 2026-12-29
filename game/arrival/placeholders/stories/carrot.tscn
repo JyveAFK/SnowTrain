@@ -20,12 +20,12 @@ roughness = 0.8
 material = SubResource("StandardMaterial3D_nyu21")
 size = Vector3(0.12, 0.05, 0.05)
 
-[node name="Carrot" type="Node3D" unique_id=1013255043]
+[node name="Carrot" type="Node3D" unique_id=354063732]
 
-[node name="Carrot" type="MeshInstance3D" parent="." unique_id=381400854]
+[node name="Carrot" type="MeshInstance3D" parent="." unique_id=40055458]
 transform = Transform3D(0.3623577, -0.9320391, 0, 0.9320391, 0.3623577, 0, 0, 0, 1, 0, 0.12, 0)
 mesh = SubResource("CylinderMesh_wfup7")
 
-[node name="Leaves" type="MeshInstance3D" parent="." unique_id=1829777373]
+[node name="Leaves" type="MeshInstance3D" parent="." unique_id=303407531]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.18, 0)
 mesh = SubResource("BoxMesh_k3kjt")

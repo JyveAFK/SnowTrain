@@ -36,20 +36,20 @@ height = 0.12
 radial_segments = 14
 rings = 1
 
-[node name="LanternPost" type="Node3D" unique_id=2099976188]
+[node name="LanternPost" type="Node3D" unique_id=112285614]
 
-[node name="Foot" type="MeshInstance3D" parent="." unique_id=1659201737]
+[node name="Foot" type="MeshInstance3D" parent="." unique_id=1999818860]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 mesh = SubResource("CylinderMesh_2mbdf")
 
-[node name="Post" type="MeshInstance3D" parent="." unique_id=98967037]
+[node name="Post" type="MeshInstance3D" parent="." unique_id=877434784]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
 mesh = SubResource("CylinderMesh_33o0g")
 
-[node name="Lantern" type="MeshInstance3D" parent="." unique_id=186177033]
+[node name="Lantern" type="MeshInstance3D" parent="." unique_id=318882053]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
 mesh = SubResource("BoxMesh_0bprp")
 
-[node name="Lid" type="MeshInstance3D" parent="." unique_id=853957290]
+[node name="Lid" type="MeshInstance3D" parent="." unique_id=1008201527]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.87, 0)
 mesh = SubResource("CylinderMesh_b8qq6")

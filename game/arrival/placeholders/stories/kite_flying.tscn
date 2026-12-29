@@ -44,32 +44,32 @@ height = 1.3030349
 radial_segments = 14
 rings = 1
 
-[node name="KiteFlying" type="Node3D" unique_id=1926221701]
+[node name="KiteFlying" type="Node3D" unique_id=728701571]
 
-[node name="Kite" type="MeshInstance3D" parent="." unique_id=758019669]
+[node name="Kite" type="MeshInstance3D" parent="." unique_id=1386041149]
 transform = Transform3D(0.70710677, -0.70710677, 0, 0.70710677, 0.70710677, 0, 0, 0, 1, 0.45, 2.15, -0.5)
 mesh = SubResource("BoxMesh_xd2oy")
 
-[node name="Spar" type="MeshInstance3D" parent="." unique_id=2020388748]
+[node name="Spar" type="MeshInstance3D" parent="." unique_id=222535052]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 2.15, -0.5)
 mesh = SubResource("BoxMesh_4ok61")
 
-[node name="Spar2" type="MeshInstance3D" parent="." unique_id=1535179299]
+[node name="Spar2" type="MeshInstance3D" parent="." unique_id=122125446]
 transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.45, 2.15, -0.5)
 mesh = SubResource("BoxMesh_hs8mp")
 
-[node name="Tail" type="MeshInstance3D" parent="." unique_id=2038154318]
+[node name="Tail" type="MeshInstance3D" parent="." unique_id=1969339762]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.39999998, 1.7900001, -0.5)
 mesh = SubResource("BoxMesh_1yta5")
 
-[node name="Tail2" type="MeshInstance3D" parent="." unique_id=891574833]
+[node name="Tail2" type="MeshInstance3D" parent="." unique_id=2104424382]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.69, -0.5)
 mesh = SubResource("BoxMesh_4xu87")
 
-[node name="Tail3" type="MeshInstance3D" parent="." unique_id=988933979]
+[node name="Tail3" type="MeshInstance3D" parent="." unique_id=829271483]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.39999998, 1.5900002, -0.5)
 mesh = SubResource("BoxMesh_7x2n2")
 
-[node name="String" type="MeshInstance3D" parent="." unique_id=1538299599]
+[node name="String" type="MeshInstance3D" parent="." unique_id=675482124]
 transform = Transform3D(0.97808635, 0.20720857, 0.020290416, -0.20720857, 0.9592989, 0.19185978, 0.020290416, -0.19185978, 0.98121256, 0.315, 1.325, -0.375)
 mesh = SubResource("CylinderMesh_l1ojq")

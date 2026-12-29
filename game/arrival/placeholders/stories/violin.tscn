@@ -32,32 +32,32 @@ height = 0.2707397
 radial_segments = 14
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u36lx"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hu1wy"]
 albedo_color = Color(0.88, 0.74, 0.4, 1)
 roughness = 0.8
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_nobx3"]
-material = SubResource("StandardMaterial3D_u36lx")
+material = SubResource("StandardMaterial3D_hu1wy")
 top_radius = 0.01
 bottom_radius = 0.01
 height = 0.45519227
 radial_segments = 14
 rings = 1
 
-[node name="Violin" type="Node3D" unique_id=930303510]
+[node name="Violin" type="Node3D" unique_id=356194391]
 
-[node name="Violin" type="MeshInstance3D" parent="." unique_id=311317134]
+[node name="Violin" type="MeshInstance3D" parent="." unique_id=1834128250]
 transform = Transform3D(1, 0, 0, 0, 0.87758255, -0.47942555, 0, 0.47942555, 0.87758255, -0.12, 0.4, 0.02)
 mesh = SubResource("CylinderMesh_pkbxa")
 
-[node name="Violin2" type="MeshInstance3D" parent="." unique_id=1647008394]
+[node name="Violin2" type="MeshInstance3D" parent="." unique_id=26030265]
 transform = Transform3D(1, 0, 0, 0, 0.87758255, -0.47942555, 0, 0.47942555, 0.87758255, 0.04, 0.4, 0.02)
 mesh = SubResource("CylinderMesh_go1vd")
 
-[node name="Neck" type="MeshInstance3D" parent="." unique_id=2125587021]
+[node name="Neck" type="MeshInstance3D" parent="." unique_id=2096093751]
 transform = Transform3D(0.07387161, 0.9972677, 0, -0.9972677, 0.07387161, 0, 0, 0, 1, 0.18499999, 0.41, 0)
 mesh = SubResource("CylinderMesh_s1q68")
 
-[node name="Bow" type="MeshInstance3D" parent="." unique_id=813862670]
+[node name="Bow" type="MeshInstance3D" parent="." unique_id=1689395431]
 transform = Transform3D(0.8726896, 0.4833122, -0.06944205, -0.4833122, 0.8348121, -0.26362485, -0.06944205, 0.26362485, 0.9621225, 0.009999998, 0.43, -0.08)
 mesh = SubResource("CylinderMesh_nobx3")

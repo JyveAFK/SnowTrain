@@ -11,8 +11,8 @@ height = 0.6
 radial_segments = 14
 rings = 7
 
-[node name="Snowman1" type="Node3D" unique_id=50827974]
+[node name="Snowman1" type="Node3D" unique_id=850724541]
 
-[node name="Ball" type="MeshInstance3D" parent="." unique_id=2113948681]
+[node name="Ball" type="MeshInstance3D" parent="." unique_id=1096039512]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.26, 0)
 mesh = SubResource("SphereMesh_b78n5")

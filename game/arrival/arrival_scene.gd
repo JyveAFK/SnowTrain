@@ -902,7 +902,13 @@ func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: fl
 func follow(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltSeconds: float, fltAll: float) -> void:
 	film(strWhat, arrWho, vc2At, ArrivalCameras.FLT_STORY, fltAll)
 	if _objCameras != null:
-		_objCameras.follow(strWhat, arrWho, vc2At, fltSeconds / fltPace)
+		_objCameras.stay_with(strWhat, arrWho, vc2At, fltSeconds / fltPace)
+
+
+## The slow story is over (for Replay).
+func story_over() -> void:
+	if _objReplay != null:
+		_objReplay.end_soon()
 
 
 ## A look at the engine's cab.

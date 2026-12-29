@@ -1,11 +1,11 @@
 [gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_862lq"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q162l"]
 albedo_color = Color(0.5, 0.31, 0.17, 1)
 roughness = 0.8
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_xu65c"]
-material = SubResource("StandardMaterial3D_862lq")
+material = SubResource("StandardMaterial3D_q162l")
 top_radius = 0.025
 bottom_radius = 0.025
 height = 1.0632027
@@ -13,7 +13,7 @@ radial_segments = 14
 rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_qdorj"]
-material = SubResource("StandardMaterial3D_862lq")
+material = SubResource("StandardMaterial3D_q162l")
 top_radius = 0.025
 bottom_radius = 0.025
 height = 1.0632027
@@ -21,19 +21,19 @@ radial_segments = 14
 rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_qomfa"]
-material = SubResource("StandardMaterial3D_862lq")
+material = SubResource("StandardMaterial3D_q162l")
 top_radius = 0.025
 bottom_radius = 0.025
 height = 1.0632026
 radial_segments = 14
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lga11"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_444v1"]
 albedo_color = Color(0.85, 0.68, 0.25, 1)
 roughness = 0.8
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_hpsul"]
-material = SubResource("StandardMaterial3D_lga11")
+material = SubResource("StandardMaterial3D_444v1")
 top_radius = 0.08
 bottom_radius = 0.08
 height = 0.96519434
@@ -52,24 +52,24 @@ height = 0.19416489
 radial_segments = 14
 rings = 1
 
-[node name="Telescope" type="Node3D" unique_id=2026053519]
+[node name="Telescope" type="Node3D" unique_id=18563492]
 
-[node name="Leg" type="MeshInstance3D" parent="." unique_id=819597351]
+[node name="Leg" type="MeshInstance3D" parent="." unique_id=593746985]
 transform = Transform3D(-0.5090076, 0.24762428, 0.8243746, -0.24762428, -0.9593655, 0.13527776, 0.8243746, -0.13527776, 0.5496421, 0.1316374, 0.51, -0.07191384)
 mesh = SubResource("CylinderMesh_xu65c")
 
-[node name="Leg2" type="MeshInstance3D" parent="." unique_id=1133161408]
+[node name="Leg2" type="MeshInstance3D" parent="." unique_id=163439503]
 transform = Transform3D(-0.42894983, -0.24096575, -0.87059605, 0.24096575, -0.9593656, 0.1468098, -0.87059605, -0.1468098, 0.46958423, -0.1280979, 0.51, -0.0780444)
 mesh = SubResource("CylinderMesh_qdorj")
 
-[node name="Leg3" type="MeshInstance3D" parent="." unique_id=927035424]
+[node name="Leg3" type="MeshInstance3D" parent="." unique_id=1791047853]
 transform = Transform3D(0.99890906, -0.0066581205, 0.046221238, 0.0066581205, -0.9593657, -0.2820874, 0.046221238, 0.2820874, -0.9582747, -0.0035394705, 0.51, 0.14995824)
 mesh = SubResource("CylinderMesh_qomfa")
 
-[node name="Tube" type="MeshInstance3D" parent="." unique_id=1297979542]
+[node name="Tube" type="MeshInstance3D" parent="." unique_id=205646356]
 transform = Transform3D(1, 0, 0, 0, 0.5594728, 0.82884866, 0, -0.82884866, 0.5594728, 0, 1.23, -0.099999994)
 mesh = SubResource("CylinderMesh_hpsul")
 
-[node name="Front" type="MeshInstance3D" parent="." unique_id=1582316421]
+[node name="Front" type="MeshInstance3D" parent="." unique_id=230035357]
 transform = Transform3D(1, 0, 0, 0, 0.5665289, 0.8240419, 0, -0.8240419, 0.5665289, 0, 1.4849999, -0.48000002)
 mesh = SubResource("CylinderMesh_7nx0m")

@@ -32,16 +32,16 @@ height = 0.19999999
 radial_segments = 14
 rings = 1
 
-[node name="WateringCan" type="Node3D" unique_id=817144490]
+[node name="WateringCan" type="Node3D" unique_id=1410852889]
 
-[node name="Can" type="MeshInstance3D" parent="." unique_id=256069861]
+[node name="Can" type="MeshInstance3D" parent="." unique_id=1651162187]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
 mesh = SubResource("CylinderMesh_lihl5")
 
-[node name="Spout" type="MeshInstance3D" parent="." unique_id=1580798380]
+[node name="Spout" type="MeshInstance3D" parent="." unique_id=1905216294]
 transform = Transform3D(1, 0, 0, 0, 0.5881717, 0.8087361, 0, -0.8087361, 0.5881717, 0, 0.16, -0.21000001)
 mesh = SubResource("CylinderMesh_psiuk")
 
-[node name="Handle" type="MeshInstance3D" parent="." unique_id=450753819]
+[node name="Handle" type="MeshInstance3D" parent="." unique_id=387885482]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.26, 0.019999996)
 mesh = SubResource("CylinderMesh_u27ca")

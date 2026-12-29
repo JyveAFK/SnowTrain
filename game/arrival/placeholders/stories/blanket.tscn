@@ -12,12 +12,12 @@ height = 0.62
 radial_segments = 14
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u36lx"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hu1wy"]
 albedo_color = Color(0.88, 0.74, 0.4, 1)
 roughness = 0.8
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_okj2j"]
-material = SubResource("StandardMaterial3D_u36lx")
+material = SubResource("StandardMaterial3D_hu1wy")
 top_radius = 0.3442
 bottom_radius = 0.3542
 height = 0.04
@@ -25,7 +25,7 @@ radial_segments = 14
 rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_q2s6r"]
-material = SubResource("StandardMaterial3D_u36lx")
+material = SubResource("StandardMaterial3D_hu1wy")
 top_radius = 0.2922
 bottom_radius = 0.3022
 height = 0.04
@@ -33,27 +33,27 @@ radial_segments = 14
 rings = 1
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_qoapy"]
-material = SubResource("StandardMaterial3D_u36lx")
+material = SubResource("StandardMaterial3D_hu1wy")
 top_radius = 0.2402
 bottom_radius = 0.2502
 height = 0.04
 radial_segments = 14
 rings = 1
 
-[node name="Blanket" type="Node3D" unique_id=1805890194]
+[node name="Blanket" type="Node3D" unique_id=760933108]
 
-[node name="Blanket" type="MeshInstance3D" parent="." unique_id=928097283]
+[node name="Blanket" type="MeshInstance3D" parent="." unique_id=1347847442]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 0.03)
 mesh = SubResource("CylinderMesh_bmbpf")
 
-[node name="Check" type="MeshInstance3D" parent="." unique_id=616020313]
+[node name="Check" type="MeshInstance3D" parent="." unique_id=1811334865]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0.03)
 mesh = SubResource("CylinderMesh_okj2j")
 
-[node name="Check2" type="MeshInstance3D" parent="." unique_id=1083928173]
+[node name="Check2" type="MeshInstance3D" parent="." unique_id=1875794706]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0.03)
 mesh = SubResource("CylinderMesh_q2s6r")
 
-[node name="Check3" type="MeshInstance3D" parent="." unique_id=2070146704]
+[node name="Check3" type="MeshInstance3D" parent="." unique_id=159588851]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0.03)
 mesh = SubResource("CylinderMesh_qoapy")

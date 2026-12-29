@@ -293,7 +293,7 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 	var fltBubble := 0.0
 	var fltUnseen := 0.0
 	while _nodArrival.is_playing() and fltScene < 200.0:
-		if not objScenes.arrOn.is_empty() and not _dicReplayed.has(objScenes.arrOn[0]) and (_nodArrival._bolAllAboard or _dicReplayed.is_empty() and _nodArrival._objReplay.has_moment()):
+		if (_strShots == "" or objScenes.objPlayer == null) and not objScenes.arrOn.is_empty() and not _dicReplayed.has(objScenes.arrOn[0]) and (_nodArrival._bolAllAboard or _dicReplayed.is_empty() and _nodArrival._objReplay.has_moment()):
 			_dicReplayed[objScenes.arrOn[0]] = true
 			await _replay(objScenes)
 		await process_frame

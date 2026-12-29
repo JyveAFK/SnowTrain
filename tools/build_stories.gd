@@ -28,7 +28,7 @@ const COL_BREAD := Color(0.8, 0.55, 0.25)
 ## "wide": the coat's radius; "small": a child, this much of the size.
 const DIC_LOOKS: Dictionary = {
 	"hazel": {"coat": Color(0.2, 0.32, 0.6), "skin": COL_SKIN, "hair": Color(0.42, 0.2, 0.08), "wears": ["skirt", "long hair", "beret", "light scarf"]},
-	"rowan": {"coat": Color(0.55, 0.42, 0.28), "skin": COL_BROWN_SKIN, "hair": COL_BLACK, "wears": ["short hair", "glasses", "satchel"]},
+	"rowan": {"coat": Color(0.24, 0.32, 0.28), "skin": COL_BROWN_SKIN, "hair": COL_BLACK, "wears": ["short hair", "glasses", "satchel"]},
 	"jasper": {"coat": Color(0.95, 0.8, 0.2), "sleeve": COL_BLUE, "skin": COL_BROWN_SKIN, "hair": COL_BLACK, "wears": ["short hair", "peaked cap"], "small": 0.68},
 	"wilf": {"coat": Color(0.2, 0.5, 0.75), "skin": COL_SKIN, "hair": Color(0.8, 0.6, 0.3), "wears": ["bobble hat", "light scarf"], "small": 0.62},
 	"grimble": {"coat": Color(0.3, 0.3, 0.33), "skin": COL_SKIN, "hair": COL_GREY, "wears": ["bowler", "eyebrows", "moustache", "briefcase"], "wide": 0.26},
@@ -103,7 +103,7 @@ func _dress(strName: String, dicLook: Dictionary) -> Node3D:
 					_sphere(nodBody, "Bunch", 0.1, Vector3(fltX, 1.52, 0.02), colHair)
 					_sphere(nodBody, "Ribbon", 0.04, Vector3(fltX * 0.8, 1.55, 0.0), COL_WHITE)
 			"beret":
-				_cylinder(nodBody, "Beret", 0.21, 0.17, 0.07, Vector3(0.04, 1.63, 0.02), COL_RED)
+				_cylinder(nodBody, "Beret", 0.21, 0.17, 0.07, Vector3(0.04, 1.63, 0.02), COL_STRAW)
 			"flat cap":
 				_cylinder(nodBody, "Cap", 0.2, 0.2, 0.08, Vector3(0, 1.6, -0.02), Color(0.35, 0.33, 0.3))
 				_box(nodBody, "Peak", Vector3(0.26, 0.03, 0.12), Vector3(0, 1.57, -0.21), Color(0.28, 0.26, 0.24))
@@ -134,9 +134,13 @@ func _dress(strName: String, dicLook: Dictionary) -> Node3D:
 				_cylinder(nodBody, "Shawl", 0.18, 0.33, 0.28, Vector3(0, 1.13, 0), COL_WHITE)
 			"glasses":
 				for fltX: float in [-0.07, 0.07]:
-					var nodRim := _cylinder(nodBody, "Glasses", 0.05, 0.05, 0.015, Vector3(fltX, 1.48, -0.175), COL_GOLD)
-					nodRim.rotation.x = PI * 0.5
-					_sphere(nodBody, "Eye", 0.022, Vector3(fltX, 1.48, -0.178), COL_BLACK)
+					var mshRim := TorusMesh.new()
+					mshRim.inner_radius = 0.043
+					mshRim.outer_radius = 0.055
+					mshRim.rings = 16
+					mshRim.ring_segments = 6
+					_add(nodBody, "Glasses", mshRim, Vector3(fltX, 1.48, -0.178), COL_BLACK).rotation.x = PI * 0.5
+				_box(nodBody, "Bridge", Vector3(0.04, 0.012, 0.012), Vector3(0, 1.48, -0.18), COL_BLACK)
 			"eyebrows":
 				for fltX: float in [-1.0, 1.0]:
 					var nodBrow := _box(nodBody, "Eyebrow", Vector3(0.09, 0.03, 0.03), Vector3(0.07 * fltX, 1.52, -0.165), COL_GREY)

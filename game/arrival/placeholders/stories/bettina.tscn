@@ -1718,73 +1718,73 @@ _data = {
 &"whistle": SubResource("Animation_imfxw")
 }
 
-[node name="Bettina" type="Node3D" unique_id=2046113689]
+[node name="Bettina" type="Node3D" unique_id=1976291484]
 
-[node name="Body" type="Node3D" parent="." unique_id=1245864598]
+[node name="Body" type="Node3D" parent="." unique_id=1164388411]
 
-[node name="Outfit" type="MeshInstance3D" parent="Body" unique_id=1921512563]
+[node name="Outfit" type="MeshInstance3D" parent="Body" unique_id=1813063228]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 0)
 mesh = SubResource("CapsuleMesh_swkt3")
 
-[node name="Head" type="MeshInstance3D" parent="Body" unique_id=276607368]
+[node name="Head" type="MeshInstance3D" parent="Body" unique_id=723201317]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
 mesh = SubResource("SphereMesh_ueaee")
 
-[node name="Eye" type="MeshInstance3D" parent="Body" unique_id=1184615304]
+[node name="Eye" type="MeshInstance3D" parent="Body" unique_id=59131441]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.06, 1.48, -0.155)
 mesh = SubResource("SphereMesh_os32s")
 
-[node name="Eye2" type="MeshInstance3D" parent="Body" unique_id=457922095]
+[node name="Eye2" type="MeshInstance3D" parent="Body" unique_id=291061063]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 1.48, -0.155)
 mesh = SubResource("SphereMesh_01r1a")
 
-[node name="ArmL" type="Node3D" parent="Body" unique_id=2040138373]
+[node name="ArmL" type="Node3D" parent="Body" unique_id=1239168519]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, 1.18, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmL" unique_id=768167319]
+[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmL" unique_id=635246536]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_ypl6o")
 
-[node name="Hand" type="MeshInstance3D" parent="Body/ArmL" unique_id=1831082907]
+[node name="Hand" type="MeshInstance3D" parent="Body/ArmL" unique_id=1493291693]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 mesh = SubResource("SphereMesh_gdv3a")
 
-[node name="LegL" type="Node3D" parent="Body" unique_id=319114124]
+[node name="LegL" type="Node3D" parent="Body" unique_id=2090334783]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.5, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="Body/LegL" unique_id=841756375]
+[node name="Trouser" type="MeshInstance3D" parent="Body/LegL" unique_id=1494829256]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_tj6a1")
 
-[node name="ArmR" type="Node3D" parent="Body" unique_id=2139542485]
+[node name="ArmR" type="Node3D" parent="Body" unique_id=473430489]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 1.18, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmR" unique_id=1213872428]
+[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmR" unique_id=2010678745]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_fi07f")
 
-[node name="Hand" type="MeshInstance3D" parent="Body/ArmR" unique_id=199511953]
+[node name="Hand" type="MeshInstance3D" parent="Body/ArmR" unique_id=2011785850]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 mesh = SubResource("SphereMesh_qbcpr")
 
-[node name="LegR" type="Node3D" parent="Body" unique_id=557153815]
+[node name="LegR" type="Node3D" parent="Body" unique_id=746071010]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.5, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="Body/LegR" unique_id=102602789]
+[node name="Trouser" type="MeshInstance3D" parent="Body/LegR" unique_id=1609829394]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_dxbq0")
 
-[node name="Band" type="MeshInstance3D" parent="Body" unique_id=825967452]
+[node name="Band" type="MeshInstance3D" parent="Body" unique_id=820038407]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.63, 0)
 mesh = SubResource("CylinderMesh_idcj2")
 
-[node name="Puff" type="MeshInstance3D" parent="Body" unique_id=267510990]
+[node name="Puff" type="MeshInstance3D" parent="Body" unique_id=1775726058]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
 mesh = SubResource("SphereMesh_xjwn6")
 
-[node name="Apron" type="MeshInstance3D" parent="Body" unique_id=396041849]
+[node name="Apron" type="MeshInstance3D" parent="Body" unique_id=807849809]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.76, -0.28)
 mesh = SubResource("BoxMesh_j63nd")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1129352932]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=902927800]
 libraries/ = SubResource("AnimationLibrary_ietkj")
