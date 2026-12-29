@@ -228,6 +228,28 @@ func _check_staying(nodArrival: ArrivalScene, nodJourney: Journey) -> void:
 	for intI: int in 30:
 		await process_frame
 	_expect(nodArrival.is_playing() and nodCard._lblNext.text.begins_with("Back to the train in"), "ticked: %s" % nodCard._lblNext.text)
+	# Replay: the way back to the train waits for it, C ends it, and so does carrying on.
+	var objReplay := nodArrival._objReplay
+	_expect(nodCard._btnReplay.disabled != objReplay.has_moment(), "Replay is there for: %s" % ", ".join(objReplay.get_moments()))
+	if not objReplay.has_moment():
+		objReplay.film("the guard", [nodArrival._objGuard], nodArrival._objGuard.vc2Place, 5.0, 8.0)
+		for intI: int in 30 * 3: # (Not so long that it goes back to the train.)
+			objReplay.record(0.1)
+	nodArrival.replay()
+	var fltLeft := nodArrival._fltReturnLeft
+	for intI: int in 30 * 2:
+		await process_frame
+	_expect(nodArrival.is_replaying() and nodArrival._fltReturnLeft == fltLeft, "going back waits while it plays again")
+	nodArrival.next_view()
+	_expect(nodArrival.is_playing() and not nodArrival.is_replaying() and nodArrival._nodCast.visible, "C: back to the scene")
+	nodArrival.replay()
+	await process_frame
+	nodCard._ask()
+	_expect(not nodArrival.is_replaying() and nodCard.is_asking(), "Complete journey ends it too")
+	nodCard.stop_asking()
+	nodArrival.replay()
+	await process_frame
+	_expect(nodArrival.is_replaying(), "and it plays again")
 	var evtSpace := InputEventKey.new()
 	evtSpace.keycode = KEY_SPACE
 	evtSpace.pressed = true

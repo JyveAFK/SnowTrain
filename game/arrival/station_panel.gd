@@ -7,6 +7,9 @@ extends CanvasLayer
 ## train by itself once everyone is aboard; if not, it stays here until Continue (GameSettings.bolReturnToDriving,
 ## remembered).
 ##
+## Beside it is Replay, which plays the stop's story or its happiest moment again: always there, greyed out
+## while there is nothing to play (allow_replay()).
+##
 ## In a career it also says how far there is to go until the journey can be completed ("Only 3.2 km
 ## until end of journey"), and once the train has gone far enough has the button Complete journey, which
 ## asks first, because the points become tickets there and then.
@@ -15,6 +18,8 @@ extends CanvasLayer
 
 ## Carry on driving.
 signal continue_pressed
+## Play the moment again.
+signal replay_pressed
 ## Complete journey was pressed, and the card is about to ask (the scene gets everyone aboard first,
 ## so the points are all counted).
 signal asking
@@ -35,6 +40,8 @@ var _btnComplete: Button
 var _btnYes: Button
 var _btnNo: Button
 var _chkReturn: CheckBox
+var _hbxStay: HBoxContainer # The tick box and Replay.
+var _btnReplay: Button
 
 
 func _init() -> void:
@@ -72,12 +79,20 @@ func _init() -> void:
 	_btnComplete = _button("Complete journey", _ask)
 	_btnYes = _button("Yes, complete it", func() -> void: complete_pressed.emit())
 	_btnNo = _button("Not yet", stop_asking)
+	_hbxStay = HBoxContainer.new()
+	_hbxStay.add_theme_constant_override("separation", 24)
+	_hbxStay.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vbxIn.add_child(_hbxStay)
 	_chkReturn = CheckBox.new()
 	_chkReturn.text = "Return to driving"
 	_chkReturn.tooltip_text = "Ticked: back to the train by itself once everyone is aboard. If not, the view stays here until you continue."
-	_chkReturn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_chkReturn.toggled.connect(_on_return_toggled)
-	vbxIn.add_child(_chkReturn)
+	_hbxStay.add_child(_chkReturn)
+	_btnReplay = Ui.button("Replay", _on_replay, 34.0)
+	_btnReplay.tooltip_text = "Watch what happened here again."
+	_btnReplay.custom_minimum_size.x = 110.0
+	_btnReplay.disabled = true
+	_hbxStay.add_child(_btnReplay)
 	_lblNext = _line(vbxIn, 15)
 
 
@@ -89,6 +104,7 @@ func open(nodJourney: Journey, strStation: String) -> void:
 	_lblCaption.text = ""
 	_chkReturn.set_pressed_no_signal(GameSettings.bolReturnToDriving)
 	say_next("")
+	allow_replay(false)
 	_show_state()
 	visible = true
 
@@ -109,9 +125,9 @@ func say(strLine: String) -> void:
 	_show_state() # (The points may have grown.)
 
 
-## The small line under the buttons: what happens next ("" for nothing), and the key for the views.
-func say_next(strLine: String) -> void:
-	_lblNext.text = STR_VIEW if strLine == "" else "%s   %s" % [strLine, STR_VIEW]
+## The small line under the buttons: what happens next ("" for nothing), and what the C key does.
+func say_next(strLine: String, strKey: String = STR_VIEW) -> void:
+	_lblNext.text = strKey if strLine == "" else "%s   %s" % [strLine, strKey]
 
 
 ## Lets the keyboard press Continue this journey (Space or Enter).
@@ -124,6 +140,17 @@ func _on_return_toggled(bolOn: bool) -> void:
 	GameSettings.bolReturnToDriving = bolOn
 	GameSettings.save_settings()
 	take_focus() # So Space or Enter carry on again.
+
+
+## Whether there is something to play again.
+func allow_replay(bolCan: bool) -> void:
+	if _btnReplay.disabled == bolCan:
+		_btnReplay.disabled = not bolCan
+
+
+func _on_replay() -> void:
+	replay_pressed.emit()
+	take_focus()
 
 
 func _ask() -> void:
@@ -145,7 +172,7 @@ func _show_state() -> void:
 	_btnComplete.visible = bolCan and not _bolAsking
 	_btnYes.visible = _bolAsking
 	_btnNo.visible = _bolAsking
-	_chkReturn.visible = not _bolAsking
+	_hbxStay.visible = not _bolAsking
 	_lblCaption.visible = not _bolAsking and _lblCaption.text != ""
 	_lblJourney.visible = _is_career()
 	if not _is_career():

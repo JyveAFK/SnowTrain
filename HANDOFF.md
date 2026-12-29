@@ -758,7 +758,7 @@ Checks: `regulars_check` (new), `little_scenes_check`, `arrival_check`.
 
 Checks: `title_check` (new part), `title_shots -- --about`.
 
-## Done (lit carriages, Return to driving, bridge fixes, 29 Dec 2026)
+## Done (lit carriages, Return to driving, Replay, bridge fixes, 29 Dec 2026)
 
 - **`CarriageWindows`** (made by `TrainCar` for meshes named "Windows...", the buildings' rule): an additive
   `material_overlay`, so it works over your own model's material, and one shadowless `OmniLight3D` a carriage. The people
@@ -767,13 +767,18 @@ Checks: `title_check` (new part), `title_shots -- --about`.
 - **Return to driving** (`GameSettings.bolReturnToDriving`, off to begin with): the station view stays until the player
   continues, with the mate and on free rides too; ticked it goes back by itself (`fltReturnWait`, `fltReturnWaitComplete`).
   This replaces the mate's own 10 seconds and the free ride's click to skip.
+- **Replay** (`SceneReplay`): it records, it doesn't act anything out again. Every `ArrivalScene.film()` that matters
+  `FLT_STORY` or more is written down (20 times a second: places, animation names, what's carried, bubbles) for the seconds
+  given there, or until everyone in it has gone off; at a stop without a story the best of the rest from `FLT_SOON` up.
+  Playing hides and pauses the cast and moves script-less copies. So a new scene needs nothing but `film()` at its first beat,
+  with seconds that cover it, or `film()` again for a later beat. Only the cast node's children are recorded.
 - **Track on every bridge drawn:** `LineView._get_crossing_chunks()`. Before, only the track 3 km ahead and 1.5 km behind
   along the line was there, but the bridge itself shows from either line through it.
 - **Flicker:** faces at the same height in the placeholders (bridge seat, face, deck end and ground; window seat panel and
   sill). Keep faces that show at least 1 cm apart close up, 5 cm on bridges.
 - **Route map button** gone (the HUD button hides the map too); M still works.
 
-Checks: `crossing_check` (new), `train_model_check`, `arrival_check`, `career_check -- --part=station` and `--part=matestops`.
+Checks: `crossing_check` (new), `train_model_check`, `arrival_check`, `regulars_check` (Replay), `career_check -- --part=station` and `--part=matestops`.
 
 ## Notes
 
