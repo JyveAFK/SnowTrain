@@ -14,6 +14,7 @@ const STR_RIDE := "res://game/main.tscn"
 
 
 func _ready() -> void:
+	WebShaders.start()
 	go(get_tree())
 
 

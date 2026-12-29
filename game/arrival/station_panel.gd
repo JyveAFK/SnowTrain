@@ -70,6 +70,10 @@ func _init() -> void:
 	_lblCaption = _line(vbxIn, 18)
 	_lblJourney = _line(vbxIn, 18)
 	_lblJourney.add_theme_color_override("font_color", Color(1.0, 0.86, 0.5))
+	var ctlGap := Control.new() # A little air between the words and the buttons.
+	ctlGap.custom_minimum_size.y = 8.0
+	ctlGap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbxIn.add_child(ctlGap)
 	_hbxButtons = HBoxContainer.new()
 	_hbxButtons.add_theme_constant_override("separation", 12)
 	_hbxButtons.alignment = BoxContainer.ALIGNMENT_CENTER

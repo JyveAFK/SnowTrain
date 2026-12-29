@@ -270,17 +270,15 @@ func _fit_hint(objTrain: Train) -> Array[String]:
 		var intDirection := objTrain.get_direction()
 		# Is the loco at the end towards larger distances?
 		var bolLocoHigh := objTrain.get_main_distance() > (fltBack + fltFront) * 0.5
-		var fltOverHigh := fltFront - (objStation.fltEnd + 3.0)
-		var fltShortLow := (objStation.fltStart - 3.0) - fltBack
+		var intOver := objStation.overhang(fltBack, fltFront)
 		var arrOut: Array[String] = [objStation.strName]
-		var bolMoveLow := fltOverHigh > 0.0
-		if not bolMoveLow and fltShortLow <= 0.0:
+		if intOver == 0:
 			return []
-		var fltBy := fltOverHigh if bolMoveLow else fltShortLow
+		var bolMoveLow := intOver > 0
 		# Moving towards lower distances is backwards for the loco when it faces higher ones.
 		var bolForwards := (not bolMoveLow) == bolLocoHigh
 		var strEnd := "The %s is %s %s the platform" % ["loco end" if bolLocoHigh == bolMoveLow else "back of the train",
-			_distance(fltBy), "past" if bolLocoHigh == bolMoveLow else "off"]
+			_distance(absi(intOver)), "past" if bolLocoHigh == bolMoveLow else "off"]
 		var bolGoing := (intDirection > 0) == bolForwards
 		arrOut.append("%s: %s" % [strEnd, ("pull forward a little" if bolForwards else "ease back a little") if bolGoing else "press F and %s a little" % ("pull forward" if bolForwards else "back up")])
 		return arrOut

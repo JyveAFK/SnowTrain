@@ -56,6 +56,7 @@ var _fltNextCheck := 0.0
 var _intMostWaiting := 0 # The most cells it has waited for, and the share of them done.
 var _fltGroundDone := 0.0
 var _bolHiding := false
+var _nodGradual: GradualView # In a browser: lets the scene in bit by bit behind this screen.
 
 
 func _ready() -> void:
@@ -95,6 +96,10 @@ func _ready() -> void:
 		nodTerrain.hurry = true # Nothing to see behind this screen, so nothing to keep smooth.
 	_lblStage.visible = not bolQuiet
 	_lblStage.text = get_stage()
+	if OS.has_feature("web"):
+		_nodGradual = GradualView.new()
+		add_child(_nodGradual)
+		_nodGradual.start(get_parent())
 
 
 func _process(_fltDelta: float) -> void:
@@ -119,7 +124,7 @@ func is_world_ready() -> bool:
 		return false
 	if nodTerrain != null and not nodTerrain.is_ready_around(fltReadyRadius, fltReadyAhead, intReadyCoarser):
 		return false
-	return true
+	return _nodGradual == null or _nodGradual.is_done()
 
 
 ## Fade out and free the loading screen.
@@ -129,8 +134,12 @@ func hide_now() -> void:
 	_bolHiding = true
 	if nodTerrain != null:
 		nodTerrain.hurry = false
+	if _nodGradual != null:
+		_nodGradual.queue_free()
+		_nodGradual = null
 	finished.emit()
 	print("[SnowTrain] loaded in %.1f s" % _fltShown)
+	WebShaders.report()
 	var twnFade := create_tween()
 	twnFade.tween_property(_ctlRoot, "modulate:a", 0.0, fltFade)
 	twnFade.tween_callback(queue_free)

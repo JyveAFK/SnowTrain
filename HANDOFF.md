@@ -875,6 +875,27 @@ Owner's wish: quicker to continue, easier to start a new game with options, afte
 
 Checks: `title_ride_check`, `title_check`, `career_check`, `journey_check`.
 
+## Done (web build standing still while it loads, 29 Dec 2026)
+
+The owner's web build (Firefox, GTX 980, Direct3D 11) stood still for about 80 s behind the title menu.
+
+- Cause: shaders. Browsers keep none between visits, and Godot 4.8's Compatibility renderer first prepares each
+  scene shader in four versions with its default specialization: every kind of light, area lights included. Nothing
+  is drawn with those (here `DISABLE_LIGHTMAP` and `DISABLE_LIGHT_AREA` are always set), but the Direct3D compiler
+  takes 1.5 to 4 s for each lit one. Leaving only area lights out already took them from 52 s to 8 s.
+- `WebShaders` has the page put an empty shader in their place. Measured by feeding the web build's own shaders to
+  ANGLE's Direct3D 11 back end with Microsoft's d3dcompiler_47 (under Wine): all of them 64 s before, 15 s now, of
+  which 3.4 s are two that Godot prepares before any script runs.
+- `GradualView`: behind the loading screen, one new look a frame, so buttons get their turn. The longest standstill
+  after the menu is up is about 2 s (the ground, whose shader takes 0.5 to 1.2 s for each version).
+- The console says which shaders took over 0.25 s, and the total when loading is done.
+- Tested as a real web export in Chromium with a software renderer: no draw used an emptied shader, Continue and New
+  journey work while it loads. **Not tried: Firefox, a real graphics card.**
+- After a Godot update, or with a LightmapGI or AreaLight3D in the game: read the top of `web_shaders.gd`.
+
+Also: less than 1 m too far past a platform is a good stop (`RailStation.overhang()`); "Peeep!" and the bubbles
+over people are drawn after the glow of lit windows; "♪" is gone (no font for it in a browser).
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
