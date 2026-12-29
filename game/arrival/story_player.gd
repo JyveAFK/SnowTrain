@@ -106,7 +106,7 @@ func _find_room(dicChapter: Dictionary, fltNear: float) -> bool:
 	var fltHouse := _nodStation.objStation.get_middle()
 	for intTry: int in INT_TRIES:
 		var fltFar := lerpf(3.0, FLT_FURTHEST, float(intTry) / float(INT_TRIES))
-		_vc2Middle = Vector2(fltNear + _rngPick.randf_range(-fltFar, fltFar), _rngPick.randf_range(3.7, 4.8))
+		_vc2Middle = Vector2(fltNear + _rngPick.randf_range(-fltFar, fltFar), _rngPick.randf_range(3.5, 4.2)) # (Room for a camera at their side.)
 		_fltWay = 1.0 if _rngPick.randf() < 0.5 else -1.0
 		var bolFree := true
 		for vc3Place: Vector3 in arrPlaces:
@@ -245,6 +245,11 @@ func _all_beats() -> Array[Array]:
 		else:
 			arrAll.append(arrBeat)
 	return arrAll
+
+
+## True while the scene goes on: nobody else has a bubble then.
+func is_telling() -> bool:
+	return _intBeat >= 0 and _intBeat < _arrBeats.size()
 
 
 func _next() -> void:

@@ -798,7 +798,7 @@ Checks: `crossing_check` (new), `train_model_check`, `arrival_check`, `regulars_
 
 - **`SlowStories`** is only tables: fifteen stories, 91 chapters, each a cast, things and a list of beats. **`StoryPlayer`** finds
   room on the platform (or a bench), puts everyone there and does the beats in order; its bubbles come one at a time, each
-  once the camera is on whoever has it. A new story needs a table and models, no code.
+  once the camera is on whoever has it, and people who greet each other have theirs only when it isn't on. A new story needs a table and models, no code.
 - **Pacing** (`Regulars.begin_call()`): one story moves on at a stop, none at 15% (`FLT_QUIET`) or where a story's load arrives.
   Three ordinary stories are open at a time and two more that wait for a season or an hour, so those hold up nobody. In
   the check's long career (the seasons and hours going round) everything is over after about 200 stops, the romance runs from

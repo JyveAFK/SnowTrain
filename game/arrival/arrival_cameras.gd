@@ -35,6 +35,7 @@ const FLT_LEFT := 3.7 # m people are from where it happened when their view is o
 const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
 const FLT_ONE_VIEW := 14.0 # s stay_with() keeps the same view.
 const FLT_PEOPLE_FOV := 0.86 # Close shots: this much of the camera's own angle.
+const FLT_WHOLE_FROM := 4.2 # m, and from any nearer a wider one.
 const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card). Lower for the small, see face_of().
 const FLT_GROWN := 1.7 # m, how tall people are for whom these are meant.
 const FLT_EYES_LOW := 0.85 # m, instead of FLT_EYES for the very smallest.
@@ -278,7 +279,7 @@ func _show_people(dicFilm: Dictionary) -> bool:
 	var arrView := _find_view(arrWho, vc2At, false, _rngPick)
 	if arrView.is_empty():
 		return false
-	_begin(str(dicFilm.what), arrView[0], arrView[1], arrView[2], FLT_PEOPLE_FOV)
+	_begin(str(dicFilm.what), arrView[0], arrView[1], arrView[2], _fov_for(arrView))
 	_arrWho = arrWho
 	_vc2Film = vc2At
 	_bolWereThere = false
@@ -308,28 +309,35 @@ static func face_of(arrWho: Array[Walker]) -> float:
 	return FLT_FACE * (fltMean + fltSmallest) * 0.5
 
 
+## The angle for a view of _find_view(): wider from nearby, or the picture over someone's head is cut off.
+static func _fov_for(arrView: Array[Vector3]) -> float:
+	return FLT_PEOPLE_FOV * clampf(FLT_WHOLE_FROM / maxf(arrView[0].distance_to(arrView[2]), 0.1), 1.0, 1.35)
+
+
 ## Where to see arrWho round vc2At from: camera, where it drifts to, what it looks at (station-local). Empty:
 ## nowhere is clear, unless bolAny (then the best there is).
 func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: RandomNumberGenerator) -> Array[Vector3]:
 	var vc2Spot := Vector2.INF
 	var fltBest := INF
-	# Two people standing there: not from where one hides the other, and further back when they're apart.
+	# Two or more standing there: not from where one hides the other (the two furthest apart), and from their side.
 	var vc2Two := Vector2.ZERO
-	if arrWho.size() == 2 and not arrWho[0].is_walking() and not arrWho[1].is_walking() and maxf(arrWho[0].vc2Place.distance_to(vc2At), arrWho[1].vc2Place.distance_to(vc2At)) < 2.5:
-		vc2Two = arrWho[1].vc2Place - arrWho[0].vc2Place
+	for objA: Walker in arrWho:
+		for objB: Walker in arrWho:
+			if not objA.is_walking() and not objB.is_walking() and maxf(objA.vc2Place.distance_to(vc2At), objB.vc2Place.distance_to(vc2At)) < 2.8 and objA.vc2Place.distance_to(objB.vc2Place) > vc2Two.length():
+				vc2Two = objB.vc2Place - objA.vc2Place
 	var fltFace := face_of(arrWho)
 	var fltEyes := lerpf(FLT_EYES_LOW, FLT_EYES, fltFace / FLT_FACE)
-	for fltAway: float in ([3.9, 4.6, 3.3, 2.8] if vc2Two.length() < 2.0 else [4.6, 5.4, 3.9]):
+	for fltAway: float in ([3.9, 4.6, 3.3, 2.8] if vc2Two == Vector2.ZERO else [3.3, 3.9, 2.8, 4.6] if vc2Two.length() < 2.0 else [3.9, 4.6, 3.3, 5.4]):
 		for intI: int in 16:
 			var vc2Try := vc2At + Vector2.from_angle(TAU * float(intI) / 16.0) * fltAway
 			if vc2Try.y < FLT_FROM_TRAIN or vc2Try.distance_to(_objCrowd.clamp_place(vc2Try)) > 0.01 or not _objCrowd.is_clear(vc2Try, 0.35):
 				continue
-			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 3.0 + rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
+			var fltCost := float(_objCrowd.count_between(vc2Try, vc2At, arrWho)) * 6.0 + rngPick.randf() * 0.8 + absf(fltAway - 3.9) * 0.4
 			# Along the platform there is more to see behind them than straight at a wall.
 			fltCost += absf(sin(TAU * float(intI) / 16.0)) * 0.6
 			if vc2Two != Vector2.ZERO:
 				var vc2Way := (vc2At - vc2Try).normalized()
-				fltCost += 2.2 * smoothstep(0.75, 0.97, absf(vc2Way.dot(vc2Two.normalized())))
+				fltCost += 2.6 * smoothstep(0.65, 0.95, absf(vc2Way.dot(vc2Two.normalized())))
 			# Rather their faces than their backs, once they stand there.
 			for objWho: Walker in arrWho:
 				if not objWho.is_walking() and objWho.vc2Place.distance_to(vc2At) < 2.5:
@@ -347,7 +355,7 @@ func _find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool, rngPick: Ra
 				vc2Spot = vc2Try
 	if vc2Spot == Vector2.INF and bolAny:
 		vc2Spot = _objCrowd.clamp_place(vc2At + Vector2(3.0, 2.5))
-	elif fltBest > 3.5 and not bolAny:
+	elif fltBest > 6.0 and not bolAny:
 		return []
 	var vc3From := _objCrowd.to_point(vc2Spot, fltEyes)
 	var vc3Look := _objCrowd.to_point(vc2At, fltFace)
@@ -363,7 +371,7 @@ func find_view(arrWho: Array[Walker], vc2At: Vector2, bolAny: bool) -> Array[Vec
 
 ## Cuts to a view found with find_view(), for fltSeconds. follow() moves it on (not step()).
 func show_again(strWhat: String, arrView: Array[Vector3], fltSeconds: float) -> void:
-	_begin(strWhat, arrView[0], arrView[1], arrView[2], FLT_PEOPLE_FOV)
+	_begin(strWhat, arrView[0], arrView[1], arrView[2], _fov_for(arrView))
 	_fltStay = fltSeconds
 	_light_faces()
 

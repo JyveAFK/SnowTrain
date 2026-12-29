@@ -220,11 +220,11 @@ func _build_thing(nodRoot: Node3D, strThing: String) -> void:
 			_kite(nodRoot, Vector3(0.45, 2.15, -0.5), 1.0)
 			_line(nodRoot, "String", Vector3(0.18, 0.7, -0.25), Vector3(0.45, 1.95, -0.5), 0.008, COL_WHITE)
 		"kite_post", "kite_post_empty":
-			_cylinder(nodRoot, "Post", 0.05, 0.06, 2.1, Vector3(0, 1.05, 0), COL_WOOD)
-			for fltY: float in [1.62, 1.86]:
-				_box(nodRoot, "Arm", Vector3(0.62, 0.15, 0.04), Vector3(0.16 if fltY > 1.7 else -0.16, fltY, -0.06), COL_WHITE)
+			_cylinder(nodRoot, "Post", 0.05, 0.06, 1.8, Vector3(0, 0.9, 0), COL_WOOD)
+			for fltY: float in [1.28, 1.52]:
+				_box(nodRoot, "Arm", Vector3(0.62, 0.15, 0.04), Vector3(0.16 if fltY > 1.4 else -0.16, fltY, -0.06), COL_WHITE)
 			if strThing == "kite_post":
-				_kite(nodRoot, Vector3(0.05, 2.12, -0.12), 0.9)
+				_kite(nodRoot, Vector3(0.05, 1.8, -0.12), 0.9)
 		"lantern_post", "lantern_post_lit":
 			var bolLit := strThing == "lantern_post_lit"
 			_cylinder(nodRoot, "Foot", 0.1, 0.16, 0.1, Vector3(0, 0.05, 0), COL_BLACK)

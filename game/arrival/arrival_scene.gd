@@ -656,6 +656,12 @@ func _cast_getting_off(dicStep: Dictionary, fltDelay: float) -> void:
 		go_indoors(objWho)
 
 
+## A picture over someone's head who only meets someone, unless a slow story is being told: that has the only one.
+func _greet_icon(objWho: Walker, strIcon: String, fltSeconds: float) -> void:
+	if _objRegular == null or _objRegular.objPlayer == null or not _objRegular.objPlayer.is_telling():
+		objWho.show_icon(strIcon, fltSeconds)
+
+
 ## Two people walk up to each other at vc3Meet, objWho once they've got there, objGreeter as soon as the other
 ## is to be seen. strHow: "hug" and "reunion" (an exclamation mark for both at first sight, then hearts),
 ## "child" (who runs), "gift" or "handshake". Then cbAfter queues what they do next, or they go home
@@ -669,8 +675,8 @@ func meet(objWho: Walker, objGreeter: Walker, vc3Meet: Vector3, strHow: String, 
 	var vc2Meet := _objCrowd.to_place(vc3Meet)
 	var cbSee := func() -> void:
 		if strHow != "handshake":
-			objGreeter.show_icon("exclaim", 2.2)
-			objWho.show_icon("exclaim", 2.2)
+			_greet_icon(objGreeter, "exclaim", 2.2)
+			_greet_icon(objWho, "exclaim", 2.2)
 		film(str({"child": "a child runs to them", "gift": "a present", "handshake": "a handshake", "reunion": "a reunion"}.get(strHow, "a hug")),
 				[objWho, objGreeter], vc2Meet, ArrivalCameras.FLT_STORY if strHow == "reunion" else 6.0 if strHow == "child" else 5.0, 7.0)
 	objGreeter.wait_until(func() -> bool: return objWho.visible)
@@ -689,7 +695,7 @@ func meet(objWho: Walker, objGreeter: Walker, vc3Meet: Vector3, strHow: String, 
 		var strIcon := "handshake" if strHow == "handshake" else "heart"
 		var strMove := "shake_hands" if strHow == "handshake" else "hug"
 		for objOne: Walker in [objWho, objGreeter]:
-			objOne.show_icon(strIcon, 2.8)
+			_greet_icon(objOne, strIcon, 2.8)
 			objOne.face((objGreeter if objOne == objWho else objWho).position)
 		if strMove == "hug":
 			objWho.hug(2.8)
