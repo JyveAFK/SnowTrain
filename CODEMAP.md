@@ -74,7 +74,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 
 - `shaders/night_windows.gdshader`, `window_glow.gdshader` (your own models' windows): lit by the global `night_lights`, which `GameSettings.apply_time()` sets. `roof_snow.gdshader`: snow laid over the roofs.
 - `shaders/snow_terrain.gdshader`: the ground. Its thaw pattern mirrors `SnowMountainSettings.thaw()`; change both together. `tunnel_cutout.gdshaderinc`: the tunnel mouths.
-- `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied unchanged from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there.
+- `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there. The terrain is unchanged but for the impostor fix of NoisyTerrain's PR 51 (see HANDOFF.md), which the next full copy brings by itself.
 - `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
 - **Exports:** `addons/model_override/export_files.gd` puts `model_placeholders.cfg` into every exported game (web too); without it everything made with `ModelOverride.instantiate()` is missing there.
 - `credits.txt`: what the About screen says about us and anything from someone else; `addons/credits_export/plugin.gd` puts it into every export.
