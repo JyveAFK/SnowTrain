@@ -829,6 +829,17 @@ Checks: `regulars_check` (with `--story=` for each of the fifteen), `little_scen
 
 Checks: `arrival_check` (the opening, how long views stay), `train_model_check` (lamps), `regulars_check`, `little_scenes_check`.
 
+## Done (waiting people from the start, 29 Dec 2026)
+
+- **Whoever is waiting to get on stands on the platform from the first view** (owner's wish, instead of the empty platform
+  above): `_start()` takes them over as walkers (`_arrGettingOn`), and they set off for the doors in `_open_doors()`, or in
+  `_others_come()` when they have something to do first. Someone late is the exception: not there until they run up.
+  Only those who come to meet someone walk out of the station house.
+- The guard's view allows someone partly in front of him rather than not beginning with him (`_show_guard()`).
+- The card no longer mentions the C key ("C: another view"); the key still works.
+
+Checks: `arrival_check`, `regulars_check`, `little_scenes_check`, `career_check -- --part=station`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

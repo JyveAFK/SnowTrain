@@ -5,7 +5,7 @@ extends SceneTree
 ## the steps are taken as they happen), the guard whistles and, with Return to engine ticked, it ends by
 ## itself (the camera you had comes back, all aboard, saved; not ticked, it stays until the player continues); at the next main-line station skipping it takes
 ## every step at once, and at the one after a crowd gets off and on (--off=, --on=, --parcels=).
-## It begins with the guard's whistle on an empty platform, and no view goes before its time.
+## It begins with the guard's whistle, the people waiting on the platform already and nobody off the train, and no view goes before its time.
 ## All the while nobody may walk through anyone or anything, or give up on getting somewhere, and
 ## the view has to change (C too). With --shots=DIR it saves a shot of every view there (needs a
 ## display: xvfb-run; --quick builds less ground detail).
@@ -103,8 +103,8 @@ func _run() -> void:
 	_expect(nodTrain.bolHeld, "the train is held")
 	var nodStation := nodMain.nodRailway.get_station_node(objFirst.intIndex)
 	var nodCast := nodStation.get_node_or_null("ArrivalCast")
-	_expect(nodCast != null and nodCast.get_child_count() == 1 and nodArrival._objCameras.strShot == "the guard", "it begins with the guard, alone (%d)" % (nodCast.get_child_count() if nodCast != null else 0))
-	_expect(_people_seen(nodStation) == 0, "nobody else is on the platform (%d)" % _people_seen(nodStation))
+	_expect(nodCast != null and nodArrival._objCameras.strShot == "the guard", "it begins with the guard")
+	_check_waiting(nodArrival, intOn)
 
 	# ---- Doors: without markers one at the middle of each carriage; with Door1 / Door2
 	# markers 8 m apart, two per carriage that far apart on the platform edge.
@@ -300,6 +300,8 @@ func _check_busy(nodMain: SnowTrainMain, intAfter: int) -> void:
 	_expect(nodArrival.is_playing(), "the scene plays at busy %s: %d off, %d on, %d parcels each way" % [objBusy.strName, _intOff, _intOn, _intParcels])
 	var objCrowd := nodArrival._objCrowd
 	var objCameras := nodArrival._objCameras
+	_expect(objCameras.strShot == "the guard", "it begins with the guard here too (%s)" % objCameras.strShot)
+	_check_waiting(nodArrival, _intOn)
 	_intShotOf = 0
 	_intViews = 0
 	var arrSeen: Array[String] = []
@@ -386,9 +388,16 @@ func _check_people(objCrowd: PlatformCrowd, intMayGiveUp: int = 0) -> void:
 	_expect(objCrowd.intGaveUp <= intMayGiveUp, "nobody got stuck for long (%d)" % objCrowd.intGaveUp)
 
 
-## The people waiting that can be seen.
-static func _people_seen(nodStation: Station) -> int:
-	return nodStation.get_waiting_people().filter(func(nodOne: Node3D) -> bool: return nodOne.visible).size()
+## At the beginning only the guard and those waiting to get on are there, all to be seen (but for someone late).
+func _check_waiting(nodArrival: ArrivalScene, intOn: int) -> void:
+	var intPeople := 0
+	var intSeen := 0
+	for nodOne: Node in nodArrival._nodCast.get_children():
+		if nodOne is Walker and nodOne != nodArrival._objGuard:
+			intPeople += 1
+			if (nodOne as Walker).visible:
+				intSeen += 1
+	_expect(intPeople == intOn and intSeen >= intOn - 1, "the %d waiting stand on the platform from the start (%d seen), nobody else" % [intOn, intSeen])
 
 
 func _check_views(nodArrival: ArrivalScene) -> void:

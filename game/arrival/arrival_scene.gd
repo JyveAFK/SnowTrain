@@ -1,9 +1,9 @@
 class_name ArrivalScene
 extends Node
 ## The little scene at each station call: when the train stops beside a platform the view
-## cuts to the platform (camPlatform), always to the guard blowing his whistle with nobody else there. Then the
-## doors open: passengers for here step off and walk away, some met by someone who hurries out of the station
-## house for a hug, and those who want to get on come out of it too, queue at the doors, let the others off and
+## cuts to the platform (camPlatform), always to the guard blowing his whistle, with only those there who are
+## waiting to get on. Then the doors open: passengers for here step off and walk away, some met by someone who
+## hurries out of the station house for a hug, and the people waiting queue at the doors, let the others off and
 ## climb aboard. With the next view the rest are there (_others_come()): the porter, who carries each parcel from
 ## the guard's van to the person it's for and loads the parcels waiting, and whoever has a story. At the end the
 ## guard blows the whistle again.
@@ -124,7 +124,7 @@ var _bolFirstWhistle := false # It has gone, the doors are open, the rest are he
 var _bolDoorsOpen := false
 var _bolAllHere := false
 var _arrSteps: Array[Dictionary] = []
-var _arrHidden: Array[Node3D] = [] # The station's waiting people, not to be seen yet.
+var _arrGettingOn: Array[Dictionary] = [] # {"step", "who"}: those waiting who haven't set off for the doors yet.
 var _objGuard: Walker
 var _objPorter: Walker
 var _dicMeeting := {} # Pair key -> people arrived at the meeting point.
@@ -223,23 +223,25 @@ func _start(objStation: RailStation, nodStation: Station) -> void:
 	_objCrowd = PlatformCrowd.new()
 	_objCrowd.setup(nodStation)
 	_make_doors()
-	# Nobody on the platform yet; the parcels are.
-	_arrHidden = nodStation.get_waiting_people()
-	for nodWaits: Node3D in nodStation.get_waiting_nodes():
-		if _arrHidden.has(nodWaits):
-			nodWaits.visible = false
-			_objCrowd.keep_spot(_objCrowd.to_place(_nodCast.to_local(nodWaits.global_position)), 0.3)
-		else:
-			_objCrowd.add_thing(_objCrowd.to_place(_nodCast.to_local(nodWaits.global_position)), 0.3)
+	# Whoever is waiting stands there from the start, so the others are put where there's room.
+	_arrSteps = nodJourney.get_steps()
+	_arrGettingOn.clear()
+	for dicStep: Dictionary in _arrSteps:
+		if str(dicStep.what) == "on":
+			_arrGettingOn.append({"step": dicStep, "who": _take_waiting(dicStep.item)})
+	for nodLeft: Node3D in nodStation.get_waiting_nodes(): # The parcels, and people there is no room for on this train.
+		_objCrowd.add_thing(_objCrowd.to_place(_nodCast.to_local(nodLeft.global_position)), 0.3)
 	var arrSeeds: Array[int] = [_rngScene.randi(), _rngScene.randi(), _rngScene.randi()]
 	_cast_guard()
 	_place_camera(arrSeeds[0])
 	_objReplay = SceneReplay.new()
 	_objReplay.setup(_nodCast, _objCameras, fltPace)
-	_arrSteps = nodJourney.get_steps()
 	_objLittle = LittleScenes.new()
 	_objLittle.setup(self, nodStation, _nodCast, _objCrowd, arrSeeds[1])
 	_objLittle.pick(_arrSteps)
+	for dicOn: Dictionary in _arrGettingOn:
+		if _objLittle.role_of(dicOn.step.item) == "late":
+			(dicOn.who as Walker).visible = false # (Not here yet.)
 	_objRegular = RegularScenes.new()
 	_objRegular.setup(self, nodStation, _nodCast, _objCrowd, _objLittle, arrSeeds[2])
 	print("[ArrivalScene] at %s: %d steps" % [objStation.strName, _arrSteps.size()])
@@ -260,7 +262,7 @@ func _go_on_opening() -> void:
 		_others_come()
 
 
-## People get off, and those who only want to get on come out of the station house.
+## People get off, and those waiting set off for the doors.
 func _open_doors() -> void:
 	var fltOff := 0.4
 	for dicStep: Dictionary in _arrSteps:
@@ -268,56 +270,43 @@ func _open_doors() -> void:
 			_cast_getting_off(dicStep, fltOff)
 			fltOff += fltStagger
 	var fltOn := clampf(fltOff, 2.0, 5.0)
-	for dicStep: Dictionary in _arrSteps:
-		if str(dicStep.what) == "on" and not _stands_waiting(dicStep):
-			_cast_getting_on(dicStep, _take_waiting(dicStep.item), fltOn)
+	for dicOn: Dictionary in _arrGettingOn:
+		if not _has_to_do(dicOn.step):
+			_cast_getting_on(dicOn.step, dicOn.who, fltOn)
 			fltOn += fltStagger * 0.8
+	_arrGettingOn = _arrGettingOn.filter(func(dicOn: Dictionary) -> bool: return _has_to_do(dicOn.step))
 
 
 ## True for someone getting on who has something to do on the platform first, where they stand.
-func _stands_waiting(dicStep: Dictionary) -> bool:
+func _has_to_do(dicStep: Dictionary) -> bool:
 	return (dicStep.item as Dictionary).has("story") or _objLittle.role_of(dicStep.item) == "goodbye"
 
 
-## The rest, at a cut to another view: whoever has something going on on the platform, the porter, and those
-## waiting for whom there is no room on this train.
+## The rest, at a cut to another view: whoever has something going on on the platform, and the porter.
 func _others_come() -> void:
 	if _objCrowd.vc2Camera != Vector2.INF:
 		_objCrowd.keep_spot(_objCrowd.vc2Camera, 1.4)
 	var arrPorterJobs: Array[Dictionary] = []
 	var arrLoads: Array[Dictionary] = []
-	var arrGettingOn: Array[Dictionary] = []
 	for dicStep: Dictionary in _arrSteps:
 		match str(dicStep.what):
-			"on":
-				if _stands_waiting(dicStep):
-					arrGettingOn.append({"step": dicStep, "who": _take_waiting(dicStep.item)})
 			"unload":
 				arrPorterJobs.append(dicStep)
 			"load":
 				arrLoads.append(_take_parcel(dicStep))
-	_show_hidden()
-	for nodLeft: Node3D in _nodStation.get_waiting_people():
-		_objCrowd.add_thing(_objCrowd.to_place(_nodCast.to_local(nodLeft.global_position)), 0.3)
 	_objRegular.begin(_fltTrainMid, maxf(fltShotLeast * fltPace - FLT_STORY_START, 0.0))
 	if not _objRegular.arrOn.is_empty():
 		_objCameras.reserve(fltShotLeast + 2.0)
 	var fltOn := 1.0
-	for dicOn: Dictionary in arrGettingOn:
+	for dicOn: Dictionary in _arrGettingOn:
 		_cast_getting_on(dicOn.step, dicOn.who, fltOn)
 		fltOn += fltStagger
+	_arrGettingOn.clear()
 	if not arrPorterJobs.is_empty() or not arrLoads.is_empty():
 		_cast_porter(arrPorterJobs, arrLoads)
 	_objLittle.add_bystanders(_fltTrainMid)
 	_intBusy -= 1
 	print("[ArrivalScene] everyone is here: %s" % ", ".join(_objLittle.arrPicked + _objRegular.arrOn))
-
-
-func _show_hidden() -> void:
-	for varHidden: Variant in _arrHidden:
-		if is_instance_valid(varHidden):
-			(varHidden as Node3D).visible = true
-	_arrHidden.clear()
 
 
 func _process(fltDelta: float) -> void:
@@ -370,7 +359,7 @@ func _process(fltDelta: float) -> void:
 ## meanwhile, and so does going back to the train.
 func replay() -> void:
 	if _bolPlaying and not _bolCompleted and _objReplay != null and _objReplay.play():
-		_pnlStation.say_next("Playing it again", "C: stop")
+		_pnlStation.say_next("Playing it again   C: stop")
 		print("[ArrivalScene] playing again: %s" % ", ".join(_objReplay.get_moments()))
 
 
@@ -472,8 +461,8 @@ func _finish() -> void:
 	if _objReplay != null:
 		_objReplay.clear() # (First: it has the cast hidden while it plays.)
 	_objReplay = null
-	_show_hidden()
 	_arrSteps = []
+	_arrGettingOn.clear()
 	if _nodStation != null and is_instance_valid(_nodStation):
 		_nodStation.bolWaitingHeld = false
 	_clear_stayed()
@@ -875,7 +864,7 @@ func _cast_getting_on(dicStep: Dictionary, objWho: Walker, fltDelay: float) -> v
 	elif (dicStep.item as Dictionary).has("story"):
 		_objRegular.set_off(objWho, dicStep.item, fltDelay)
 	else:
-		_come_out(objWho, fltDelay)
+		objWho.wait(fltDelay)
 	objWho.queue_at(objDoor.get_spot.bind(objWho), vc3Inside, objDoor.start_getting_on.bind(objWho), strLittle == "late") \
 		.then(func() -> void: _film_door("getting on", objDoor, objDoor.get_waiting())) \
 		.walk_straight_to(_objCrowd.to_point(objDoor.get_front() + Vector2(0.0, -0.4)), "", 0.3).walk_straight_to(vc3Inside, "", 0.1) \
@@ -904,6 +893,7 @@ func _take_parcel(dicStep: Dictionary) -> Dictionary:
 	var vc3At := _vc3Exit
 	if (dicStep.item as Dictionary).has("story"):
 		if nodParcel != null:
+			_objCrowd.remove_thing(_objCrowd.to_place(_nodCast.to_local(nodParcel.global_position)))
 			nodParcel.queue_free() # (Its sender has it.)
 		return {"step": dicStep, "node": null, "at": vc3At, "from": _objRegular.bring(dicStep.item, _vc3Van)}
 	if nodParcel != null:

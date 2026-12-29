@@ -101,10 +101,9 @@ what is aboard and where for; delivered passengers and parcels and the distance 
 kept in the save (for the score card in the last milestone).
 
 **Arriving at a station:** when the train has stopped and the call starts, the camera cuts
-to the platform, always to the guard blowing his whistle with nobody else about. Then passengers for here step
+to the platform, always to the guard blowing his whistle, with whoever is waiting to get on standing there. Then passengers for here step
 off, one at a time; one who's being met hugs the friend who comes out of the station house for them, others walk
-off through it. Those who want to get on come out of it too, queue at the carriage doors, let the others off and
-get on. The porter carries the parcels for here to whoever they're
+off through it. The waiting people queue at the carriage doors, let the others off and get on. The porter carries the parcels for here to whoever they're
 for (they wave), up to three at a time, then loads the waiting parcels. Everyone walks round each other,
 the lamps, the benches and the parcels. The guard blows the whistle again ("Peeep!").
 Each view stays up for 6 to 13 seconds (the Arrival node's Cameras group). The view stays at the
