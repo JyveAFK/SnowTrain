@@ -142,7 +142,8 @@ static var bolArrivalScene: bool = true
 ## The station scene's "Return to engine": once everyone is aboard the view goes back to the train by
 ## itself. Off: it stays on the station until the player continues (ArrivalScene).
 static var bolReturnToDriving: bool = false
-## New journeys are free rides: the whole train from the start, no points or upgrades (Career).
+## The ride in hand (or being picked) is a free ride, not the career: the whole train from the start,
+## no points or upgrades (Career). Each has its own save (SaveGame).
 static var bolFreeRide: bool = false
 ## Set by the title screen's Continue (and R in the ride): the main scene carries on from
 ## the saved journey (SaveGame) instead of starting a new one. Not saved; cleared when used.
@@ -158,6 +159,8 @@ static var fltHourShown: float = 12.5
 static var enmSeason := Seasons.Season.WINTER
 ## The season of the last journey started, or -1 before the first.
 static var intLastSeason: int = -1
+## The season picked for the next new journey, or -1: one on from the last journey's. Not saved.
+static var intSeasonPick: int = -1
 ## How grey the sky is, 0 to 1 (set by Weather; used the next time apply_time() is called).
 static var fltOvercast: float = 0.0
 
@@ -276,14 +279,17 @@ static func configure_world(resSettings: SnowMountainSettings, intSeed: int = in
 
 
 ## The season a new journey would be in: the one outside for the very first, then one on from the
-## last journey's.
+## last journey's, unless one was picked.
 static func next_season() -> Seasons.Season:
+	if intSeasonPick >= 0:
+		return Seasons.to_season(intSeasonPick)
 	return Seasons.from_date() if intLastSeason < 0 else Seasons.to_season(intLastSeason + 1)
 
 
 ## A new journey sets off: the season moves on, and is kept when bolKeep.
 static func start_season(bolKeep: bool) -> void:
 	enmSeason = next_season()
+	intSeasonPick = -1
 	if bolKeep:
 		intLastSeason = enmSeason
 		save_settings()

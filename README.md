@@ -4,26 +4,26 @@ A cozy train game in endless snowy mountains (Godot 4.8, GDScript and shaders).
 Drive a little steam train along an endless line that winds through the valleys, or, on some
 seeds, up and down a short valley line or round a frozen lake.
 
-Run the project: it opens on the title screen (`game/title.tscn`). **Continue from <station>**
-(at the top, picked by default) carries on your journey from the last station you called
-at. For a new journey pick a **seed** (same seed, same mountains, same line and the same
-stations; Random picks one), the **type of mountains** and the **time of day**, then **New
-journey** (it asks once before replacing a saved journey; with none saved it's **All
-aboard**) loads the ride (`game/main.tscn`). The view behind the
-menu is the real place for your choices: the line's buffer stop, the ground, trees and
-mountains round it change as you change them. **Options** holds engine smoke (off, light,
-full), chase camera distance, detail, the read-out and fullscreen. Choices are saved in
-`user://settings.cfg`. The time of day can also be **Now**, the time on your computer's
-clock, and the **Real time** box beside it lets time pass during the ride (an hour of the day
-in an hour, round through dusk and a moonlit night). **Esc** during the ride pauses with the
-same card: change the time of day or the options and **Keep driving** carries on where you
-are, using them at once; change the seed or the mountains and it becomes **New journey in
-these mountains** (press twice: it replaces the saved journey). **Title screen** is there too.
+Run the project: it opens on the title screen. With a journey saved, the big **Continue** (picked by
+default) carries on from the last station you called at. Your train stands there behind the menu,
+in the real ride: the world is built while the menu is up, the line under Continue says what is still
+to come, and once it says **Ready** Continue sets off at once. A **career** journey and a **free ride** are
+each saved on their own; the one you played last is on top, the other has a button below it.
 
-![Title screen](docs/title.jpg)
-![Golden hour in the rolling fells](docs/title_golden_fells.jpg)
-![Morning among the jagged giants](docs/title_morning_giants.jpg)
-![Blue dusk in the deep gorges](docs/title_dusk_gorges.jpg)
+**New journey** has a card of its own: career or free ride, the **type of mountains**, the **place**
+(the seed: same number, same mountains, same line and the same stations; it opens on a new one each time,
+and **Another place** picks the next) and the **season** (the next one round unless you pick). The view behind
+is the real place for your choices and changes as you change them. The card says which saved journey
+it replaces; the other kind is left alone. **All aboard** loads the ride (`game/main.tscn`).
+
+The **time of day** can be **Now**, the time on your computer's clock, and the **Real time** box beside
+it lets time pass during the ride (an hour of the day in an hour, round through dusk and a moonlit night).
+**Options** holds engine smoke (off, light, full), chase camera distance, detail, the read-out and
+fullscreen. Choices are saved in `user://settings.cfg`. **Esc** during the ride pauses: change the time of day or
+the options and **Keep driving** carries on where you are, using them at once. **Title screen** is there too.
+
+![Title screen, over the saved ride](docs/title_ride.jpg)
+![New journey](docs/new_journey.jpg)
 ![Options](docs/options.jpg)
 
 **Cab levers:** bottom left, the **throttle** (a brass lever on a black housing): lean it
@@ -62,7 +62,7 @@ its passengers stay aboard until you come back for it (running right past a stat
 noted as missed, kept in the save for the score card later; overrunning and backing up isn't).
 New people gather at a station while you are away. Passengers mostly go one or two stops on, now and then one back.
 
-**Career:** a new journey is part of your career unless the title screen's **Ride** says **Free
+**Career:** a new journey is part of your career unless the New journey card's **Ride** says **Free
 ride** (the whole train from the start, no points). Journey 1 is on a little engine that only
 carries a few parcels, at about 40 km/h. Nothing is locked: early loads only go between stations
 you have reached and one new one, so you shuttle back and forth and creep on. Deliveries earn
@@ -243,7 +243,7 @@ out, with the parcels waiting there.
 ![Calling at a station](docs/station_chase.jpg)
 ![Coming into the next station, the card says how far to the STOP board](docs/station_ahead.jpg)
 
-**Kinds of line:** the seed picks one, and the title screen says which ("Line").
+**Kinds of line:** the seed picks one, and the New journey card says which.
 
 - **Endless line** (three seeds in four): goes on for ever, now and then with a **valley fork**.
   They are rare; many seeds have none for a long way. The points lever then reads "Left
@@ -264,7 +264,7 @@ what was already laid.
 
 **Saving:** the journey (seed, type of mountains, the last station, which way the train
 faced, passengers and parcels aboard, what's been delivered, how often each station has been
-called at, and the line's steering choices) is kept in `user://journey.cfg`, written at every station and when a new journey
+called at, and the line's steering choices) is kept in `user://journey.cfg`, a free ride in `user://journey_free.cfg`, written at every station and when a new journey
 starts. Continue (or Back to <station>) lays the saved line again first (about a second for
 100 km; if the game's planner or settings have changed since, it is planned afresh, which takes
 longer the further you are, and saved again) and starts the train standing at its stop board, ready to go.
@@ -357,7 +357,7 @@ From the first build (the world on its own):
 
 Each journey has a season. The first is the one outside, by the computer's date (northern half
 of the world); every new journey moves it on by one, round and round. A saved journey keeps
-its own. The title and pause menus say which it is and which comes next.
+its own. The title and pause menus say which it is, and the New journey card which comes next.
 
 - **Winter** is the snowy look. In **spring** the snow goes back up the hills, with new grass,
   blossom and flowers; in **summer** only the high tops are white; **autumn** is straw and gold
@@ -432,7 +432,12 @@ the time of day to the Sun and WorldEnvironment, and the options to the terrain,
 and read-out. Untick `bolUseChoices` (or `bolUseTimeOfDay`) on the root to run the scene
 exactly as set in the editor.
 
-## The title scene (`game/title.tscn`)
+## The title screen (`game/start.tscn`, `game/title.tscn`)
+
+`game/start.tscn` is what the project runs (`TitleStart`, `game/title/title_start.gd`): with a journey saved
+it opens the main scene as the title screen (`SnowTrainMain.bolTitle`), the train held at its station and the
+view on the scene's own `TitleCamera`; otherwise, and for a new journey, the title scene below.
+
 
 Its own `WorldEnvironment`, `Sun`, `NoiseTerrainSky` and `TitleCamera` nodes (adjust them in
 the editor), and `Cars` with the loco and two carriages. The root's script
@@ -708,6 +713,8 @@ Run from the project folder (`godot --headless --path . -s tools/<name>.gd`):
   the gaps between stations and the cutting at each platform (`-- --km=20 --seeds=1-12 --mountains=1`).
 - `build_station.gd`: rebuilds the station placeholders in `game/station/placeholders/`.
 - `build_crossing.gd`: rebuilds the bridge and level crossing placeholders in `game/crossing/placeholders/`.
+- `title_ride_check.gd`: the title over a saved ride (nothing moves behind the menu, Continue goes on in the same
+  scene), the two saves, the New journey card and back (`-- --part=saves|ride|ways`; pictures with `--shots=DIR`).
 - `title_check.gd`: builds the title view for each type of mountains (train on the rails,
   trees), eases to a new time of day, and checks the main scene hands the seed and type of
   mountains to the world and the route planner. Leaves the saved settings alone.

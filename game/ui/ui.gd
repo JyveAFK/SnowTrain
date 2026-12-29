@@ -7,6 +7,9 @@ extends RefCounted
 
 const COL_CARD := Color(0.09, 0.15, 0.24)
 const COL_EDGE := Color(0.82, 0.28, 0.2)
+## The main button (white letters read well on it), and quieter words.
+const COL_MAIN := Color(0.7, 0.21, 0.16)
+const COL_FAINT := Color(0.79, 0.84, 0.91)
 
 
 static func theme() -> Theme:
@@ -63,6 +66,75 @@ static func button(strText: String, cbPressed: Callable, fltHeight: float = 0.0)
 		btnNew.custom_minimum_size = Vector2(0.0, fltHeight)
 	btnNew.pressed.connect(cbPressed)
 	return btnNew
+
+
+## The one button a card is for: red, big, with a white ring when it has the focus.
+static func main_button(strText: String, cbPressed: Callable, fltHeight: float = 62.0) -> Button:
+	var btnNew := button(strText, cbPressed, fltHeight)
+	btnNew.add_theme_font_size_override("font_size", 28)
+	for strState: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		btnNew.add_theme_stylebox_override(strState, _box(COL_MAIN if strState == "normal" else COL_MAIN.lightened(0.12)))
+	btnNew.add_theme_stylebox_override("focus", _ring())
+	return btnNew
+
+
+## One of a few to pick from, all in sight: the picked one is light with dark letters. Buttons
+## with the same group let go of each other.
+static func pick_button(strText: String, grpAll: ButtonGroup, cbPressed: Callable, fltHeight: float = 44.0) -> Button:
+	var btnNew := button(strText, cbPressed, fltHeight)
+	btnNew.toggle_mode = true
+	btnNew.button_group = grpAll
+	btnNew.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btnNew.custom_minimum_size.x = 60.0
+	btnNew.clip_text = true
+	for strState: String in ["pressed", "hover_pressed"]:
+		btnNew.add_theme_stylebox_override(strState, _box(Color(0.9, 0.93, 0.97)))
+	for strState: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		btnNew.add_theme_color_override(strState, COL_CARD)
+	return btnNew
+
+
+## A darker block inside a card, with this in it.
+static func block(ctlInside: Control, fltMargin: float = 18.0) -> PanelContainer:
+	var pnlBlock := PanelContainer.new()
+	var sbxBlock := _box(Color(0.03, 0.06, 0.1, 0.45))
+	sbxBlock.set_corner_radius_all(12)
+	sbxBlock.set_content_margin_all(fltMargin)
+	pnlBlock.add_theme_stylebox_override("panel", sbxBlock)
+	pnlBlock.add_child(ctlInside)
+	return pnlBlock
+
+
+## Small, quieter words, over several lines if fltWidth (which they then always take) is not enough.
+static func faint(strText: String, fltWidth: float, intSize: int = 17) -> Label:
+	var lblText := text(strText, intSize)
+	lblText.add_theme_color_override("font_color", COL_FAINT)
+	lblText.custom_minimum_size.x = fltWidth # (Without it a wrapping label first asks for a line a letter.)
+	lblText.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return lblText
+
+
+## Fits a card on the left to what is on it now (it only grows by itself).
+static func fit_left(pnlCard: PanelContainer) -> void:
+	pnlCard.reset_size()
+	pnlCard.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_KEEP_SIZE, 48)
+
+
+static func _box(colFill: Color) -> StyleBoxFlat:
+	var sbxNew := StyleBoxFlat.new()
+	sbxNew.bg_color = colFill
+	sbxNew.set_corner_radius_all(5)
+	sbxNew.set_content_margin_all(8)
+	return sbxNew
+
+
+static func _ring() -> StyleBoxFlat:
+	var sbxRing := StyleBoxFlat.new()
+	sbxRing.draw_center = false
+	sbxRing.border_color = Color.WHITE
+	sbxRing.set_border_width_all(3)
+	sbxRing.set_corner_radius_all(5)
+	return sbxRing
 
 
 ## A row: a fixed-width label, then the control filling the rest.

@@ -104,6 +104,7 @@ var objRegulars := Regulars.new()
 var objHere: RailStation
 
 var _bolStarted := false
+var _bolFree := false # The free ride's save, not the career's (as it was when the ride began).
 var _nodTail: StowawayTail
 var _intSeed := 0
 var _dicWaiting := {} # Station index -> {"passengers": Array[Dictionary], "parcels": Array[Dictionary]}
@@ -113,6 +114,8 @@ var _dicPassing := {} # Station index -> true while the train is passing it with
 
 
 func _ready() -> void:
+	_bolFree = GameSettings.bolFreeRide
+	objRegulars.bolFree = _bolFree
 	PassengerLook.fltShortest = fltShortest
 	PassengerLook.fltTallest = fltTallest
 	PassengerLook.load_models()
@@ -404,7 +407,7 @@ func _save() -> void:
 		"shape": nodRailway.enmShape,
 		"line": nodRailway.get_line(),
 		"regulars": objRegulars.get_save(),
-	})
+	}, _bolFree)
 	objRegulars.keep()
 
 

@@ -23,7 +23,7 @@ extends RefCounted
 ## After the last chapter they turn up now and then ("after"), and once every story that isn't tied to a season
 ## or a time of day is over and they have been seen INT_AFTERS times, those that are over start again.
 ##
-## Kept in the saved journey, so Continue goes on from there, and beside it (user://journey_regulars.cfg) for
+## Kept in the saved journey, so Continue goes on from there, and beside it (user://journey_regulars.cfg, and journey_free_regulars.cfg) for
 ## the next journey: a parcel or passenger lost with the old one simply sets off again.
 ##
 ## To add a story: see SlowStories (no code needed).
@@ -95,6 +95,9 @@ var dicLast := {}
 ## What happens on the platform at this stop: {"story", "scene", "after" (bool), "chapter" (Dictionary)}, or {}.
 var dicHere := {}
 
+## The stories of the free ride, not of the career (Journey sets it: each has its own save).
+var bolFree := false
+
 var _bolSeats := true
 
 
@@ -127,14 +130,17 @@ func restore(dicSave: Dictionary) -> void:
 			dicLast[strStory] = int(dicReadLast[strStory])
 
 
-static func _file() -> String:
-	return SaveGame.strPath.get_basename() + "_regulars.cfg"
+static func _file(bolOfFree: bool) -> String:
+	return SaveGame.path(bolOfFree).get_basename() + "_regulars.cfg"
 
 
 ## What the last journey left, for a new one (a check's journeys always start afresh).
 func restore_last() -> void:
 	var cfgFile := ConfigFile.new()
-	if SaveGame.is_players_own() and SaveGame.load_file(cfgFile, _file()):
+	if not SaveGame.is_players_own():
+		return
+	# (The first free ride goes on from the career's stories, from when they shared them.)
+	if SaveGame.load_file(cfgFile, _file(bolFree)) or (bolFree and SaveGame.load_file(cfgFile, _file(false))):
 		restore(cfgFile.get_value("regulars", "stories", {}))
 
 
@@ -143,9 +149,9 @@ func keep() -> void:
 		return
 	var cfgFile := ConfigFile.new()
 	cfgFile.set_value("regulars", "stories", get_save())
-	var intErr := SaveGame.save_file(cfgFile, _file())
+	var intErr := SaveGame.save_file(cfgFile, _file(bolFree))
 	if intErr != OK:
-		push_warning("Regulars: could not save %s (%s)" % [_file(), error_string(intErr)])
+		push_warning("Regulars: could not save %s (%s)" % [_file(bolFree), error_string(intErr)])
 
 
 # ------------------------------------------------------------------ at a stop

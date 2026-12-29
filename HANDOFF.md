@@ -856,6 +856,25 @@ Checks: `arrival_check`, `regulars_check`, `little_scenes_check`, `career_check 
   Shots at that moment and with everything built look the same ahead and near the train; behind, trees were missing
   on a far hillside. Not tried: a real graphics card, the web build.
 
+## Done (new title screen, 29 Dec 2026)
+
+Owner's wish: quicker to continue, easier to start a new game with options, after NoisyRacer's title.
+
+- `game/start.tscn` (`TitleStart`) is the main scene now. With a journey saved the title **is** the main scene
+  (`SnowTrainMain.bolTitle`): the train is held (`Train.bolHeld`), the HUD hidden, `TitleMenu` on a layer over the
+  loading screen, and `TitleCamera` takes over when `LoadingScreen.finished` comes. Continue only lets go
+  (`_leave_title()`); pressed early, the loading screen stays for the rest. `TitleMenu` swallows every key, so
+  nothing reaches the ride behind it. Another detail in the options loads the ride again on Continue.
+- `game/title.tscn` is for new journeys (`NewJourneyMenu`) and for when nothing is saved. Its choices are only
+  saved on All aboard; Back goes to `TitleStart.go()`. A season picked (`GameSettings.intSeasonPick`) reloads the scene.
+- Two saves (owner's decision): `SaveGame.path()`, picked by `GameSettings.bolFreeRide`, which now means the
+  ride in hand. `Journey` keeps to the one it began with. The regulars' stories are kept apart too. An old free
+  ride is moved once (`SaveGame.part_free_ride()`).
+- The pause menu has no seed or mountains any more. After a completed journey the upgrades can be left for later.
+- Compromise: leaving the title for New journey drops the ride being loaded, so Back loads it again.
+
+Checks: `title_ride_check`, `title_check`, `career_check`, `journey_check`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it

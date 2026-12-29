@@ -6,10 +6,13 @@ extends Node3D
 ## Railway, the time of day to the Sun, WorldEnvironment and sky, and the options (detail,
 ## chase camera distance, read-out).
 ##
+## The title screen, with a journey saved, is this scene too (bolTitle, set by TitleStart): the
+## train stands held at its last station, the title menu (TitleMenu) is over the loading picture and
+## then over the real view (TitleCamera), and Continue lets go of the train; nothing is loaded again.
+##
 ## Esc (or the pause button, top left) pauses with the title menu's card (TitleMenu,
 ## bolInRide), with the scoreboard (ScoreCard) beside it: the time of day and the options
-## change at once and Keep driving carries on where you are; only a new seed or type of
-## mountains starts the ride again (a new journey there). The title screen and Back to the
+## change at once and Keep driving carries on where you are. The title screen and Back to the
 ## last station are buttons on it.
 ## Tab (or the HUD button, top right) cycles the HUD: both parts, the lower part only (journey
 ## card, dials and cab levers), the top part only (read-out and route map), none, then both
@@ -39,13 +42,17 @@ extends Node3D
 ## nodes. Untick `bolUseChoices` to run the scene exactly as set in the editor (the tools in
 ## tools/ do the same by leaving the choices at their defaults).
 
-const STR_TITLE_SCENE := "res://game/title.tscn"
+## Start as the title screen, over the saved journey (TitleStart; cleared when used).
+static var bolTitle := false
 
 @export var nodTerrain: NoiseTerrain
 @export var nodRailway: Railway
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
 @export var nodChaseCamera: ChaseCamera
+## The view behind the title menu, and the loading screen.
+@export var nodTitleCamera: TitleCamera
+@export var nodLoading: LoadingScreen
 @export var nodTrain: Train
 @export var nodJourney: Journey
 ## Station brakes and the driver's mate, and the driver's coffee (upgrades, Career).
@@ -74,13 +81,16 @@ const FLT_TIME_STEP := 1.0
 const ARR_HUD_MODES: Array[Array] = [[true, true], [true, false], [false, true], [false, false]]
 ## How muffled the music is behind the pause menu (0 to 1).
 const FLT_PAUSE_HUSH := 0.6
+## And behind the title menu.
+const FLT_TITLE_HUSH := 0.3
 ## Metres above the snow line for the music's most open view.
 const FLT_OPEN_HEIGHT := 350.0
 
 var _nodConfirm: CanvasLayer
 var _nodMenu: CanvasLayer
-var _intRideSeed := 0
-var _intRideMountains := 0
+var _bolTitle := false # The title menu is up, over the ride.
+var _bolLoaded := false # The world is there (the loading screen went).
+var _intRideDetail := 0 # The detail it was built with.
 var _fltHour := 12.0 # Hour of the day shown now (with real time or the clock).
 var _fltTimeWait := 0.0
 var _dicLight := {} # The time of day's look shown now, before the weather.
@@ -95,8 +105,11 @@ func _enter_tree() -> void:
 	if not bolUseChoices:
 		return
 	var dicSave := {}
-	if GameSettings.bolContinue:
+	if GameSettings.bolContinue or bolTitle:
+		_bolTitle = bolTitle
+		bolTitle = false
 		GameSettings.bolContinue = false
+		GameSettings.intSeasonPick = -1
 		dicSave = SaveGame.read()
 	if not dicSave.is_empty():
 		GameSettings.intWorldSeed = int(dicSave.seed)
@@ -137,8 +150,7 @@ func _enter_tree() -> void:
 		GameSettings.configure_railway(nodRailway)
 		if nodRailway.matBallast is StandardMaterial3D:
 			(nodRailway.matBallast as StandardMaterial3D).albedo_color = Seasons.look(GameSettings.enmSeason).ballast
-	_intRideSeed = GameSettings.intWorldSeed
-	_intRideMountains = GameSettings.intMountainType
+	_intRideDetail = GameSettings.intDetail
 	_start_time_of_day()
 	_apply_options()
 	print("[SnowTrain] %s, %s, seed %d, %s, %s%s" % [Seasons.ARR_NAMES[GameSettings.enmSeason],
@@ -184,6 +196,8 @@ func _ready() -> void:
 			if nodChaseCamera != null:
 				nodChaseCamera.cycle_view())
 	_show_hud()
+	if _bolTitle:
+		_open_title()
 
 
 ## Tab: both parts of the HUD, the lower part only, the top part only, none, both again.
@@ -246,7 +260,7 @@ func _feed_music() -> void:
 	if nodMusic == null or nodTrain == null or nodRailway == null:
 		return
 	var fltTunnel := nodRailway.camera_in_tunnel() if nodRailway.bolReady else 0.0
-	nodMusic.fltHush = fltTunnel
+	nodMusic.fltHush = maxf(fltTunnel, FLT_TITLE_HUSH) if _bolTitle else fltTunnel
 	if _fltTunnelWas > 0.5 and fltTunnel < 0.05:
 		nodMusic.ring_bell()
 	if fltTunnel > 0.5 or fltTunnel < 0.05:
@@ -304,6 +318,76 @@ func _leave() -> void:
 		nodMusic.carry()
 
 
+# ------------------------------------------------------------------ the title screen
+
+## The title menu over the ride: over the loading picture first, then the train at its station.
+func _open_title() -> void:
+	nodTrain.bolHeld = true
+	_hud_layer().visible = false
+	_nodMenu = CanvasLayer.new() # (As the menu, so Esc doesn't pause.)
+	_nodMenu.layer = nodLoading.layer + 1
+	add_child(_nodMenu)
+	var ctlStop := Control.new() # The mouse never gets past it to the ride.
+	ctlStop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ctlStop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_nodMenu.add_child(ctlStop)
+	var nodMenu := TitleMenu.new()
+	nodMenu.name = "TitleMenu"
+	nodMenu.cbStage = _title_stage
+	_nodMenu.add_child(nodMenu)
+	nodMenu.continue_pressed.connect(_leave_title)
+	nodMenu.other_pressed.connect(func() -> void:
+		GameSettings.bolFreeRide = not GameSettings.bolFreeRide
+		GameSettings.save_settings()
+		_leave()
+		if TitleStart.is_choosing():
+			TitleStart.go(get_tree())
+			return
+		GameSettings.bolContinue = true
+		get_tree().reload_current_scene())
+	nodMenu.new_pressed.connect(func() -> void:
+		_leave()
+		TitleStart.new_journey(get_tree()))
+	nodMenu.time_changed.connect(_start_time_of_day)
+	nodMenu.options_changed.connect(_apply_options)
+	_bolLoaded = not nodLoading.bolShow
+	nodLoading.bolQuiet = true
+	nodLoading.finished.connect(func() -> void:
+		_bolLoaded = true
+		if _bolTitle:
+			nodTitleCamera.make_current())
+
+
+## What Continue still has to wait for ("" when nothing).
+func _title_stage() -> String:
+	if GameSettings.intDetail != _intRideDetail:
+		return "Loads again first, for the new detail"
+	return "" if _bolLoaded else nodLoading.get_stage()
+
+
+## Continue: the menu goes and the train is the player's (behind the loading screen, if that is
+## still up).
+func _leave_title() -> void:
+	if GameSettings.intDetail != _intRideDetail:
+		GameSettings.bolContinue = true
+		_leave()
+		get_tree().reload_current_scene()
+		return
+	_bolTitle = false
+	_close_menu()
+	if not _bolLoaded:
+		nodLoading.bolQuiet = false
+	nodTrain.bolHeld = false
+	nodChaseCamera.set_view(ChaseCamera.View.CHASE)
+	_hud_layer().visible = true
+
+
+func _hud_layer() -> CanvasLayer:
+	return nodLowerHud.get_parent() as CanvasLayer
+
+
+# ------------------------------------------------------------------ the pause menu
+
 ## Esc: the pause menu (the title menu's card) with the scoreboard, the game waiting meanwhile.
 func _open_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -318,8 +402,6 @@ func _open_menu() -> void:
 	nodLayer.add_child(nodShade)
 	var nodMenu := TitleMenu.new()
 	nodMenu.bolInRide = true
-	nodMenu.intRideSeed = _intRideSeed
-	nodMenu.intRideMountains = _intRideMountains
 	if nodRailway != null:
 		nodMenu.enmRideShape = nodRailway.enmShape
 	nodMenu.strBackTo = _last_station_name()
@@ -328,12 +410,9 @@ func _open_menu() -> void:
 	var pnlScore := ScoreCard.make(nodJourney, nodTrain)
 	nodMenu.add_child(pnlScore)
 	nodMenu.resume_pressed.connect(_close_menu)
-	nodMenu.drive_pressed.connect(func() -> void:
-		_leave()
-		get_tree().reload_current_scene())
 	nodMenu.title_pressed.connect(func() -> void:
 		_leave()
-		get_tree().change_scene_to_file(STR_TITLE_SCENE))
+		TitleStart.go(get_tree()))
 	nodMenu.score_pressed.connect(_open_score.bind(nodLayer, nodMenu))
 	nodMenu.back_pressed.connect(func() -> void:
 		_close_menu()

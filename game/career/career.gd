@@ -259,7 +259,7 @@ static func finish(nodJourney: Journey) -> int:
 	fltBestPoints = maxf(fltBestPoints, nodJourney.fltPoints)
 	bolChoosing = true
 	save()
-	SaveGame.clear()
+	SaveGame.clear(false)
 	print("[Career] finished with %.0f points: %d tickets, on to journey %d" % [nodJourney.fltPoints, intEarned, intJourney])
 	return intEarned
 
