@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q162l"]
+albedo_color = Color(0.5, 0.31, 0.17, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nipb4"]
+material = SubResource("StandardMaterial3D_q162l")
+top_radius = 0.36
+bottom_radius = 0.28
+height = 0.4
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_p0sx2"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.355
+bottom_radius = 0.34
+height = 0.05
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t6hff"]
+albedo_color = Color(0.22, 0.14, 0.09, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4ta2j"]
+material = SubResource("StandardMaterial3D_t6hff")
+top_radius = 0.33
+bottom_radius = 0.33
+height = 0.02
+radial_segments = 14
+rings = 1
+
+[node name="TubSoil" type="Node3D" unique_id=1853564467]
+
+[node name="Tub" type="MeshInstance3D" parent="." unique_id=1228008899]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("CylinderMesh_nipb4")
+
+[node name="Hoop" type="MeshInstance3D" parent="." unique_id=1986831118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+mesh = SubResource("CylinderMesh_p0sx2")
+
+[node name="Soil" type="MeshInstance3D" parent="." unique_id=1248025694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.405, 0)
+mesh = SubResource("CylinderMesh_4ta2j")

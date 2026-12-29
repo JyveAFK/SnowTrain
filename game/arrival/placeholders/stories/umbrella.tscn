@@ -1,0 +1,75 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q162l"]
+albedo_color = Color(0.5, 0.31, 0.17, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gvcfs"]
+material = SubResource("StandardMaterial3D_q162l")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 1.15
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dxitw"]
+albedo_color = Color(0.18, 0.36, 0.62, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_jo1tu"]
+material = SubResource("StandardMaterial3D_dxitw")
+top_radius = 0.45
+bottom_radius = 0.62
+height = 0.075
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_levem"]
+albedo_color = Color(0.94, 0.93, 0.9, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ubrn6"]
+material = SubResource("StandardMaterial3D_levem")
+top_radius = 0.28
+bottom_radius = 0.45
+height = 0.075
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ls1yq"]
+material = SubResource("StandardMaterial3D_dxitw")
+top_radius = 0.11
+bottom_radius = 0.28
+height = 0.075
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7rmm7"]
+material = SubResource("StandardMaterial3D_levem")
+top_radius = -0.06
+bottom_radius = 0.11
+height = 0.075
+radial_segments = 14
+rings = 1
+
+[node name="Umbrella" type="Node3D" unique_id=1010652446]
+
+[node name="Stick" type="MeshInstance3D" parent="." unique_id=375180949]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.425, -0.3)
+mesh = SubResource("CylinderMesh_gvcfs")
+
+[node name="Canopy" type="MeshInstance3D" parent="." unique_id=272850300]
+transform = Transform3D(1.1, 0, 0, 0, 1, 0, 0, 0, 1.1, 0.22, 1.86, -0.3)
+mesh = SubResource("CylinderMesh_jo1tu")
+
+[node name="Canopy2" type="MeshInstance3D" parent="." unique_id=1098064711]
+transform = Transform3D(1.1, 0, 0, 0, 1, 0, 0, 0, 1.1, 0.22, 1.92, -0.3)
+mesh = SubResource("CylinderMesh_ubrn6")
+
+[node name="Canopy3" type="MeshInstance3D" parent="." unique_id=762238874]
+transform = Transform3D(1.1, 0, 0, 0, 1, 0, 0, 0, 1.1, 0.22, 1.98, -0.3)
+mesh = SubResource("CylinderMesh_ls1yq")
+
+[node name="Canopy4" type="MeshInstance3D" parent="." unique_id=800224714]
+transform = Transform3D(1.1, 0, 0, 0, 1, 0, 0, 0, 1.1, 0.22, 2.04, -0.3)
+mesh = SubResource("CylinderMesh_7rmm7")

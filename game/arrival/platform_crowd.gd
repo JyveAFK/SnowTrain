@@ -21,6 +21,7 @@ const FLT_STEP_ASIDE := 0.65 # m they step.
 const FLT_LANE_OUT := 4.7 # m from the track's centre: in front of the benches and lamps at the back.
 ## Metres from the track's centre by which people walk along the platform.
 const ARR_LANES: Array[float] = [2.4, 2.7, 3.0, 3.3, 3.6, 4.0, 4.35, 4.7]
+const FLT_LOOKED_AT := 0.8
 const FLT_LANE_END := 3.0 # m along from where they're going they turn off to it, if the way there is clear.
 const ARR_TURNS: Array[float] = [0.0, -0.25, 0.25, -0.55, 0.55, -0.9, 0.9, -1.35, 1.35, -1.9, 1.9]
 const ARR_SPEEDS: Array[float] = [1.0, 0.55]
@@ -144,12 +145,13 @@ func spot_beside(vc2At: Vector2, vc2From: Vector2, fltAway: float) -> Vector2:
 	return vc2At + vc2Way * fltAway
 
 
-## How many people and things stand in the way between two places (a camera and who it looks at).
+## How many people and things stand in the way between two places (a camera and who it looks at). What stands right
+## where it looks (FLT_LOOKED_AT m: the chess table between two players) is part of the picture.
 func count_between(vc2A: Vector2, vc2B: Vector2, arrExcept: Array[Walker]) -> int:
 	var intCount := 0
 	for vc3Thing: Vector3 in _arrThings:
 		var vc2Thing := Vector2(vc3Thing.x, vc3Thing.y)
-		if Geometry2D.get_closest_point_to_segment(vc2Thing, vc2A, vc2B).distance_to(vc2Thing) < vc3Thing.z + 0.15:
+		if vc2Thing.distance_to(vc2B) > FLT_LOOKED_AT and Geometry2D.get_closest_point_to_segment(vc2Thing, vc2A, vc2B).distance_to(vc2Thing) < vc3Thing.z + 0.15:
 			intCount += 1
 	for objOther: Walker in _arrWalkers:
 		if objOther.visible and not arrExcept.has(objOther) \

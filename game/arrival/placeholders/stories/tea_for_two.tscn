@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q162l"]
+albedo_color = Color(0.5, 0.31, 0.17, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_f08i3"]
+material = SubResource("StandardMaterial3D_q162l")
+size = Vector3(0.44, 0.03, 0.26)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_levem"]
+albedo_color = Color(0.94, 0.93, 0.9, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5osde"]
+material = SubResource("StandardMaterial3D_levem")
+top_radius = 0.055
+bottom_radius = 0.045
+height = 0.12
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_2qocj"]
+material = SubResource("StandardMaterial3D_q162l")
+top_radius = 0.046
+bottom_radius = 0.046
+height = 0.005
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fpifm"]
+material = SubResource("StandardMaterial3D_levem")
+top_radius = 0.055
+bottom_radius = 0.045
+height = 0.12
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hdqxw"]
+material = SubResource("StandardMaterial3D_q162l")
+top_radius = 0.046
+bottom_radius = 0.046
+height = 0.005
+radial_segments = 14
+rings = 1
+
+[node name="TeaForTwo" type="Node3D" unique_id=775558012]
+
+[node name="Tray" type="MeshInstance3D" parent="." unique_id=1042308223]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+mesh = SubResource("BoxMesh_f08i3")
+
+[node name="Mug" type="MeshInstance3D" parent="." unique_id=1000232933]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 0.115, 0)
+mesh = SubResource("CylinderMesh_5osde")
+
+[node name="Tea" type="MeshInstance3D" parent="." unique_id=661555264]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 0.177, 0)
+mesh = SubResource("CylinderMesh_2qocj")
+
+[node name="Mug2" type="MeshInstance3D" parent="." unique_id=1806755878]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.115, 0)
+mesh = SubResource("CylinderMesh_fpifm")
+
+[node name="Tea2" type="MeshInstance3D" parent="." unique_id=1341427260]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.177, 0)
+mesh = SubResource("CylinderMesh_hdqxw")

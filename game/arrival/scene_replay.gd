@@ -21,6 +21,7 @@ const FLT_EVERY := 0.05 # s between two pictures of the scene.
 const FLT_SHORTEST := 1.5 # s; anything shorter isn't kept.
 const FLT_LEAST := 4.0 # s a moment is recorded at least, and at most.
 const FLT_LONGEST := 45.0
+const FLT_END_SOON := 0.8 # s from end_soon() to the end.
 const FLT_GONE := 10.0 # m from the camera at which people have gone.
 const FLT_LOOK_AGAIN := 0.4 # s between tries to find a clear view of it.
 const FLT_NEAR_CAMERA := 0.9 # m round the camera in which nobody is shown.
@@ -74,6 +75,12 @@ func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: fl
 	_dicNow = {"matters": fltMatters, "left": fltLasts, "time": 0.0, "frames": [] as Array[Dictionary], "cuts": [dicCut]}
 	_fltNext = 0.0
 	_fltLookAgain = 0.0
+
+
+## The story is over: the recording ends a moment later, however long it was to go on.
+func end_soon() -> void:
+	if not _dicNow.is_empty():
+		_dicNow.left = minf(float(_dicNow.left), FLT_END_SOON)
 
 
 ## True when there is something to play again.
@@ -165,13 +172,13 @@ func _take_picture() -> void:
 	var vc3Mid := Vector3.ZERO
 	var arrView: Array[Vector3] = dicCut.view
 	var fltAway := INF # From the camera to the nearest of them (there may be no view yet).
-	var intThere := 0
+	var arrThere: Array[Walker] = []
 	for varWho: Variant in dicCut.who:
 		if is_instance_valid(varWho) and (varWho as Walker).visible:
 			vc3Mid += (varWho as Walker).position
 			fltAway = minf(fltAway, (varWho as Walker).position.distance_to(arrView[0]) if not arrView.is_empty() else 0.0)
-			intThere += 1
-	var vc3Look := vc3Mid / float(intThere) if intThere > 0 else Vector3.INF
+			arrThere.append(varWho as Walker)
+	var vc3Look := vc3Mid / float(arrThere.size()) + Vector3.UP * ArrivalCameras.face_of(arrThere) if not arrThere.is_empty() else Vector3.INF
 	# Over early once they've all gone off: indoors, or too far from the camera to see much of.
 	if not (dicCut.who as Array).is_empty() and float(_dicNow.time) - float(dicCut.since) > FLT_LEAST and fltAway > FLT_GONE:
 		_dicNow.left = 0.0

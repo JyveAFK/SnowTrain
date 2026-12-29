@@ -104,6 +104,7 @@ var objRegulars := Regulars.new()
 var objHere: RailStation
 
 var _bolStarted := false
+var _nodTail: StowawayTail
 var _intSeed := 0
 var _dicWaiting := {} # Station index -> {"passengers": Array[Dictionary], "parcels": Array[Dictionary]}
 var _arrSteps: Array[Dictionary] = [] # What's still to happen at this stop: {"what": "off"/"unload"/"on"/"load", "item": Dictionary}
@@ -197,7 +198,22 @@ func _start() -> void:
 			_save() # With the line just planned, so the next Continue needn't plan it again.
 	for intKey: int in _dicWaiting.keys():
 		_show_waiting(intKey)
+	show_stowaway(objRegulars.is_stowaway_aboard())
 	changed.emit()
+
+
+## The missing puppy's tail out of the engine's cab, on the side of the last platform.
+func show_stowaway(bolAboard: bool) -> void:
+	if not bolAboard and _nodTail == null:
+		return
+	if _nodTail == null:
+		_nodTail = StowawayTail.new()
+		_nodTail.name = "StowawayTail"
+	var vc3Side := Vector3.RIGHT
+	var nodStation := nodRailway.get_station_node(objHere.intIndex) if objHere != null else null
+	if nodStation != null:
+		vc3Side = nodStation.global_basis * nodStation.platform_out(objHere.get_middle())
+	_nodTail.show_for(bolAboard, nodTrain.arrCars[0], vc3Side)
 
 
 func _begin_call(objStation: RailStation) -> void:
@@ -227,6 +243,7 @@ func _begin_call(objStation: RailStation) -> void:
 		_arrSteps.append({"what": "load", "item": dicParcel})
 		intRoomFree -= 1
 	_add_regulars(objStation, dicWaiting, intSeatsFree, intRoomFree)
+	show_stowaway(objRegulars.is_stowaway_aboard()) # (To this platform's side.)
 	print("[Journey] calling at %s: %d off, %d on, %d parcels off, %d on" % [objStation.strName,
 		_count(_arrSteps, "off"), _count(_arrSteps, "on"), _count(_arrSteps, "unload"), _count(_arrSteps, "load")])
 	changed.emit()
@@ -241,7 +258,7 @@ func _add_regulars(objStation: RailStation, dicWaiting: Dictionary, intSeatsFree
 	var intHere := objStation.intIndex
 	var rngPick := RandomNumberGenerator.new()
 	rngPick.seed = hash(Vector4i(_intSeed, intHere, int(dicVisits.get(intHere, 0)), 8117))
-	var dicChapter := objRegulars.begin_call(arrPassengers + arrParcels, intRoomFree > 0, intSeatsFree > 0, intSeats > 0, rngPick)
+	var dicChapter := objRegulars.begin_call(arrPassengers + arrParcels, intHere, intRoomFree > 0, intSeatsFree > 0, intSeats > 0, rngPick)
 	var strWhat := str(dicChapter.get("what", ""))
 	if strWhat != "load" and strWhat != "on":
 		return
@@ -325,6 +342,7 @@ func _end_call() -> void:
 		_save()
 		print("[Journey] all aboard at %s (journey saved)" % objHere.strName)
 	enmPhase = Phase.READY
+	show_stowaway(objRegulars.is_stowaway_aboard())
 	changed.emit()
 	if objCalled != null:
 		call_ended.emit(objCalled)

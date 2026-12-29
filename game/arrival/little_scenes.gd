@@ -101,6 +101,9 @@ func pick(arrSteps: Array[Dictionary]) -> void:
 	if not _nodStation.objStation.is_cargo_only():
 		for strOne: String in ARR_BYSTANDERS:
 			dicWho[strOne] = []
+	if (_nodStage.nodJourney.objRegulars.dicHere.get("chapter", {}) as Dictionary).has("beats"):
+		for strOne: String in ARR_BYSTANDERS + (["late"] as Array[String]):
+			dicWho.erase(strOne) # (A slow story has the platform, and the camera, to itself.)
 	for strOne: String in dicWho.keys():
 		if not arrOnly.is_empty() and strOne not in arrOnly or arrOnly.is_empty() and strOne in arrLately:
 			dicWho.erase(strOne)

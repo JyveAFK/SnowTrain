@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0xxmd"]
+albedo_color = Color(0.2, 0.17, 0.16, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_um4i2"]
+material = SubResource("StandardMaterial3D_0xxmd")
+top_radius = 0.045
+bottom_radius = 0.065
+height = 0.62
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_levem"]
+albedo_color = Color(0.94, 0.93, 0.9, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_rro0x"]
+material = SubResource("StandardMaterial3D_levem")
+radius = 0.07
+height = 0.14
+radial_segments = 14
+rings = 7
+
+[node name="PuppyTail" type="Node3D" unique_id=1414883292]
+
+[node name="Tail" type="MeshInstance3D" parent="." unique_id=625950571]
+transform = Transform3D(1, 0, 0, 0, 0.40848747, 0.91276395, 0, -0.91276395, 0.40848747, 0, 0.12, -0.36)
+mesh = SubResource("CylinderMesh_um4i2")
+
+[node name="Tip" type="MeshInstance3D" parent="." unique_id=1818805200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.26, -0.66)
+mesh = SubResource("SphereMesh_rro0x")

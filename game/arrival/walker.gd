@@ -228,6 +228,11 @@ func show_icon(strIcon: String, fltSeconds: float) -> void:
 	twnPop.tween_callback(_sprIcon.queue_free)
 
 
+## True while it carries (or pushes) something.
+func is_holding() -> bool:
+	return not _arrHeld.is_empty()
+
+
 ## True when the model has that animation itself.
 func has_move(strMove: String) -> bool:
 	return _objMoves != null and _objMoves.has(strMove)

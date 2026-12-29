@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hu1wy"]
+albedo_color = Color(0.88, 0.74, 0.4, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_d316d"]
+material = SubResource("StandardMaterial3D_hu1wy")
+size = Vector3(0.24, 0.035, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y76fw"]
+albedo_color = Color(0.45, 0.7, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_owxld"]
+material = SubResource("StandardMaterial3D_y76fw")
+size = Vector3(0.27, 0.02, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4mywj"]
+albedo_color = Color(0.98, 0.8, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_k82pw"]
+material = SubResource("StandardMaterial3D_4mywj")
+size = Vector3(0.23, 0.025, 0.17)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ua7um"]
+material = SubResource("StandardMaterial3D_hu1wy")
+size = Vector3(0.24, 0.035, 0.18)
+
+[node name="Sandwich" type="Node3D" unique_id=440846177]
+
+[node name="Bread" type="MeshInstance3D" parent="." unique_id=563147010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+mesh = SubResource("BoxMesh_d316d")
+
+[node name="Lettuce" type="MeshInstance3D" parent="." unique_id=1175478641]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+mesh = SubResource("BoxMesh_owxld")
+
+[node name="Cheese" type="MeshInstance3D" parent="." unique_id=607239589]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+mesh = SubResource("BoxMesh_k82pw")
+
+[node name="Bread2" type="MeshInstance3D" parent="." unique_id=1080150175]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+mesh = SubResource("BoxMesh_ua7um")

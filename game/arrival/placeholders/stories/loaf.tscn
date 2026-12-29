@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rnlyg"]
+albedo_color = Color(0.8, 0.55, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_tdnwa"]
+material = SubResource("StandardMaterial3D_rnlyg")
+radius = 0.13
+height = 0.26
+radial_segments = 14
+rings = 7
+
+[node name="Loaf" type="Node3D" unique_id=1411928856]
+
+[node name="Loaf" type="MeshInstance3D" parent="." unique_id=111972895]
+transform = Transform3D(1.5, 0, 0, 0, 0.8, 0, 0, 0, 0.9, 0, 0.1, 0)
+mesh = SubResource("SphereMesh_tdnwa")

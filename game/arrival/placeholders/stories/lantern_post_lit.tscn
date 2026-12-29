@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6l4it"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.1
+bottom_radius = 0.16
+height = 0.1
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4k6gt"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.03
+bottom_radius = 0.04
+height = 1.5
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nmn21"]
+albedo_color = Color(1, 0.8, 0.4, 1)
+emission_enabled = true
+emission = Color(1, 0.8, 0.4, 1)
+emission_energy_multiplier = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yuo4l"]
+albedo_color = Color(0.35, 0.38, 0.42, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_bkirx"]
+material = SubResource("StandardMaterial3D_yuo4l")
+size = Vector3(0.2, 0.26, 0.2)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6uuhp"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.03
+bottom_radius = 0.19
+height = 0.12
+radial_segments = 14
+rings = 1
+
+[node name="LanternPostLit" type="Node3D" unique_id=124550099]
+
+[node name="Foot" type="MeshInstance3D" parent="." unique_id=1335475044]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("CylinderMesh_6l4it")
+
+[node name="Post" type="MeshInstance3D" parent="." unique_id=1034212776]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+mesh = SubResource("CylinderMesh_4k6gt")
+
+[node name="Lantern" type="MeshInstance3D" parent="." unique_id=1944876424]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
+material_override = SubResource("StandardMaterial3D_nmn21")
+mesh = SubResource("BoxMesh_bkirx")
+
+[node name="Lid" type="MeshInstance3D" parent="." unique_id=739813696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.87, 0)
+mesh = SubResource("CylinderMesh_6uuhp")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=1932700067]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.25)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 1.6
+omni_range = 6.0

@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qoc2x"]
+albedo_color = Color(0.55, 0.68, 0.72, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_lihl5"]
+material = SubResource("StandardMaterial3D_qoc2x")
+top_radius = 0.11
+bottom_radius = 0.12
+height = 0.22
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_psiuk"]
+material = SubResource("StandardMaterial3D_qoc2x")
+top_radius = 0.02
+bottom_radius = 0.02
+height = 0.2720294
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_u27ca"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.19999999
+radial_segments = 14
+rings = 1
+
+[node name="WateringCan" type="Node3D" unique_id=1410852889]
+
+[node name="Can" type="MeshInstance3D" parent="." unique_id=1651162187]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
+mesh = SubResource("CylinderMesh_lihl5")
+
+[node name="Spout" type="MeshInstance3D" parent="." unique_id=1905216294]
+transform = Transform3D(1, 0, 0, 0, 0.5881717, 0.8087361, 0, -0.8087361, 0.5881717, 0, 0.16, -0.21000001)
+mesh = SubResource("CylinderMesh_psiuk")
+
+[node name="Handle" type="MeshInstance3D" parent="." unique_id=387885482]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.26, 0.019999996)
+mesh = SubResource("CylinderMesh_u27ca")
