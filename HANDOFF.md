@@ -143,8 +143,8 @@ Checks: `tools/journey_check.gd`, `tools/station_stats.gd`, station section in `
 - `LuvDGodot.png` (repo root) is the boot splash (black background, shown at least 1.5 s)
   and the main scene's loading screen, `Loading` (`LoadingScreen`, `game/ui/loading_screen.gd`).
   It shows the stage (laying the line, building the mountains %) and hides once
-  `Railway.bolReady`, the train is placed and `NoiseTerrain.is_ready_around(1500, 4000)`,
-  at least 1 s and at most 120 s (wall clock). About 13 s headless on CPU.
+  `Railway.bolReady`, the train is placed and `NoiseTerrain.is_ready_around(300, 4000, 1)`,
+  at least 1 s and at most 120 s (wall clock). About 11 s headless on CPU.
   `tools/screenshot.gd` turns it off.
 
 ## Done (milestone 3: junctions, tunnels, cameras, dials, 17 Dec 2026)
@@ -839,6 +839,22 @@ Checks: `arrival_check` (the opening, how long views stay), `train_model_check` 
 - The card no longer mentions the C key ("C: another view"); the key still works.
 
 Checks: `arrival_check`, `regulars_check`, `little_scenes_check`, `career_check -- --part=station`.
+
+## Done (starting sooner, 29 Dec 2026)
+
+- **The loading screen no longer waits for nearly all of the ground.** It wanted full detail within 1.5 km all round and
+  4 km ahead, while the finest cells by the train were built last. Now `fltReadyRadius` is 300 m, and the 4 km ahead
+  (`fltReadyAhead`) may be one level coarser than it will be (`intReadyCoarser`). The rest fills in once the ride has started.
+- **Changes in the NoiseTerrain addon itself** (not in NoisyTerrain yet: an addon update must keep them):
+  - `first_distance` (300 in `main.tscn`, the same as `fltReadyRadius`): the finest cells that near come first. It goes by
+    the whole square of four, as none of them shows before all are built.
+  - `hurry`: every processor but one builds, without pacing. `LoadingScreen` turns it on, and off in `hide_now()`. Anything
+    else that covers the view and hides it itself should do the same.
+  - `is_ready_around()` takes `coarser`, and `count_unready_around()` says how many cells it still waits for. The
+    percentage on the loading screen counts those only.
+- Measured (4 cores, headless, new Alpine ride): seed 3 loads in 11.1 s (was 20.0), seed 8 in 10.3 s (was 23.0).
+  Shots at that moment and with everything built look the same ahead and near the train; behind, trees were missing
+  on a far hillside. Not tried: a real graphics card, the web build.
 
 ## Notes
 
