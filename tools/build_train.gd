@@ -28,6 +28,8 @@ extends SceneTree
 ##   window seat of its own is shown (tools/build_arrival_props.gd).
 ##   VanDoor (carriage, van, small engines): the guard's van door, used on the last vehicle
 ##   (porter and guard).
+## - Windows (carriage): meshes whose names start with "Windows" (the glass, without the frames) glow at
+##   night, with the people aboard seen through them (game/carriage_windows.gd).
 
 const COL_GREEN := Color(0.13, 0.36, 0.25)
 const COL_RED := Color(0.62, 0.12, 0.1)

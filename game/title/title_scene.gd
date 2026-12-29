@@ -19,6 +19,7 @@ extends Node3D
 ## The ground here is one mesh in rings round the train, fine near it and coarse far off,
 ## drawn with the game's snow shader; trees are scattered within `fltTreeRadius`.
 
+const INT_PEOPLE := 5 # In each carriage, seen through the windows at night.
 const STR_MAIN_SCENE := "res://game/main.tscn"
 ## Buildings are put up within this distance of the train (m).
 const FLT_BUILDINGS := 2500.0
@@ -162,6 +163,9 @@ func _make_train() -> void:
 	for nodChild: Node in nodCars.get_children():
 		if nodChild is TrainCar:
 			_arrCars.append(nodChild as TrainCar)
+	for objCar: TrainCar in _arrCars.slice(1):
+		if not objCar.bolCargo:
+			objCar.show_people(INT_PEOPLE)
 	var nodSmoke := nodCars.find_child("Smoke", true, false) as EngineSmoke
 	if nodSmoke != null:
 		nodSmoke.fltWorkWithoutTrain = fltSmokeWork

@@ -16,6 +16,7 @@ var _intFailed := 0
 var _strShots := ""
 var _intShots := 0
 var _dicShot := {}
+var _dicReplayed := {} # The scenes Replay has played again.
 var _nodMain: SnowTrainMain
 var _nodArrival: ArrivalScene
 
@@ -53,7 +54,7 @@ func _run() -> void:
 		if nodModel != null:
 			nodModel.free()
 	GameSettings.setup()
-	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene, "season": GameSettings.intLastSeason, "time": GameSettings.intTimeOfDay}
+	var dicSettings := {"seed": GameSettings.intWorldSeed, "type": GameSettings.intMountainType, "arrival": GameSettings.bolArrivalScene, "return": GameSettings.bolReturnToDriving, "season": GameSettings.intLastSeason, "time": GameSettings.intTimeOfDay}
 	SaveGame.strPath = STR_TEST_PATH
 	Career.bolEnabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(STR_TEST_PATH))
@@ -62,6 +63,7 @@ func _run() -> void:
 	GameSettings.intTimeOfDay = 1
 	GameSettings.bolContinue = false
 	GameSettings.bolArrivalScene = true
+	GameSettings.bolReturnToDriving = true # The scenes end by themselves.
 	GameSettings.intLastSeason = posmod(intSeason - 1, Seasons.ARR_NAMES.size()) # (A new journey moves it on by one.)
 	_nodMain = load("res://game/main.tscn").instantiate()
 	var nodGround: NoiseTerrain = _nodMain.get_node("NoiseTerrain")
@@ -116,6 +118,7 @@ func _run() -> void:
 	GameSettings.intWorldSeed = dicSettings.seed
 	GameSettings.intMountainType = dicSettings.type
 	GameSettings.bolArrivalScene = dicSettings.arrival
+	GameSettings.bolReturnToDriving = bool(dicSettings["return"])
 	GameSettings.intLastSeason = dicSettings.season
 	GameSettings.intTimeOfDay = dicSettings.time
 	print("[regulars_check] %s" % ("all passed" if _intFailed == 0 else "%d FAILED" % _intFailed))
@@ -231,6 +234,9 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 	var fltNearest := INF
 	var strNearest := ""
 	while _nodArrival.is_playing() and fltScene < 200.0:
+		if not objScenes.arrOn.is_empty() and not _dicReplayed.has(objScenes.arrOn[0]) and (_nodArrival._bolAllAboard or _dicReplayed.is_empty() and _nodArrival._objReplay.has_moment()):
+			_dicReplayed[objScenes.arrOn[0]] = true
+			await _replay(objScenes)
 		await process_frame
 		fltScene += _nodArrival.get_process_delta_time()
 		var arrAll := objCrowd.get_walkers()
@@ -264,6 +270,47 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 	for intI: int in 40:
 		await process_frame
 		_nodMain.nodTrain.objDrive.fltSpeed = 6.0
+
+
+## Plays the stop's story again, twice: it's what was filmed, the scene waits, and nothing is counted again.
+func _replay(objScenes: RegularScenes) -> void:
+	var objReplay := _nodArrival._objReplay
+	var btnReplay := _nodArrival._pnlStation._btnReplay
+	var strNames := ", ".join(objReplay.get_moments())
+	_expect(objReplay.has_moment() and btnReplay.is_visible_in_tree() and not btnReplay.disabled, "Replay has \"%s\" of %s (%.1f s)" % [strNames, ", ".join(objScenes.arrOn), objReplay.get_length()])
+	if not objReplay.has_moment():
+		return
+	var varBefore: Variant = _counts(objScenes)
+	var strStates := ""
+	for intTime: int in 2:
+		btnReplay.pressed.emit()
+		var fltPlayed := 0.0
+		var intMost := 0
+		var intShot := 0
+		var bolWaits := true
+		while _nodArrival.is_replaying() and fltPlayed < 100.0:
+			await process_frame
+			fltPlayed += _nodArrival.get_process_delta_time()
+			bolWaits = bolWaits and (not _nodArrival.is_replaying() or not _nodArrival._nodCast.can_process() and not _nodArrival._nodCast.visible)
+			var intShown := 0
+			if objReplay._nodStage != null:
+				for nodCopy: Node3D in objReplay._nodStage.get_children():
+					intShown += int(nodCopy.visible)
+			intMost = maxi(intMost, intShown)
+			if _strShots != "" and intTime == 0 and fltPlayed > 1.5 + 2.0 * intShot:
+				intShot += 1
+				await _shoot("replay_" + _nodArrival._objCameras.strShot.replace(" ", "_"))
+		strStates += "%.1f s with %d; " % [fltPlayed, intMost]
+		_expect(absf(fltPlayed - objReplay.get_length()) < 0.5 and intMost > 1 and bolWaits, "played again: %.1f s, %d people and things" % [fltPlayed, intMost])
+	_expect(varBefore == _counts(objScenes), "nothing counted twice (%s)" % strStates)
+	_expect(_nodArrival._nodCast.visible and _nodArrival._nodCast.can_process() and _nodArrival.camPlatform.current, "and the scene goes on")
+
+
+## Everything that a story or a step changes.
+func _counts(objScenes: RegularScenes) -> Array:
+	var nodJourney := _nodMain.nodJourney
+	return [objScenes.arrDone.duplicate(), nodJourney.objRegulars.dicAt.duplicate(), nodJourney.arrPassengers.size(), nodJourney.arrParcels.size(),
+			nodJourney.fltPoints, nodJourney.get_steps().size(), _nodArrival._intBusy, _nodArrival._fltClock, _nodArrival._objCrowd.get_walkers().size()]
 
 
 ## True when the view is of one of the stories' scenes.

@@ -5,7 +5,8 @@ extends Control
 ## everything can be done with a mouse or a finger (web and mobile) as well as the keys:
 ## - top left: pause (Esc), the pause menu;
 ## - top right: show / hide the HUD (Tab: both parts, the lower part only, the top part only,
-##   none, then both again), the cameras (C: chase, front, rear, fly) and the route map (M).
+##   none, then both again) and the cameras (C: chase, front, rear, fly). The route map has no button of
+##   its own: the HUD one hides it too (and M does).
 ## They stay put whatever the HUD shows (so the HUD can always be brought back), and hide
 ## only while the arrival scene hides the whole HUD.
 ##
@@ -16,9 +17,8 @@ extends Control
 signal pause_pressed
 signal hud_pressed
 signal camera_pressed
-signal map_pressed
 
-enum Icon { PAUSE, HUD, CAMERA, MAP }
+enum Icon { PAUSE, HUD, CAMERA }
 
 ## Button size and gap from the screen edge (pixels on a 900-pixel-high screen).
 @export var fltSize: float = 46.0
@@ -37,7 +37,6 @@ func _ready() -> void:
 	# Right to left from the corner.
 	_arrRight.append(_add(Icon.HUD, "Tab", "Show or hide the HUD (both, lower only, top only, none)", hud_pressed))
 	_arrRight.append(_add(Icon.CAMERA, "C", "Next camera (chase, front, rear, fly)", camera_pressed))
-	_arrRight.append(_add(Icon.MAP, "M", "Show or hide the route map", map_pressed))
 
 
 func _add(enmIcon: Icon, strKey: String, strTip: String, sigPressed: Signal) -> IconButton:
@@ -77,8 +76,6 @@ func _unhandled_input(evtInput: InputEvent) -> void:
 			KeyHints.used("Esc")
 		KEY_C:
 			KeyHints.used("C")
-		KEY_M:
-			KeyHints.used("M")
 		KEY_TAB:
 			if not (get_viewport().get_camera_3d() is FlyCamera): # (There it frees the mouse.)
 				KeyHints.used("Tab")
@@ -125,13 +122,6 @@ class IconButton:
 				draw_rect(Rect2(vc2C + Vector2(-fltU, -fltU * 0.55), Vector2(fltU * 2.0, fltU * 1.3)), colInk, false, fltLine)
 				draw_rect(Rect2(vc2C + Vector2(-fltU * 0.4, -fltU * 0.85), Vector2(fltU * 0.8, fltU * 0.3)), colInk)
 				draw_arc(vc2C + Vector2(0.0, fltU * 0.1), fltU * 0.42, 0.0, TAU, 20, colInk, fltLine, true)
-			Icon.MAP:
-				# The line with two stations on it.
-				draw_line(vc2C + Vector2(-fltU, fltU * 0.3), vc2C + Vector2(fltU, fltU * 0.3), colInk, fltLine, true)
-				draw_line(vc2C + Vector2(-fltU * 0.2, fltU * 0.3), vc2C + Vector2(fltU * 0.4, -fltU * 0.35), colInk, fltLine, true)
-				draw_line(vc2C + Vector2(fltU * 0.4, -fltU * 0.35), vc2C + Vector2(fltU, -fltU * 0.35), colInk, fltLine, true)
-				draw_circle(vc2C + Vector2(-fltU * 0.6, fltU * 0.3), fltU * 0.22, colInk)
-				draw_circle(vc2C + Vector2(fltU * 0.75, -fltU * 0.35), fltU * 0.22, colInk)
 		_bolKeyDrawn = KeyHints.is_wanted(strKey)
 		if not _bolKeyDrawn:
 			return

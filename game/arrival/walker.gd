@@ -233,6 +233,11 @@ func has_move(strMove: String) -> bool:
 	return _objMoves != null and _objMoves.has(strMove)
 
 
+## The PersonMoves animation it's doing (for SceneReplay).
+func get_move() -> String:
+	return _objMoves.get_now() if _objMoves != null else ""
+
+
 ## Puts it somewhere at once.
 func put_at(vc3At: Vector3) -> void:
 	position = vc3At

@@ -57,7 +57,7 @@ const STR_TITLE_SCENE := "res://game/title.tscn"
 ## Tab cycles them.
 @export var nodLowerHud: CanvasItem
 @export var nodTopHud: CanvasItem
-## The corner buttons (pause, HUD, cameras, route map).
+## The corner buttons (pause, HUD, cameras).
 @export var nodButtons: HudButtons
 ## The music. A tune carried on from the title screen takes its place.
 @export var nodMusic: RideMusic
@@ -183,10 +183,6 @@ func _ready() -> void:
 		nodButtons.camera_pressed.connect(func() -> void:
 			if nodChaseCamera != null:
 				nodChaseCamera.cycle_view())
-		nodButtons.map_pressed.connect(func() -> void:
-			var nodMap := nodTopHud.find_child("RouteMap", false, false) as RouteMapCard if nodTopHud != null else null
-			if nodMap != null:
-				nodMap.bolShown = not nodMap.bolShown)
 	_show_hud()
 
 

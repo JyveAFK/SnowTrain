@@ -10,12 +10,13 @@ extends Node
 ## the roof, and close to whoever has something going on; C goes to the next one. Everyone walks round
 ## each other and what stands on the platform (PlatformCrowd), one at a time through a door (PlatformDoor).
 ##
-## In a career the view then stays on the platform until Continue this journey is pressed on the
-## card (StationPanel; Space or Enter do too), which can be done at any time. Once the train has gone
-## far enough the card also has Complete journey: journey_completed is sent, and the main scene shows
-## the upgrades over the platform. While the driver's mate has the train it carries on by itself
-## after fltMateWait. On a free ride the view cuts back to your camera after the whistle, and
-## Space, Enter or a click skips the scene.
+## The view then stays on the platform until Continue this journey is pressed on the card (StationPanel;
+## Space or Enter do too), which can be done at any time, also while the driver's mate has the train. With
+## Return to driving ticked on the card (GameSettings.bolReturnToDriving) it goes back to the train by
+## itself, fltReturnWait after everyone is aboard. In a career, once the train has gone far enough, the card
+## also has Complete journey: journey_completed is sent, and the main scene shows the upgrades over the platform.
+##
+## Replay on the card plays the stop's story, or its happiest moment, again (SceneReplay).
 ##
 ## A few little stories go on meanwhile (LittleScenes), the regulars' own go on from stop to stop
 ## (Regulars, acted out by RegularScenes), and some of the people who got off stay on the
@@ -64,7 +65,7 @@ const FLT_DOOR_FACE := 1.42 # m from the track's centre to the open door (just o
 @export var nodHud: CanvasLayer
 ## Optional: the loading screen; a call at the start of the ride waits until it has gone.
 @export var nodLoading: Node
-## Optional: while the driver's mate has the train, it carries on by itself (fltMateWait).
+## Optional: the driver's mate, whom the card mentions while they have the train.
 @export var nodMate: DriversMate
 
 @export_group("Pacing")
@@ -72,12 +73,14 @@ const FLT_DOOR_FACE := 1.42 # m from the track's centre to the open door (just o
 @export var fltPace: float = 1.3
 ## Seconds between one passenger and the next stepping off (or on).
 @export var fltStagger: float = 0.9
-## Seconds from the whistle to cutting back.
+## Seconds from the whistle to "All aboard!".
 @export var fltWhistleTime: float = 1.8
 ## Longest the scene may run (s); then it finishes on its own.
 @export var fltLongest: float = 80.0
-## Seconds the driver's mate waits, once everyone is aboard, before carrying on without a click.
-@export var fltMateWait: float = 10.0
+## With Return to driving ticked: seconds from "All aboard!" to going back to the train, and the same where the
+## journey can be completed (time to choose that).
+@export var fltReturnWait: float = 4.0
+@export var fltReturnWaitComplete: float = 10.0
 
 @export_group("Cameras")
 ## Shortest a view stays up (seconds), before it may cut to something happening.
@@ -114,6 +117,7 @@ var _objCrowd: PlatformCrowd
 var _objCameras: ArrivalCameras
 var _objLittle: LittleScenes
 var _objRegular: RegularScenes
+var _objReplay: SceneReplay # What the Replay button plays again.
 var _nodStayed: Node3D # The cast of the last stop, those who stayed to wave.
 var _arrPlatformDoors: Array[PlatformDoor] = [] # One for each of _arrDoors.
 var _arrOpenDoors: Array[Node3D] = [] # The open doors put on carriages without their own.
@@ -124,7 +128,7 @@ var _bolAllAboard := false # Every step is taken and the call is over; the card 
 var _bolCompleted := false # The journey was completed here: nothing left to do.
 var _bolClosing := false
 var _fltShown := 0.0 # Seconds the card has been up.
-var _fltMateLeft := 0.0
+var _fltReturnLeft := 0.0 # Seconds until it goes back to the train by itself.
 
 
 func _ready() -> void:
@@ -135,6 +139,7 @@ func _ready() -> void:
 	_pnlStation = StationPanel.new()
 	add_child(_pnlStation)
 	_pnlStation.continue_pressed.connect(skip)
+	_pnlStation.replay_pressed.connect(replay)
 	_pnlStation.asking.connect(_all_aboard)
 	_pnlStation.complete_pressed.connect(_complete)
 
@@ -164,6 +169,7 @@ func _on_call_ended(objStation: RailStation) -> void:
 	_nodStation = null
 	_open(objStation)
 	_bolAllAboard = true
+	_fltReturnLeft = fltReturnWaitComplete
 	_pnlStation.say("All aboard!")
 
 
@@ -174,7 +180,6 @@ func _open(objStation: RailStation) -> void:
 	_bolAllAboard = false
 	_bolCompleted = false
 	_fltShown = 0.0
-	_fltMateLeft = fltMateWait
 	nodTrain.bolHeld = true
 	if nodHud != null:
 		_bolHudWas = nodHud.visible
@@ -201,6 +206,8 @@ func _start(objStation: RailStation, nodStation: Station) -> void:
 	_objCrowd.setup(nodStation)
 	_make_doors()
 	_place_camera()
+	_objReplay = SceneReplay.new()
+	_objReplay.setup(_nodCast, _objCameras, fltPace)
 	var arrSteps := nodJourney.get_steps()
 	_objLittle = LittleScenes.new()
 	_objLittle.setup(self, nodStation, _nodCast, _objCrowd, _rngScene.randi())
@@ -254,7 +261,13 @@ func _process(fltDelta: float) -> void:
 	if not _bolPlaying:
 		_watch_stayed()
 		return
+	if is_replaying() and not _bolCompleted:
+		_go_on_replaying(fltDelta)
+		return
 	_fltClock += fltDelta * fltPace
+	if _objReplay != null and is_instance_valid(_nodStation):
+		_objReplay.record(fltDelta)
+		_pnlStation.allow_replay(_objReplay.has_moment())
 	if _objCameras != null and is_instance_valid(_nodStation):
 		_objCameras.bolHold = _bolCompleted or _pnlStation.is_asking()
 		_objCameras.step(fltDelta, fltPace)
@@ -264,7 +277,7 @@ func _process(fltDelta: float) -> void:
 		_pnlStation.take_focus()
 	_fltShown += fltDelta
 	if _bolAllAboard:
-		_wait_for_mate(fltDelta)
+		_wait_to_return(fltDelta)
 		return
 	if nodTrain.get_speed() > Journey.FLT_STILL or nodJourney.enmPhase != Journey.Phase.CALLING:
 		_finish() # Something moved the train or ended the call: wrap up.
@@ -273,33 +286,59 @@ func _process(fltDelta: float) -> void:
 		_fltWhistleAt = _fltClock
 		_blow_whistle()
 	elif _fltWhistleAt >= 0.0 and _fltClock - _fltWhistleAt >= fltWhistleTime:
-		if _pnlStation.has_buttons():
-			_all_aboard()
-		else:
-			_finish()
+		_all_aboard()
 
 
-## Everyone's aboard and the card waits: the driver's mate, when driving, carries on after a while.
-func _wait_for_mate(fltDelta: float) -> void:
-	if nodMate == null or not nodMate.bolDriving or _pnlStation.is_asking():
-		_fltMateLeft = fltMateWait
-		_pnlStation.say_mate("")
+## The Replay button: the stop's story (or its happiest moment) again, from the beginning. The scene waits
+## meanwhile, and so does going back to the train.
+func replay() -> void:
+	if _bolPlaying and not _bolCompleted and _objReplay != null and _objReplay.play():
+		_pnlStation.say_next("Playing it again", "C: stop")
+		print("[ArrivalScene] playing again: %s" % ", ".join(_objReplay.get_moments()))
+
+
+func is_replaying() -> bool:
+	return _objReplay != null and _objReplay.is_playing()
+
+
+func _go_on_replaying(fltDelta: float) -> void:
+	if not _bolAllAboard and (nodTrain.get_speed() > Journey.FLT_STILL or nodJourney.enmPhase != Journey.Phase.CALLING):
+		_finish()
+	elif not _objReplay.step(fltDelta):
+		_replay_over()
+
+
+func _replay_over() -> void:
+	_objReplay.stop()
+	_pnlStation.say_next("")
+	_fltReturnLeft = fltReturnWaitComplete if nodJourney.can_complete() else fltReturnWait
+
+
+## Everyone's aboard and the card waits: for the player, or with Return to driving ticked only a moment.
+func _wait_to_return(fltDelta: float) -> void:
+	var bolMate := nodMate != null and nodMate.bolDriving
+	if not GameSettings.bolReturnToDriving or _pnlStation.is_asking():
+		_fltReturnLeft = fltReturnWaitComplete if nodJourney.can_complete() else fltReturnWait
+		_pnlStation.say_next("Your mate is waiting for you" if bolMate else "")
 		return
-	_fltMateLeft -= fltDelta
-	if _fltMateLeft <= 0.0:
+	_fltReturnLeft -= fltDelta
+	if _fltReturnLeft <= 0.0:
 		_finish()
 	else:
-		_pnlStation.say_mate("Your mate carries on in %d s" % ceili(_fltMateLeft))
+		_pnlStation.say_next(("Your mate carries on in %d s" if bolMate else "Back to the train in %d s") % ceili(_fltReturnLeft))
 
 
 ## Ends the call (the steps left at once, journey saved) but stays on the platform.
 func _all_aboard() -> void:
+	if is_replaying():
+		_replay_over()
 	if _bolAllAboard:
 		return
 	_bolAllAboard = true
 	if _objCameras != null:
 		_objCameras.bolQuiet = true
 	nodJourney.finish_call()
+	_fltReturnLeft = fltReturnWaitComplete if nodJourney.can_complete() else fltReturnWait
 	_pnlStation.say("All aboard!")
 	if _objLittle != null and not _objLittle.get_staying().is_empty():
 		var objWaves := _objLittle.get_staying()[0]
@@ -319,31 +358,28 @@ func _complete() -> void:
 func _unhandled_input(evtInput: InputEvent) -> void:
 	if not _bolPlaying:
 		return
-	var bolSkip := false
-	if evtInput is InputEventKey and (evtInput as InputEventKey).pressed and not (evtInput as InputEventKey).echo \
-			and (evtInput as InputEventKey).keycode == KEY_C:
+	# (A click beside the buttons does nothing.)
+	if evtInput is InputEventMouseButton and (evtInput as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
-		next_view()
 		return
-	if evtInput is InputEventKey and (evtInput as InputEventKey).pressed and not (evtInput as InputEventKey).echo:
-		var intKey := (evtInput as InputEventKey).keycode
-		bolSkip = intKey == KEY_SPACE or intKey == KEY_ENTER or intKey == KEY_KP_ENTER
-	elif evtInput is InputEventMouseButton and (evtInput as InputEventMouseButton).pressed:
-		bolSkip = (evtInput as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
-	if not bolSkip:
+	if not (evtInput is InputEventKey) or not (evtInput as InputEventKey).pressed or (evtInput as InputEventKey).echo:
 		return
-	get_viewport().set_input_as_handled()
-	if _pnlStation.has_buttons():
-		# The keys are the Continue button's, when it hasn't the focus; a click elsewhere does nothing.
-		if not (evtInput is InputEventKey) \
-				or _fltShown < FLT_KEYS_AFTER or _pnlStation.is_asking():
-			return
-	skip()
+	match (evtInput as InputEventKey).keycode:
+		KEY_C:
+			get_viewport().set_input_as_handled()
+			next_view()
+		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			# The Continue button's keys, when it hasn't the focus.
+			get_viewport().set_input_as_handled()
+			if _fltShown >= FLT_KEYS_AFTER and not _pnlStation.is_asking():
+				skip()
 
 
-## Cuts to the next view (C), unless the card is asking something.
+## Cuts to the next view (C), unless the card is asking something. Out of a replay it goes back to the scene.
 func next_view() -> void:
-	if _bolPlaying and _objCameras != null and not _bolCompleted and not _pnlStation.is_asking():
+	if is_replaying():
+		_replay_over()
+	elif _bolPlaying and _objCameras != null and not _bolCompleted and not _pnlStation.is_asking():
 		_objCameras.next()
 
 
@@ -356,6 +392,9 @@ func skip() -> void:
 func _finish() -> void:
 	_bolPlaying = false
 	_bolClosing = true
+	if _objReplay != null:
+		_objReplay.clear() # (First: it has the cast hidden while it plays.)
+	_objReplay = null
 	if _nodStation != null and is_instance_valid(_nodStation):
 		_nodStation.bolWaitingHeld = false
 	_clear_stayed()
@@ -850,10 +889,12 @@ func _film_door(strWhat: String, objDoor: PlatformDoor, intPeople: int) -> void:
 		film(strWhat, [], objDoor.get_front() + Vector2(0.0, -0.4), 1.0 + 0.2 * float(intPeople), 1.9 * float(intPeople))
 
 
-## Tells the cameras about something worth seeing (see ArrivalCameras.film()).
+## Tells the cameras about something worth seeing (see ArrivalCameras.film()), and Replay, which can play it again.
 func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: float, fltSeconds: float) -> void:
 	if _objCameras != null:
 		_objCameras.film(strWhat, arrWho, vc2At, fltMatters, fltSeconds)
+	if _objReplay != null:
+		_objReplay.film(strWhat, arrWho, vc2At, fltMatters, fltSeconds)
 
 
 func _blow_whistle() -> void:

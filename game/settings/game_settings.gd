@@ -139,6 +139,9 @@ static var dicVolume: Dictionary = {"Master": 0.9, "Music": 0.6}
 static var intMusicInstrument: int = -1
 ## Plays the arrival scene at each station call (passengers off and on, the guard's whistle).
 static var bolArrivalScene: bool = true
+## The station scene's "Return to driving": once everyone is aboard the view goes back to the train by
+## itself. Off: it stays on the station until the player continues (ArrivalScene).
+static var bolReturnToDriving: bool = false
 ## New journeys are free rides: the whole train from the start, no points or upgrades (Career).
 static var bolFreeRide: bool = false
 ## Set by the title screen's Continue (and R in the ride): the main scene carries on from
@@ -202,6 +205,7 @@ static func save_settings() -> void:
 	cfgFile.set_value("options", "show_frame_rate", bolShowReadout)
 	cfgFile.set_value("options", "fullscreen", bolFullscreen)
 	cfgFile.set_value("options", "arrival_scene", bolArrivalScene)
+	cfgFile.set_value("options", "return_to_driving", bolReturnToDriving)
 	for strBus: String in dicVolume:
 		cfgFile.set_value("volume", strBus, dicVolume[strBus])
 	cfgFile.set_value("audio", "instrument", intMusicInstrument)
@@ -230,6 +234,7 @@ static func load_settings() -> void:
 	bolShowReadout = bool(cfgFile.get_value("options", "show_frame_rate", bolShowReadout))
 	bolFullscreen = bool(cfgFile.get_value("options", "fullscreen", bolFullscreen))
 	bolArrivalScene = bool(cfgFile.get_value("options", "arrival_scene", bolArrivalScene))
+	bolReturnToDriving = bool(cfgFile.get_value("options", "return_to_driving", bolReturnToDriving))
 	for strBus: String in dicVolume:
 		dicVolume[strBus] = clampf(float(cfgFile.get_value("volume", strBus, dicVolume[strBus])), 0.0, 1.0)
 	intMusicInstrument = clampi(int(cfgFile.get_value("audio", "instrument", intMusicInstrument)), -1, ARR_INSTRUMENT_NAMES.size() - 1)

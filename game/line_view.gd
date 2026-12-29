@@ -1,7 +1,7 @@
 class_name LineView
 extends Node3D
 ## Draws one route of the line (RailRoute) near the train, from fltFrom to fltTo metres along it:
-## chunks of track, stations, crossings, sidings and loops with their signals, and tunnels. The
+## chunks of track (also where it crosses itself near the train, however far along the line that is), stations, crossings, sidings and loops with their signals, and tunnels. The
 ## Railway makes one for the route the train is on and one for the other side of each valley
 ## fork, and asks them in turn; between them they build at most one heavy piece a frame
 ## (Railway.bolBuilt).
@@ -12,6 +12,8 @@ extends Node3D
 const STR_SIGNAL := "junction/signal"
 ## Metres from the main line's centre line to a junction signal.
 const FLT_SIGNAL_OUT := 3.6
+## Metres of track drawn each side of a bridge or level crossing that is drawn, on both lines through it.
+const FLT_CROSSING_TRACK := 300.0
 
 var nodRailway: Railway
 var objRoute: RailRoute
@@ -347,15 +349,19 @@ func _stream_chunks() -> void:
 	if intRound > 0:
 		intFirst = floori((fltFocus - nodRailway.fltDrawBehind) / fltChunk)
 		intLast = mini(intLast, intFirst + intRound - 1)
+	var dicCrossing := _get_crossing_chunks()
 	for intKey: int in _dicChunks.keys():
-		if (posmod(intKey - intFirst, intRound) > intLast - intFirst) if intRound > 0 else (intKey < intFirst or intKey > intLast):
+		var bolFar: bool = (posmod(intKey - intFirst, intRound) > intLast - intFirst) if intRound > 0 else (intKey < intFirst or intKey > intLast)
+		if bolFar and not dicCrossing.has(intKey):
 			_drop_chunk(intKey)
 	if nodRailway.bolBuilt:
 		return
 	# Build one chunk per frame, nearest the train first.
 	var intBest := -1
 	var fltBest := INF
-	for intAt: int in range(intFirst, intLast + 1):
+	var arrWanted: Array = range(intFirst, intLast + 1)
+	arrWanted.append_array(dicCrossing.keys())
+	for intAt: int in arrWanted:
 		var intKey := posmod(intAt, intRound) if intRound > 0 else intAt
 		if _dicChunks.has(intKey):
 			continue
@@ -369,6 +375,29 @@ func _stream_chunks() -> void:
 	if intBest >= 0:
 		nodRailway.bolBuilt = true
 		_build_chunk(intBest)
+
+
+## The chunks over and under every bridge and level crossing that is drawn (chunk index -> true), as the line may
+## come back to one kilometres later. A crossing on the other side of a fork is often with the line from before the
+## fork, which is the train's own view's to draw.
+func _get_crossing_chunks() -> Dictionary:
+	var dicOut := {}
+	for nodView: LineView in nodRailway.get_views():
+		if nodView != self and objRoute != nodRailway.objRoute:
+			continue
+		for intKey: int in nodView._dicCrossings:
+			var objCross := nodView.objRoute.get_crossing(intKey)
+			if objCross == null:
+				continue
+			var fltHalf := maxf(objCross.fltSpanTo - objCross.fltSpanFrom, 0.0) + FLT_CROSSING_TRACK
+			for fltAt: float in [objCross.fltNewAt, objCross.fltOldAt]:
+				var fltStart := maxf(fltAt - fltHalf, fltFrom)
+				var fltEnd := minf(fltAt + fltHalf, minf(fltTo, objRoute.get_length()) - 1.0)
+				if nodView != self:
+					fltEnd = minf(fltEnd, nodView.fltFrom - 1.0)
+				for intChunk: int in range(floori(fltStart / nodRailway.fltChunkLength), floori(fltEnd / nodRailway.fltChunkLength) + 1):
+					dicOut[intChunk] = true
+	return dicOut
 
 
 func _build_chunk(intKey: int) -> void:

@@ -68,7 +68,7 @@ func _root(strName: String) -> Node3D:
 func _build_deck() -> Node3D:
 	var nodRoot := _root("BridgeDeck")
 	var fltLong := FLT_DECK_LENGTH + 0.4
-	_box(nodRoot, "Slab", Vector3(10.0, 1.2, fltLong), Vector3(0, -0.9, 0), COL_STONE)
+	_box(nodRoot, "Slab", Vector3(9.62, 1.2, fltLong), Vector3(0, -0.9, 0), COL_STONE)
 	for fltX: float in [-1.0, 1.0]:
 		_box(nodRoot, "Girder", Vector3(0.3, 1.5, fltLong), Vector3(fltX * 4.95, -1.05, 0), COL_IRON)
 		_box(nodRoot, "Parapet", Vector3(0.5, 1.2, fltLong), Vector3(fltX * 4.85, 0.3, 0), COL_STONE_DARK)
@@ -88,8 +88,10 @@ func _build_pier() -> Node3D:
 ## A stone abutment: wing walls either side, the face dropping deep into the ground.
 func _build_abutment() -> Node3D:
 	var nodRoot := _root("BridgeAbutment")
-	_box(nodRoot, "Face", Vector3(11.0, 30.0, 3.0), Vector3(0, -15.3, 1.5), COL_STONE_DARK)
-	_box(nodRoot, "Seat", Vector3(11.0, 0.2, 3.2), Vector3(0, -0.4, 1.6), COL_COPING)
+	# The seat is a ledge 5 cm over the end of the deck and the levelled ground (both 0.3 m under the bed) and
+	# 5 cm out from the walls, and the face ends inside it: level with any of them it would flicker.
+	_box(nodRoot, "Face", Vector3(10.9, 30.0, 3.0), Vector3(0, -15.4, 1.6), COL_STONE_DARK)
+	_box(nodRoot, "Seat", Vector3(11.0, 0.25, 3.25), Vector3(0, -0.375, 1.575), COL_COPING)
 	for fltX: float in [-1.0, 1.0]:
 		_box(nodRoot, "Wing", Vector3(0.8, 30.0, 8.0), Vector3(fltX * 5.6, -14.0, 4.0), COL_STONE_DARK)
 		_box(nodRoot, "Pillar", Vector3(1.0, 1.8, 1.0), Vector3(fltX * 5.4, 0.6, 0.4), COL_STONE)

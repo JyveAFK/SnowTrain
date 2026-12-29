@@ -3,22 +3,29 @@ extends CanvasLayer
 ## The card at the bottom of the station view (ArrivalScene): the station's name and a line about
 ## who is getting off and on.
 ##
+## It has the button Continue this journey, and a tick box, Return to driving: ticked, the view goes back to the
+## train by itself once everyone is aboard; if not, it stays here until Continue (GameSettings.bolReturnToDriving,
+## remembered).
+##
+## Beside it is Replay, which plays the stop's story or its happiest moment again: always there, greyed out
+## while there is nothing to play (allow_replay()).
+##
 ## In a career it also says how far there is to go until the journey can be completed ("Only 3.2 km
-## until end of journey"), and has the buttons: Continue this journey, and once the train has gone
-## far enough Complete journey, which asks first, because the points become tickets there and then.
-## A free ride has neither: the card just says how to skip the scene.
+## until end of journey"), and once the train has gone far enough has the button Complete journey, which
+## asks first, because the points become tickets there and then.
 ##
 ## Drop it in: nothing to add; the ArrivalScene makes one. Call open(), then listen for the signals.
 
 ## Carry on driving.
 signal continue_pressed
+## Play the moment again.
+signal replay_pressed
 ## Complete journey was pressed, and the card is about to ask (the scene gets everyone aboard first,
 ## so the points are all counted).
 signal asking
 ## Yes, complete the journey.
 signal complete_pressed
 
-const STR_SKIP := "Space, Enter or a click: skip   C: another view"
 const STR_VIEW := "C: another view"
 
 var _nodJourney: Journey
@@ -26,12 +33,15 @@ var _bolAsking := false
 var _lblName: Label
 var _lblCaption: Label
 var _lblJourney: Label
-var _lblMate: Label
+var _lblNext: Label
 var _hbxButtons: HBoxContainer
 var _btnContinue: Button
 var _btnComplete: Button
 var _btnYes: Button
 var _btnNo: Button
+var _chkReturn: CheckBox
+var _hbxStay: HBoxContainer # The tick box and Replay.
+var _btnReplay: Button
 
 
 func _init() -> void:
@@ -69,22 +79,38 @@ func _init() -> void:
 	_btnComplete = _button("Complete journey", _ask)
 	_btnYes = _button("Yes, complete it", func() -> void: complete_pressed.emit())
 	_btnNo = _button("Not yet", stop_asking)
-	_lblMate = _line(vbxIn, 15)
+	_hbxStay = HBoxContainer.new()
+	_hbxStay.add_theme_constant_override("separation", 24)
+	_hbxStay.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vbxIn.add_child(_hbxStay)
+	_chkReturn = CheckBox.new()
+	_chkReturn.text = "Return to driving"
+	_chkReturn.tooltip_text = "Ticked: back to the train by itself once everyone is aboard. If not, the view stays here until you continue."
+	_chkReturn.toggled.connect(_on_return_toggled)
+	_hbxStay.add_child(_chkReturn)
+	_btnReplay = Ui.button("Replay", _on_replay, 34.0)
+	_btnReplay.tooltip_text = "Watch what happened here again."
+	_btnReplay.custom_minimum_size.x = 110.0
+	_btnReplay.disabled = true
+	_hbxStay.add_child(_btnReplay)
+	_lblNext = _line(vbxIn, 15)
 
 
-## Shows the card for a station. nodJourney tells the distance and points; a free ride gets no buttons.
+## Shows the card for a station. nodJourney tells the distance and points (a free ride has none).
 func open(nodJourney: Journey, strStation: String) -> void:
 	_nodJourney = nodJourney
 	_bolAsking = false
 	_lblName.text = strStation
-	_lblCaption.text = "" if has_buttons() else STR_SKIP
-	say_mate("")
+	_lblCaption.text = ""
+	_chkReturn.set_pressed_no_signal(GameSettings.bolReturnToDriving)
+	say_next("")
+	allow_replay(false)
 	_show_state()
 	visible = true
 
 
-## True when the card waits for Continue this journey (a career's journey).
-func has_buttons() -> bool:
+## True on a career's journey, which has an end to tell about.
+func _is_career() -> bool:
 	return _nodJourney != null and not _nodJourney.dicCareer.is_empty()
 
 
@@ -95,21 +121,36 @@ func is_asking() -> bool:
 
 ## The line about what is happening on the platform.
 func say(strLine: String) -> void:
-	_lblCaption.text = strLine if has_buttons() else strLine + "\n" + STR_SKIP
+	_lblCaption.text = strLine
 	_show_state() # (The points may have grown.)
 
 
-## The small line under the buttons: what the driver's mate is up to ("" for nothing), and the key
-## for the views.
-func say_mate(strLine: String) -> void:
-	_lblMate.text = STR_VIEW if strLine == "" else "%s   %s" % [strLine, STR_VIEW]
-	_lblMate.visible = has_buttons()
+## The small line under the buttons: what happens next ("" for nothing), and what the C key does.
+func say_next(strLine: String, strKey: String = STR_VIEW) -> void:
+	_lblNext.text = strKey if strLine == "" else "%s   %s" % [strLine, strKey]
 
 
 ## Lets the keyboard press Continue this journey (Space or Enter).
 func take_focus() -> void:
-	if visible and has_buttons() and not _bolAsking:
+	if visible and not _bolAsking:
 		_btnContinue.grab_focus()
+
+
+func _on_return_toggled(bolOn: bool) -> void:
+	GameSettings.bolReturnToDriving = bolOn
+	GameSettings.save_settings()
+	take_focus() # So Space or Enter carry on again.
+
+
+## Whether there is something to play again.
+func allow_replay(bolCan: bool) -> void:
+	if _btnReplay.disabled == bolCan:
+		_btnReplay.disabled = not bolCan
+
+
+func _on_replay() -> void:
+	replay_pressed.emit()
+	take_focus()
 
 
 func _ask() -> void:
@@ -126,16 +167,16 @@ func stop_asking() -> void:
 
 
 func _show_state() -> void:
-	_hbxButtons.visible = has_buttons()
-	_lblJourney.visible = has_buttons()
-	if not has_buttons():
-		return
-	var bolCan := _nodJourney.can_complete()
+	var bolCan := _nodJourney != null and _nodJourney.can_complete()
 	_btnContinue.visible = not _bolAsking
 	_btnComplete.visible = bolCan and not _bolAsking
 	_btnYes.visible = _bolAsking
 	_btnNo.visible = _bolAsking
+	_hbxStay.visible = not _bolAsking
 	_lblCaption.visible = not _bolAsking and _lblCaption.text != ""
+	_lblJourney.visible = _is_career()
+	if not _is_career():
+		return
 	if not bolCan:
 		_lblJourney.text = _nodJourney.describe_distance_left()
 		return

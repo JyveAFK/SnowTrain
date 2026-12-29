@@ -15,7 +15,8 @@ extends SceneTree
 ## (from across the line, the train at a platform), platform (standing on the platform) or
 ## town (the whole station from above, across the line) or
 ## crossing (from beside the nearest bridge or level crossing, looking at where the two
-## tracks meet).
+## tracks meet), windows (close beside the first carriages) or bridge (from above the end of the nearest one's deck, looking along it).
+## "--people=N" puts N people in the carriages, seen through the windows at night.
 
 var arrTrainShots: Array = [
 	["train_chase", 2400.0, "chase"],
@@ -32,6 +33,7 @@ var arrShots: Array = [
 ]
 
 var _fltHour := -1.0
+var _intPeople := 0
 
 
 func _init() -> void:
@@ -57,6 +59,8 @@ func _run() -> void:
 		if strArg.begins_with("--hour="):
 			GameSettings.bolRealTime = true
 			_fltHour = float(strArg.trim_prefix("--hour="))
+		if strArg.begins_with("--people="):
+			_intPeople = int(strArg.trim_prefix("--people="))
 		if strArg.begins_with("--weather="):
 			fltWeather = float(strArg.trim_prefix("--weather="))
 		if strArg.begins_with("--career="):
@@ -216,6 +220,20 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 						var fltRise := objCross.get_clearance()
 						camFly.global_position = vc3Meet + vc3UpSide * (40.0 + fltRise) - Vector3(vc3UpFwd.x, 0.0, vc3UpFwd.z).normalized() * 20.0 + Vector3.UP * (fltRise * 0.5 + 6.0)
 						camFly.look_at(vc3Meet + Vector3.UP * fltRise * 0.4)
+				"windows":
+					camFly.global_position = vc3Train - vc3Flat * 13.0 + vc3Side * 6.5 + Vector3.UP * 3.6
+					camFly.look_at(vc3Train - vc3Flat * 23.0 + Vector3.UP * 2.4)
+				"bridge":
+					var objBridge: RailCrossing = null
+					for intC: int in nodRailway.objRoute.get_crossing_count():
+						var objC := nodRailway.objRoute.get_crossing(intC)
+						if objC.enmKind == RailCrossing.Kind.BRIDGE and (objBridge == null or objC.distance_from(fltAt) < objBridge.distance_from(fltAt)):
+							objBridge = objC
+					if objBridge != null:
+						var vc3End := nodRailway.to_scene(nodRailway.objRoute.sample_point(objBridge.fltSpanFrom))
+						var vc3Along := nodRailway.objRoute.sample_forward(objBridge.fltSpanFrom)
+						camFly.global_position = vc3End - vc3Along * 16.0 + vc3Along.cross(Vector3.UP) * 9.0 + Vector3.UP * 9.0
+						camFly.look_at(vc3End + vc3Along * 6.0)
 				"rails":
 					var vc3Ahead := vc3Train + vc3Flat * 40.0
 					camFly.global_position = vc3Ahead + vc3Side * 3.5 + Vector3.UP * 1.6
@@ -229,6 +247,8 @@ func _train_shots(nodScene: Node, arrList: Array, strOut: String) -> void:
 		root.disable_3d = true
 		while nodTerrain.is_loading() or nodBuildings.is_building() or (nodScene.get_node("Broadleaf") as Broadleaf).is_building():
 			await process_frame
+		if _intPeople > 0:
+			nodTrain.show_people(_intPeople)
 		root.disable_3d = false
 		for intI: int in 8:
 			await process_frame

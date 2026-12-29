@@ -294,10 +294,17 @@ func _check_mate_stops() -> void:
 	Career.intJourney = 7
 	Career.dicLevels = {"auto_stop": 2, "mate": 1}
 	GameSettings.bolArrivalScene = true
+	GameSettings.bolReturnToDriving = false
 	var nodMain := await _start_main()
 	var nodJourney := nodMain.nodJourney
 	var nodArrival := nodJourney.nodArrival
+	await _until(func() -> bool: return nodArrival.is_playing() and nodJourney.enmPhase == Journey.Phase.READY)
+	for intI: int in 20 * 30:
+		await process_frame
+	_expect(nodArrival.is_playing() and nodMain.nodTrain.bolHeld and nodMain.nodMate.bolDriving, "Return to driving not ticked: the mate waits too")
 	nodJourney.fltDistanceDriven = Career.reset_distance(nodJourney.dicCareer) + 1.0
+	await process_frame
+	GameSettings.bolReturnToDriving = true
 	var dicSeen := {"calls": 0, "sidings": 0, "stuck": 0}
 	nodJourney.call_started.connect(func(objStation: RailStation) -> void:
 		dicSeen.calls += 1
@@ -321,7 +328,8 @@ func _check_mate_stops() -> void:
 		fltLongestAfter = maxf(fltLongestAfter, fltAfter)
 	print("[career_check] %d calls, %d in sidings, %.1f km" % [dicSeen.calls, dicSeen.sidings, nodJourney.fltDistanceDriven / 1000.0])
 	_expect(int(dicSeen.calls) >= 3 and nodMain.nodMate.bolDriving, "the mate keeps going, %d calls" % dicSeen.calls)
-	_expect(fltShortest > 9.0 and fltLongest < 11.0, "it waits %.1f to %.1f s at the card" % [fltShortest, fltLongest])
+	_expect(fltShortest > 9.0 and fltLongest < 11.0, "ticked: it waits %.1f to %.1f s at the card where the journey can be completed" % [fltShortest, fltLongest])
+	GameSettings.bolReturnToDriving = false
 	_expect(fltLongestAfter < 6.0, "then sets off within %.1f s" % fltLongestAfter)
 	nodMain.queue_free()
 	await process_frame
