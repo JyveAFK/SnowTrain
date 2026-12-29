@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_unn16"]
+albedo_color = Color(0.95, 0.97, 1, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_xlojo"]
+material = SubResource("StandardMaterial3D_unn16")
+radius = 0.42
+height = 0.84
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_7aq1w"]
+material = SubResource("StandardMaterial3D_unn16")
+radius = 0.31
+height = 0.62
+radial_segments = 14
+rings = 7
+
+[node name="Snowman2" type="Node3D" unique_id=1353506113]
+
+[node name="Ball" type="MeshInstance3D" parent="." unique_id=1413469234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
+mesh = SubResource("SphereMesh_xlojo")
+
+[node name="Ball2" type="MeshInstance3D" parent="." unique_id=1247329938]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
+mesh = SubResource("SphereMesh_7aq1w")

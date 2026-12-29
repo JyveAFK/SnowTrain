@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ip1ok"]
+albedo_color = Color(0.16, 0.2, 0.34, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7rwje"]
+material = SubResource("StandardMaterial3D_ip1ok")
+top_radius = 0.21
+bottom_radius = 0.185
+height = 0.12
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lga11"]
+albedo_color = Color(0.85, 0.68, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ulxj8"]
+material = SubResource("StandardMaterial3D_lga11")
+top_radius = 0.19
+bottom_radius = 0.19
+height = 0.045
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_33ibx"]
+material = SubResource("StandardMaterial3D_crx1u")
+size = Vector3(0.26, 0.025, 0.13)
+
+[node name="PorterCapHeld" type="Node3D" unique_id=1668585777]
+
+[node name="Cap" type="MeshInstance3D" parent="." unique_id=1685819430]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+mesh = SubResource("CylinderMesh_7rwje")
+
+[node name="Band" type="MeshInstance3D" parent="." unique_id=842744761]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("CylinderMesh_ulxj8")
+
+[node name="Peak" type="MeshInstance3D" parent="." unique_id=445499883]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.040000003, -0.21)
+mesh = SubResource("BoxMesh_33ibx")

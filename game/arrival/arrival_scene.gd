@@ -851,6 +851,77 @@ func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: fl
 		_objCameras.film(strWhat, arrWho, vc2At, fltMatters, fltSeconds)
 
 
+## The same for a slow story (StoryPlayer): the camera goes there now and stays for fltSeconds; fltAll is how
+## long the rest of the scene takes.
+func follow(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltSeconds: float, fltAll: float) -> void:
+	film(strWhat, arrWho, vc2At, ArrivalCameras.FLT_STORY, fltAll)
+	if _objCameras != null:
+		_objCameras.follow(strWhat, arrWho, vc2At, fltSeconds / fltPace)
+
+
+## A look at the engine's cab.
+func film_cab(strWhat: String, fltSeconds: float) -> void:
+	film(strWhat, [], Vector2(_cab_along(), Station.FLT_EDGE + 0.2), ArrivalCameras.FLT_AT_ONCE, fltSeconds / fltPace)
+
+
+func _cab_along() -> float:
+	var nodCab := nodTrain.arrCars[0].get_marker(StowawayTail.STR_MARKER)
+	return _objCrowd.to_place(_nodStation.to_local((nodCab if nodCab != null else nodTrain.arrCars[0] as Node3D).global_position)).x
+
+
+## Metres along the line of the door someone in a slow story uses near fltNear: a carriage's, the van's on a
+## train without seats, or the engine's cab.
+func door_for(fltNear: float, bolEngine: bool) -> float:
+	if bolEngine:
+		return _cab_along()
+	var objDoor := _nearest_door(fltNear)
+	return objDoor.fltAlong if objDoor != null else _objCrowd.to_place(_vc3Van).x
+
+
+func _nearest_door(fltNear: float) -> PlatformDoor:
+	var objBest: PlatformDoor = null
+	if nodJourney.intSeats > 0:
+		for objTry: PlatformDoor in _arrPlatformDoors:
+			if objBest == null or absf(objTry.fltAlong - fltNear) < absf(objBest.fltAlong - fltNear):
+				objBest = objTry
+	return objBest
+
+
+## Someone in a slow story gets on, like a passenger but without a ticket, and is gone.
+func board(objWho: Walker, cbDone: Callable) -> void:
+	var objDoor := _nearest_door(objWho.vc2Place.x)
+	if objDoor == null:
+		var fltVan := _objCrowd.to_place(_vc3Van).x
+		objWho.walk_to(_objCrowd.to_point(Vector2(fltVan, PlatformDoor.FLT_FRONT)), "", 0.3).walk_straight_to(_objCrowd.to_point(Vector2(fltVan, PlatformDoor.FLT_INSIDE)), "", 0.1) \
+			.then(cbDone).vanish()
+		return
+	objDoor.intToGetOn += 1
+	var vc3Inside := _objCrowd.to_point(objDoor.get_inside())
+	objWho.queue_at(objDoor.get_spot.bind(objWho), vc3Inside, objDoor.start_getting_on.bind(objWho)) \
+		.walk_straight_to(_objCrowd.to_point(objDoor.get_front() + Vector2(0.0, -0.4)), "", 0.3).walk_straight_to(vc3Inside, "", 0.1) \
+		.then(func() -> void:
+			objDoor.leave(objWho)
+			cbDone.call()).vanish()
+
+
+## Someone in a slow story gets off (out of the engine's cab: bolEngine), and stands before the door.
+func alight(objWho: Walker, fltNear: float, bolEngine: bool, cbDone: Callable) -> void:
+	var objDoor := null if bolEngine else _nearest_door(fltNear)
+	var fltAlong := door_for(fltNear, bolEngine)
+	objWho.put_at(_objCrowd.to_point(Vector2(fltAlong, PlatformDoor.FLT_INSIDE)))
+	if objDoor != null:
+		objDoor.intToGetOff += 1
+		objWho.wait_until(func() -> bool: return objDoor.start_getting_off(objWho))
+	elif bolEngine:
+		objWho.then(nodJourney.show_stowaway.bind(false))
+	objWho.then(func() -> void: objWho.visible = true).walk_straight_to(_objCrowd.to_point(Vector2(fltAlong, PlatformDoor.FLT_FRONT)), "", 0.25) \
+		.then(func() -> void:
+			if objDoor != null:
+				objDoor.leave(objWho)
+				objDoor.intToGetOff -= 1
+			cbDone.call())
+
+
 func _blow_whistle() -> void:
 	if _objGuard == null or not is_instance_valid(_objGuard):
 		return

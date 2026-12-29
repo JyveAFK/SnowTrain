@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m0c6p"]
+albedo_color = Color(0.5, 0.68, 0.82, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_3otlx"]
+material = SubResource("StandardMaterial3D_m0c6p")
+top_radius = 0.48
+height = 0.012
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_g8ueo"]
+material = SubResource("StandardMaterial3D_m0c6p")
+top_radius = 0.28
+bottom_radius = 0.3
+height = 0.012
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ulyfm"]
+albedo_color = Color(0.95, 0.52, 0.12, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_u8upc"]
+material = SubResource("StandardMaterial3D_ulyfm")
+top_radius = 0.04
+bottom_radius = 0.0
+height = 0.22
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_yhlbg"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.24
+bottom_radius = 0.24
+height = 0.03
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0qcih"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.15
+bottom_radius = 0.15
+height = 0.24
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hu1wy"]
+albedo_color = Color(0.75, 0.13, 0.12, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i4drj"]
+material = SubResource("StandardMaterial3D_hu1wy")
+top_radius = 0.155
+bottom_radius = 0.155
+height = 0.05
+radial_segments = 14
+rings = 1
+
+[node name="SnowmanPuddle" type="Node3D" unique_id=578678018]
+
+[node name="Puddle" type="MeshInstance3D" parent="." unique_id=1915395249]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
+mesh = SubResource("CylinderMesh_3otlx")
+
+[node name="Puddle2" type="MeshInstance3D" parent="." unique_id=1149731155]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.005, 0.16)
+mesh = SubResource("CylinderMesh_g8ueo")
+
+[node name="Carrot" type="MeshInstance3D" parent="." unique_id=691814727]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.25, 0.05, -0.2)
+mesh = SubResource("CylinderMesh_u8upc")
+
+[node name="Brim" type="MeshInstance3D" parent="." unique_id=2070717009]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("CylinderMesh_yhlbg")
+
+[node name="Hat" type="MeshInstance3D" parent="." unique_id=70873806]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+mesh = SubResource("CylinderMesh_0qcih")
+
+[node name="Band" type="MeshInstance3D" parent="." unique_id=401241528]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 0)
+mesh = SubResource("CylinderMesh_i4drj")

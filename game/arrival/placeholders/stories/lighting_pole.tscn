@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_862lq"]
+albedo_color = Color(0.5, 0.31, 0.17, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_r5mkd"]
+material = SubResource("StandardMaterial3D_862lq")
+top_radius = 0.02
+bottom_radius = 0.02
+height = 1.9
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vth08"]
+albedo_color = Color(1, 0.75, 0.25, 1)
+emission_enabled = true
+emission = Color(1, 0.75, 0.25, 1)
+emission_energy_multiplier = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_np606"]
+albedo_color = Color(1, 0.75, 0.25, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_6k0pv"]
+material = SubResource("StandardMaterial3D_np606")
+radius = 0.05
+height = 0.1
+radial_segments = 14
+rings = 7
+
+[node name="LightingPole" type="Node3D" unique_id=1026042155]
+
+[node name="Pole" type="MeshInstance3D" parent="." unique_id=421060059]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("CylinderMesh_r5mkd")
+
+[node name="Wick" type="MeshInstance3D" parent="." unique_id=1146686611]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.17, 0)
+material_override = SubResource("StandardMaterial3D_vth08")
+mesh = SubResource("SphereMesh_6k0pv")

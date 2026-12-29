@@ -10,12 +10,12 @@ extends RefCounted
 ## Drop it in: you don't; Walker makes one for each person, and PassengerLook has those waiting stand idle.
 
 const ARR_ALL: Array[String] = ["idle", "walk", "run", "wave", "hug", "sit", "talk", "cheer", "carry", "carry_walk",
-		"give", "pick_up", "throw", "whistle", "shake_hands", "play", "sad"]
-const ARR_LOOPS: Array[String] = ["idle", "walk", "run", "wave", "hug", "sit", "talk", "cheer", "carry", "carry_walk", "shake_hands", "play", "sad"]
+		"give", "pick_up", "throw", "whistle", "shake_hands", "play", "sad", "hold_hands", "dance", "look_up"]
+const ARR_LOOPS: Array[String] = ["idle", "walk", "run", "wave", "hug", "sit", "talk", "cheer", "carry", "carry_walk", "shake_hands", "play", "sad", "hold_hands", "dance", "look_up"]
 const DIC_INSTEAD: Dictionary = {
 	"walk": "idle", "run": "walk", "wave": "idle", "hug": "idle", "sit": "idle", "talk": "idle", "cheer": "wave", "carry": "idle",
 	"carry_walk": "walk", "give": "carry", "pick_up": "idle", "throw": "idle", "whistle": "wave",
-	"shake_hands": "give", "play": "talk", "sad": "idle",
+	"shake_hands": "give", "play": "talk", "sad": "idle", "hold_hands": "idle", "dance": "cheer", "look_up": "idle",
 }
 const FLT_BLEND := 0.2 # s from one to the next.
 const FLT_HURRY := 1.8 # How much faster "walk" goes in place of "run".

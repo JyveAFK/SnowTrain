@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_unn16"]
+albedo_color = Color(0.95, 0.97, 1, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_f4sju"]
+material = SubResource("StandardMaterial3D_unn16")
+radius = 0.42
+height = 0.84
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_gbm86"]
+material = SubResource("StandardMaterial3D_unn16")
+radius = 0.31
+height = 0.62
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_4ektq"]
+material = SubResource("StandardMaterial3D_unn16")
+radius = 0.21
+height = 0.42
+radial_segments = 14
+rings = 7
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ulyfm"]
+albedo_color = Color(0.95, 0.52, 0.12, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i1xyf"]
+material = SubResource("StandardMaterial3D_ulyfm")
+top_radius = 0.0
+bottom_radius = 0.04
+height = 0.22
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_lot8p"]
+material = SubResource("StandardMaterial3D_crx1u")
+radius = 0.028
+height = 0.056
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_cpair"]
+material = SubResource("StandardMaterial3D_crx1u")
+radius = 0.028
+height = 0.056
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_tgtu5"]
+material = SubResource("StandardMaterial3D_crx1u")
+radius = 0.03
+height = 0.06
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_60trj"]
+material = SubResource("StandardMaterial3D_crx1u")
+radius = 0.03
+height = 0.06
+radial_segments = 14
+rings = 7
+
+[sub_resource type="SphereMesh" id="SphereMesh_hcxp6"]
+material = SubResource("StandardMaterial3D_crx1u")
+radius = 0.03
+height = 0.06
+radial_segments = 14
+rings = 7
+
+[node name="Snowman3" type="Node3D" unique_id=42821074]
+
+[node name="Ball" type="MeshInstance3D" parent="." unique_id=2060309415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
+mesh = SubResource("SphereMesh_f4sju")
+
+[node name="Ball2" type="MeshInstance3D" parent="." unique_id=899752140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
+mesh = SubResource("SphereMesh_gbm86")
+
+[node name="Ball3" type="MeshInstance3D" parent="." unique_id=1799244441]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.36, 0)
+mesh = SubResource("SphereMesh_4ektq")
+
+[node name="Carrot" type="MeshInstance3D" parent="." unique_id=153711349]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 1.36, -0.29)
+mesh = SubResource("CylinderMesh_i1xyf")
+
+[node name="Eye" type="MeshInstance3D" parent="." unique_id=751750922]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 1.43, -0.185)
+mesh = SubResource("SphereMesh_lot8p")
+
+[node name="Eye2" type="MeshInstance3D" parent="." unique_id=1036556018]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 1.43, -0.185)
+mesh = SubResource("SphereMesh_cpair")
+
+[node name="Button" type="MeshInstance3D" parent="." unique_id=1977670842]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, -0.3)
+mesh = SubResource("SphereMesh_tgtu5")
+
+[node name="Button2" type="MeshInstance3D" parent="." unique_id=1274905754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, -0.3)
+mesh = SubResource("SphereMesh_60trj")
+
+[node name="Button3" type="MeshInstance3D" parent="." unique_id=1890205196]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -0.3)
+mesh = SubResource("SphereMesh_hcxp6")

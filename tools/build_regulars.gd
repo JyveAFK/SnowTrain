@@ -25,6 +25,11 @@ var _dicMaterials := {}
 
 
 func _init() -> void:
+	quit(1 if _build_all() > 0 else 0)
+
+
+## Everything this builds; returns how many went wrong. (tools/build_stories.gd has its own.)
+func _build_all() -> int:
 	var intErrors := 0
 	intErrors += _save(_build_barnaby(), "barnaby.tscn")
 	intErrors += _save(_build_marigold(), "marigold.tscn")
@@ -36,7 +41,7 @@ func _init() -> void:
 	intErrors += _save(_build_clementine(), "clementine.tscn")
 	intErrors += _save(_build_letter(), "letter.tscn")
 	intErrors += _save(_build_trolley(), "tea_trolley.tscn")
-	quit(1 if intErrors > 0 else 0)
+	return intErrors
 
 
 func _save(nodRoot: Node3D, strFile: String) -> int:
@@ -119,10 +124,13 @@ func _shrink(nodRoot: Node3D, fltSize: float) -> Node3D:
 
 ## Biscuit the dog: ginger and white, with floppy ears and a blue collar.
 func _build_biscuit() -> Node3D:
-	var nodRoot := _root("Biscuit")
+	return _dog("Biscuit", Color(0.78, 0.47, 0.2), Color(0.5, 0.27, 0.1), Color(0.15, 0.35, 0.75))
+
+
+func _dog(strName: String, colFur: Color, colEar: Color, colCollar: Color) -> Node3D:
+	var nodRoot := _root(strName)
 	var nodBody := _root("Body")
 	nodRoot.add_child(nodBody)
-	var colFur := Color(0.78, 0.47, 0.2)
 	var mshBack := CapsuleMesh.new()
 	mshBack.radius = 0.13
 	mshBack.height = 0.56
@@ -133,9 +141,9 @@ func _build_biscuit() -> Node3D:
 	_box(nodBody, "Snout", Vector3(0.1, 0.08, 0.13), Vector3(0, 0.51, -0.42), COL_WHITE)
 	_sphere(nodBody, "Nose", 0.028, Vector3(0, 0.55, -0.485), COL_BLACK)
 	for fltX: float in [-1.0, 1.0]:
-		_box(nodBody, "Ear", Vector3(0.04, 0.16, 0.09), Vector3(0.13 * fltX, 0.54, -0.28), Color(0.5, 0.27, 0.1))
+		_box(nodBody, "Ear", Vector3(0.04, 0.16, 0.09), Vector3(0.13 * fltX, 0.54, -0.28), colEar)
 		_sphere(nodBody, "Eye", 0.02, Vector3(0.05 * fltX, 0.59, -0.415), COL_BLACK)
-	_cylinder(nodBody, "Collar", 0.115, 0.115, 0.04, Vector3(0, 0.45, -0.24), Color(0.15, 0.35, 0.75))
+	_cylinder(nodBody, "Collar", 0.115, 0.115, 0.04, Vector3(0, 0.45, -0.24), colCollar)
 	for arrLeg: Array in [["ArmL", -0.08, -0.17], ["ArmR", 0.08, -0.17], ["LegL", -0.08, 0.17], ["LegR", 0.08, 0.17]]:
 		var nodLeg := _root(str(arrLeg[0]))
 		nodLeg.position = Vector3(arrLeg[1], 0.28, arrLeg[2])

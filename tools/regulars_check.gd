@@ -4,13 +4,16 @@ extends SceneTree
 ## touched): every chapter has to come, get to its end in time, move its story on and be in the save, with nobody
 ## walking through anyone. Before that, the order of things by themselves: with and without seats, parcels
 ## lost with an old journey, and starting all over.
-## With --seats=0 it does the train without seats; --story=dog only that one; with --shots=DIR (needs a
+## That is the first four stories; --story=romance plays one of the SlowStories (or --story=dog only that one, --from=3
+## from its fourth chapter on), whatever the season and the hour: once each to check them all. They must never have
+## two bubbles up at once, and the camera has to be on whoever has one.
+## With --seats=0 it does the train without seats; with --shots=DIR (needs a
 ## display: xvfb-run) it saves pictures of the close views.
 ## godot --headless --path . --fixed-fps 30 -s tools/regulars_check.gd [-- --seed=7 --season=0 --hour=12 --seats=0 --story=dog --shots=DIR]
 
 const STR_TEST_PATH := "user://regulars_check.cfg"
 const FLT_TOUCH := 0.44
-const INT_MOST_STOPS := 34
+const INT_MOST_STOPS := 60
 
 var _intFailed := 0
 var _strShots := ""
@@ -30,6 +33,7 @@ func _run() -> void:
 	var intSeats := -1
 	var fltHour := 12.0
 	var strOnly := ""
+	var intFrom := 0
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("--seed="):
 			intSeed = int(strArg.trim_prefix("--seed="))
@@ -41,13 +45,16 @@ func _run() -> void:
 			fltHour = float(strArg.trim_prefix("--hour="))
 		if strArg.begins_with("--story="):
 			strOnly = strArg.trim_prefix("--story=")
+		if strArg.begins_with("--from="):
+			intFrom = int(strArg.trim_prefix("--from="))
 		if strArg.begins_with("--shots="):
 			_strShots = strArg.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(_strShots)
-	_check_order(true)
-	_check_order(false)
-	_check_lost()
-	for strWho: String in Regulars.DIC_PEOPLE:
+	if strOnly == "": # (Those are the same whichever story.)
+		_check_order(true)
+		_check_order(false)
+		_check_lost()
+	for strWho: String in Regulars.dicPeople:
 		var nodModel := PassengerLook.make(Regulars.look(strWho))
 		_expect(nodModel != null and nodModel.find_children("*", "MeshInstance3D", true, false).size() > 3, "%s has a model" % strWho)
 		if nodModel != null:
@@ -100,16 +107,19 @@ func _run() -> void:
 		var objRegulars := Regulars.new()
 		nodJourney.objRegulars = objRegulars
 		if strOnly != "":
-			for strStory: String in Regulars.DIC_STORIES:
-				if strStory != strOnly:
-					objRegulars.dicAt[strStory] = Regulars._count(strStory)
-		while intStop < INT_MOST_STOPS and not objRegulars._all_over():
+			Regulars.strOnly = strOnly
+		for strStory: String in Regulars.dicStories:
+			if strStory != strOnly and (strOnly != "" or SlowStories.DIC_STORIES.has(strStory)):
+				objRegulars.dicAt[strStory] = Regulars._count(strStory)
+		if intFrom > 0:
+			objRegulars.dicAt[strOnly] = intFrom
+		while intStop < INT_MOST_STOPS and Regulars.dicStories.keys().any(func(strStory: String) -> bool: return int(objRegulars.dicAt[strStory]) < Regulars._count(strStory)):
 			await _stop(arrStations[intStop % 2], arrStations[(intStop + 1) % 2], dicSeen)
 			intStop += 1
-		_expect(objRegulars._all_over(), "every story is over after %d stops: %s" % [intStop, objRegulars.dicAt])
+		_expect(objRegulars._all_over() and (strOnly == "" or int(objRegulars.dicAt[strOnly]) == Regulars._count(strOnly)), "every story is over after %d stops: %s" % [intStop, objRegulars.dicAt])
 		# What comes after each: every one of them has to be possible.
-		for strStory: String in Regulars.DIC_STORIES:
-			if strOnly == "" or strStory == strOnly:
+		for strStory: String in Regulars.dicStories:
+			if strStory == strOnly or strOnly == "" and not SlowStories.DIC_STORIES.has(strStory):
 				await _after(strStory, arrStations[intStop % 2], arrStations[(intStop + 1) % 2], dicSeen)
 				intStop += 1
 	print("[regulars_check] scenes seen: %s" % ", ".join(dicSeen.keys()))
@@ -128,7 +138,7 @@ func _run() -> void:
 
 ## Plays a stop: what's aboard gets off, the chapter happens. Returns the chapter.
 static func _pretend_stop(objRegulars: Regulars, arrAboard: Array[Dictionary], bolSeats: bool, rngPick: RandomNumberGenerator) -> Dictionary:
-	var dicChapter := objRegulars.begin_call(arrAboard, true, bolSeats, bolSeats, rngPick)
+	var dicChapter := objRegulars.begin_call(arrAboard, 0, true, bolSeats, bolSeats, rngPick)
 	for dicItem: Dictionary in arrAboard:
 		objRegulars.step_taken("off" if dicItem.has("name") else "unload", dicItem)
 	arrAboard.clear()
@@ -142,14 +152,22 @@ static func _pretend_stop(objRegulars: Regulars, arrAboard: Array[Dictionary], b
 	return dicChapter
 
 
+## Every story from start to end, as a player with a long career would see them: a new season every 25 stops, any time
+## of the day. Never more than one moves on at a stop, never too soon, and only in its season and at its hour.
 func _check_order(bolSeats: bool) -> void:
 	var objRegulars := Regulars.new()
 	var rngPick := RandomNumberGenerator.new()
 	rngPick.seed = 5
+	var enmWas := GameSettings.enmSeason
+	var fltWas := GameSettings.fltHourShown
 	var arrAboard: Array[Dictionary] = []
 	var intStops := 0
 	var arrScenes: Array[String] = []
-	while not objRegulars._all_over() and intStops < 60:
+	var dicFrom := {} # Story -> the stop it began at; dicTo: ended.
+	var dicTo := {}
+	var intNone := 0
+	var intWrong := 0
+	while dicTo.size() < Regulars.dicStories.size() - (0 if bolSeats else 1) and intStops < 1500:
 		# Saved and read back each time, as Continue does.
 		var cfgFile := ConfigFile.new()
 		cfgFile.set_value("a", "b", objRegulars.get_save())
@@ -157,16 +175,53 @@ func _check_order(bolSeats: bool) -> void:
 		cfgRead.parse(cfgFile.encode_to_text())
 		objRegulars = Regulars.new()
 		objRegulars.restore(cfgRead.get_value("a", "b"))
+		GameSettings.enmSeason = Seasons.to_season(floori(intStops / 25.0))
+		GameSettings.fltHourShown = fposmod(float(intStops) * 0.37 + 8.0, 24.0)
+		var dicBefore := objRegulars.dicAt.duplicate()
+		var dicLastBefore := objRegulars.dicLast.duplicate()
+		var bolArrives := not arrAboard.is_empty()
 		var dicChapter := _pretend_stop(objRegulars, arrAboard, bolSeats, rngPick)
+		var arrMoved: Array[String] = []
+		for strStory: String in Regulars.dicStories:
+			if int(objRegulars.dicAt[strStory]) > int(dicBefore[strStory]): # (Not those that start again.)
+				arrMoved.append(strStory)
+				if int(dicBefore[strStory]) == 0 and not dicFrom.has(strStory):
+					dicFrom[strStory] = intStops
+				if int(objRegulars.dicAt[strStory]) == Regulars._count(strStory) and not dicTo.has(strStory):
+					dicTo[strStory] = intStops
+		if arrMoved.size() > 1:
+			intWrong += 1
+		elif arrMoved.is_empty():
+			intNone += 1
+		elif not bolArrives:
+			var intGap := objRegulars.intStops - int(dicLastBefore.get(arrMoved[0], -1000))
+			var arrSeasons: Array = []
+			if dicChapter.has("season"):
+				arrSeasons = dicChapter.season if dicChapter.season is Array else [dicChapter.season]
+			if intGap < Regulars._gap(dicChapter) or not arrSeasons.is_empty() and int(GameSettings.enmSeason) not in arrSeasons \
+					or dicChapter.has("time") and str(dicChapter.time) != Regulars.time_of_day():
+				intWrong += 1
+				print("[regulars_check]      wrong at %d: %s, %d after its last, %s, %s" % [intStops, dicChapter, intGap, Seasons.ARR_NAMES[GameSettings.enmSeason], Regulars.time_of_day()])
 		if not dicChapter.is_empty():
 			arrScenes.append(str(dicChapter.scene))
 		intStops += 1
-	_expect(objRegulars._all_over(), "%s: every story ends, in %d stops: %s" % ["with seats" if bolSeats else "without", intStops, ", ".join(arrScenes)])
-	_expect(arrScenes.has("reunion") != bolSeats and arrScenes.has("set off") == bolSeats, "travelling themselves only with seats")
-	while objRegulars._all_over() and intStops < 200:
+	GameSettings.enmSeason = enmWas
+	GameSettings.fltHourShown = fltWas
+	var arrLong: Array[String] = []
+	for strStory: String in dicTo:
+		arrLong.append("%s %d to %d" % [strStory, dicFrom[strStory], dicTo[strStory]])
+	var strSeats := "with seats" if bolSeats else "without"
+	_expect(dicTo.size() >= Regulars.dicStories.size() - (0 if bolSeats else 1), "%s: every story ends, in %d stops (%d of them quiet): %s" % [strSeats, intStops, intNone, ", ".join(arrLong)])
+	_expect(intWrong == 0, "%s: one story a stop, not too soon, in its season and at its hour (%d wrong)" % [strSeats, intWrong])
+	_expect(arrScenes.has("set off") == bolSeats and arrScenes.has("away together") == bolSeats, "travelling themselves only with seats")
+	# When all of them are over it starts again.
+	for strStory: String in Regulars.dicStories:
+		objRegulars.dicAt[strStory] = Regulars._count(strStory)
+	arrAboard.clear()
+	while objRegulars._all_over() and intStops < 1700:
 		_pretend_stop(objRegulars, arrAboard, bolSeats, rngPick)
 		intStops += 1
-	_expect(not objRegulars._all_over(), "and it all starts again (stop %d)" % intStops)
+	_expect(not objRegulars._all_over(), "and it all starts again")
 
 
 ## A letter that went with an old journey is posted again; a save without stories starts at the beginning.
@@ -179,8 +234,8 @@ func _check_lost() -> void:
 	objRegulars.dicAt["letters"] = 2
 	objRegulars.dicAt["dog"] = 2
 	_expect(str(objRegulars._next_chapter("dog").scene) == "found dog", "and the dog is found again")
-	var dicPick := objRegulars.begin_call(arrNone, false, false, true, RandomNumberGenerator.new())
-	_expect(dicPick.is_empty(), "nothing goes aboard a full train")
+	var dicPick := objRegulars.begin_call(arrNone, 0, false, false, true, RandomNumberGenerator.new())
+	_expect(str(dicPick.get("what", "platform")) == "platform", "nothing goes aboard a full train")
 	objRegulars.restore({})
 	_expect(int(objRegulars.dicAt["letters"]) == 0, "an old save starts at the first chapter")
 
@@ -189,12 +244,13 @@ func _check_lost() -> void:
 
 func _after(strStory: String, objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -> void:
 	var objRegulars := _nodMain.nodJourney.objRegulars
-	for strOther: String in Regulars.DIC_STORIES:
+	for strOther: String in Regulars.dicStories:
 		objRegulars.dicAt[strOther] = Regulars._count(strOther)
 	Regulars.strAfterOnly = strStory
 	await _stop(objStation, objNext, dicSeen)
 	Regulars.strAfterOnly = ""
-	_expect(dicSeen.has(Regulars.DIC_STORIES[strStory].after), "\"%s\" came" % Regulars.DIC_STORIES[strStory].after)
+	var strAfter := str(Regulars._as_chapter(Regulars.dicStories[strStory].after).scene)
+	_expect(dicSeen.has(strAfter), "\"%s\" came" % strAfter)
 
 
 func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -> void:
@@ -232,8 +288,20 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 	var fltScene := 0.0
 	var fltNearest := INF
 	var strNearest := ""
+	var intMostBubbles := 0
+	var fltBubble := 0.0
+	var fltUnseen := 0.0
 	while _nodArrival.is_playing() and fltScene < 200.0:
 		await process_frame
+		if objScenes.objPlayer != null and _nodArrival.is_playing():
+			var intBubbles := 0
+			for varWho: Variant in objScenes.objPlayer._dicWho.values():
+				if is_instance_valid(varWho) and is_instance_valid((varWho as Walker)._sprIcon) and not (varWho as Walker)._sprIcon.is_queued_for_deletion():
+					intBubbles += 1
+					fltBubble += _nodArrival.get_process_delta_time()
+					if not objCameras._arrWho.has(varWho):
+						fltUnseen += _nodArrival.get_process_delta_time()
+			intMostBubbles = maxi(intMostBubbles, intBubbles)
 		fltScene += _nodArrival.get_process_delta_time()
 		var arrAll := objCrowd.get_walkers()
 		for intA: int in arrAll.size():
@@ -251,6 +319,8 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 			if not _dicShot.has(strKey + str(objScenes.arrOn)):
 				_dicShot[strKey + str(objScenes.arrOn)] = true
 				await _shoot(objCameras.strShot.replace(" ", "_"))
+	if objScenes.objPlayer != null:
+		_expect(intMostBubbles <= 1 and fltUnseen <= fltBubble * 0.25, "one bubble at a time (%d), filmed: %.1f of %.1f s missed (%s)" % [intMostBubbles, fltUnseen, fltBubble, ", ".join(objScenes.objPlayer.arrSaid)])
 	var strAt := "%s at %s" % [", ".join(objScenes.arrOn), objStation.strName]
 	_expect(not _nodArrival.is_playing() and fltScene * _nodArrival.fltPace < _nodArrival.fltLongest, "%s: ended in time (%.0f s)" % [strAt, fltScene * _nodArrival.fltPace])
 	for strScene: String in objScenes.arrOn:
@@ -258,7 +328,7 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 		_expect(objScenes.arrDone.has(strScene), "\"%s\" got to its end; views: %s" % [strScene, ", ".join(objCameras.arrShown)])
 	_expect(fltNearest > FLT_TOUCH, "nobody walked through anyone (%.2f m: %s)" % [fltNearest, strNearest])
 	_expect(objCrowd.intGaveUp == 0, "nobody got stuck (%d)" % objCrowd.intGaveUp)
-	if not objScenes.arrOn.is_empty() and not dicBefore.values().all(func(varAt: Variant) -> bool: return int(varAt) >= 3):
+	if not objScenes.arrOn.is_empty() and Regulars.strAfterOnly == "":
 		_expect(objRegulars.dicAt != dicBefore, "the stories went on: %s" % objRegulars.dicAt)
 	var dicSaved: Dictionary = SaveGame.read().get("regulars", {})
 	_expect(dicSaved.get("at", {}) == objRegulars.dicAt, "and that is in the save")
@@ -271,7 +341,7 @@ func _stop(objStation: RailStation, objNext: RailStation, dicSeen: Dictionary) -
 ## True when the view is of one of the stories' scenes.
 func _is_ours(objCameras: ArrivalCameras) -> bool:
 	for objWho: Walker in objCameras._arrWho:
-		if is_instance_valid(objWho) and objWho.nodModel != null and objWho.nodModel.scene_file_path.get_file().get_basename() in Regulars.DIC_PEOPLE:
+		if is_instance_valid(objWho) and objWho.nodModel != null and objWho.nodModel.scene_file_path.get_file().get_basename() in Regulars.dicPeople:
 			return true
 	return false
 

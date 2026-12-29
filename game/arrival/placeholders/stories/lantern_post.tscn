@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crx1u"]
+albedo_color = Color(0.06, 0.06, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_2mbdf"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.1
+bottom_radius = 0.16
+height = 0.1
+radial_segments = 14
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_33o0g"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.03
+bottom_radius = 0.04
+height = 1.5
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yuo4l"]
+albedo_color = Color(0.35, 0.38, 0.42, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_0bprp"]
+material = SubResource("StandardMaterial3D_yuo4l")
+size = Vector3(0.2, 0.26, 0.2)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_b8qq6"]
+material = SubResource("StandardMaterial3D_crx1u")
+top_radius = 0.03
+bottom_radius = 0.19
+height = 0.12
+radial_segments = 14
+rings = 1
+
+[node name="LanternPost" type="Node3D" unique_id=2099976188]
+
+[node name="Foot" type="MeshInstance3D" parent="." unique_id=1659201737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("CylinderMesh_2mbdf")
+
+[node name="Post" type="MeshInstance3D" parent="." unique_id=98967037]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+mesh = SubResource("CylinderMesh_33o0g")
+
+[node name="Lantern" type="MeshInstance3D" parent="." unique_id=186177033]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
+mesh = SubResource("BoxMesh_0bprp")
+
+[node name="Lid" type="MeshInstance3D" parent="." unique_id=853957290]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.87, 0)
+mesh = SubResource("CylinderMesh_b8qq6")

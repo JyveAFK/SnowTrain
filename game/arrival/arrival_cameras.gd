@@ -33,6 +33,7 @@ const FLT_FROM_TRAIN := 3.4 # m from the track's centre, close shots: not right 
 const FLT_EYES := 1.5 # m above the platform, close shots.
 const FLT_LEFT := 3.7 # m people are from where it happened when their view is over.
 const FLT_NIGHT_LIGHT := 1.3 # How bright that light is in the dead of night.
+const FLT_ONE_VIEW := 14.0 # s follow() stays with the same view.
 const FLT_FACE := 1.05 # m above it, where they look (people sit a little above the card).
 
 ## Shortest and longest a view stays up (s), and how long once everyone is aboard.
@@ -124,6 +125,21 @@ func film(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltMatters: fl
 		if _show_people(dicNew):
 			return
 	_arrToFilm.append(dicNew)
+
+
+## The same, now: someone is about to have a bubble that nobody should miss (StoryPlayer). Stays on them for
+## fltSeconds, or goes there; with no clear view of them it's tried like any other film().
+func follow(strWhat: String, arrWho: Array[Walker], vc2At: Vector2, fltSeconds: float) -> void:
+	_arrToFilm = _arrToFilm.filter(func(dicFilm: Dictionary) -> bool: return str(dicFilm.what) != strWhat)
+	if bolHold:
+		return
+	if strShot == strWhat and _fltUp + fltSeconds < FLT_ONE_VIEW and arrWho.all(func(objWho: Walker) -> bool: return _arrWho.has(objWho)):
+		_fltStay = maxf(_fltStay, _fltUp + fltSeconds)
+		return
+	if _show_people({"what": strWhat, "who": arrWho, "at": vc2At, "matters": FLT_STORY, "left": fltSeconds}):
+		_fltStay = maxf(_fltStay, fltSeconds)
+	else:
+		film(strWhat, arrWho, vc2At, FLT_STORY, fltSeconds)
 
 
 ## The next view now (the player asked): it stays up twice as long.

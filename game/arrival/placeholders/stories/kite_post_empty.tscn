@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_862lq"]
+albedo_color = Color(0.5, 0.31, 0.17, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_r68qm"]
+material = SubResource("StandardMaterial3D_862lq")
+top_radius = 0.05
+bottom_radius = 0.06
+height = 2.1
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_levem"]
+albedo_color = Color(0.94, 0.93, 0.9, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_65loy"]
+material = SubResource("StandardMaterial3D_levem")
+size = Vector3(0.62, 0.15, 0.04)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4q11p"]
+material = SubResource("StandardMaterial3D_levem")
+size = Vector3(0.62, 0.15, 0.04)
+
+[node name="KitePostEmpty" type="Node3D" unique_id=1736020636]
+
+[node name="Post" type="MeshInstance3D" parent="." unique_id=2099267031]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+mesh = SubResource("CylinderMesh_r68qm")
+
+[node name="Arm" type="MeshInstance3D" parent="." unique_id=1949546003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.16, 1.62, -0.06)
+mesh = SubResource("BoxMesh_65loy")
+
+[node name="Arm2" type="MeshInstance3D" parent="." unique_id=1726311186]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.16, 1.86, -0.06)
+mesh = SubResource("BoxMesh_4q11p")

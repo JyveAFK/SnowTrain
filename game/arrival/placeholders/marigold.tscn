@@ -438,6 +438,82 @@ tracks/5/keys = {
 }
 
 [sub_resource type="Animation" id="Animation_ompx3"]
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:rotation_degrees")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6, 0.9, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 22, 7), Vector3(0, 0, 0), Vector3(0, -22, -7), Vector3(0, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Body:position")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6, 0.9, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0.09, 0), Vector3(0, 0, 0), Vector3(0, 0.09, 0), Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Body/ArmL:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6, 0.9, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(60, 0, -60), Vector3(20, 0, -110), Vector3(60, 0, -60), Vector3(20, 0, -20), Vector3(60, 0, -60)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Body/ArmR:rotation_degrees")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6, 0.9, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(60, 0, 60), Vector3(20, 0, 20), Vector3(60, 0, 60), Vector3(20, 0, 110), Vector3(60, 0, 60)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Body/LegL:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(24, 0, -8), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Body/LegR:rotation_degrees")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.6, 0.9, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(24, 0, 8), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_hco56"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -511,7 +587,83 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_hco56"]
+[sub_resource type="Animation" id="Animation_o12hi"]
+length = 1.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:rotation_degrees")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.8, 1.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 2), Vector3(0, 0, -2), Vector3(0, 0, 2)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Body:position")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Body/ArmL:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.8, 1.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(46, 0, -4), Vector3(56, 0, -12), Vector3(46, 0, -4)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Body/ArmR:rotation_degrees")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.8, 1.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(46, 0, 4), Vector3(56, 0, 12), Vector3(46, 0, 4)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Body/LegL:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Body/LegR:rotation_degrees")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_j0gs2"]
 length = 1.6
 loop_mode = 1
 tracks/0/type = "value"
@@ -587,7 +739,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_o12hi"]
+[sub_resource type="Animation" id="Animation_mcklf"]
 length = 3.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -663,7 +815,83 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_j0gs2"]
+[sub_resource type="Animation" id="Animation_f2op3"]
+length = 3.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:rotation_degrees")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.5, 3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(13, 0, 2), Vector3(16, 0, -2), Vector3(13, 0, 2)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Body:position")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Body/ArmL:rotation_degrees")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(-6, 0, -6)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Body/ArmR:rotation_degrees")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(-6, 0, 6)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Body/LegL:rotation_degrees")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Body/LegR:rotation_degrees")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_80cw6"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -737,7 +965,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0), Vector3(48, 0, 0), Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_mcklf"]
+[sub_resource type="Animation" id="Animation_gfygr"]
 loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -812,7 +1040,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_f2op3"]
+[sub_resource type="Animation" id="Animation_pvcxt"]
 length = 0.55
 loop_mode = 1
 tracks/0/type = "value"
@@ -888,7 +1116,7 @@ tracks/5/keys = {
 "values": [Vector3(-48, 0, 0), Vector3(48, 0, 0), Vector3(-48, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_80cw6"]
+[sub_resource type="Animation" id="Animation_a67j6"]
 length = 3.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -964,7 +1192,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_gfygr"]
+[sub_resource type="Animation" id="Animation_2ois7"]
 length = 0.5
 loop_mode = 1
 tracks/0/type = "value"
@@ -1040,7 +1268,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_pvcxt"]
+[sub_resource type="Animation" id="Animation_baaqs"]
 length = 4.0
 loop_mode = 1
 tracks/0/type = "value"
@@ -1116,7 +1344,7 @@ tracks/5/keys = {
 "values": [Vector3(84, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_a67j6"]
+[sub_resource type="Animation" id="Animation_6g8ti"]
 length = 2.4
 loop_mode = 1
 tracks/0/type = "value"
@@ -1192,7 +1420,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_2ois7"]
+[sub_resource type="Animation" id="Animation_0b3aj"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1266,7 +1494,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_baaqs"]
+[sub_resource type="Animation" id="Animation_yoig0"]
 length = 0.95
 loop_mode = 1
 tracks/0/type = "value"
@@ -1342,7 +1570,7 @@ tracks/5/keys = {
 "values": [Vector3(-28, 0, 0), Vector3(28, 0, 0), Vector3(-28, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_6g8ti"]
+[sub_resource type="Animation" id="Animation_1js6n"]
 length = 0.8
 loop_mode = 1
 tracks/0/type = "value"
@@ -1418,7 +1646,7 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="Animation" id="Animation_0b3aj"]
+[sub_resource type="Animation" id="Animation_j4q7k"]
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1492,103 +1720,106 @@ tracks/5/keys = {
 "values": [Vector3(0, 0, 0)]
 }
 
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_yoig0"]
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_wkmv6"]
 _data = {
 &"RESET": SubResource("Animation_2jl78"),
 &"carry": SubResource("Animation_1i5kn"),
 &"carry_walk": SubResource("Animation_tcqfy"),
 &"cheer": SubResource("Animation_e0ib8"),
-&"give": SubResource("Animation_ompx3"),
-&"hug": SubResource("Animation_hco56"),
-&"idle": SubResource("Animation_o12hi"),
-&"pick_up": SubResource("Animation_j0gs2"),
-&"play": SubResource("Animation_mcklf"),
-&"run": SubResource("Animation_f2op3"),
-&"sad": SubResource("Animation_80cw6"),
-&"shake_hands": SubResource("Animation_gfygr"),
-&"sit": SubResource("Animation_pvcxt"),
-&"talk": SubResource("Animation_a67j6"),
-&"throw": SubResource("Animation_2ois7"),
-&"walk": SubResource("Animation_baaqs"),
-&"wave": SubResource("Animation_6g8ti"),
-&"whistle": SubResource("Animation_0b3aj")
+&"dance": SubResource("Animation_ompx3"),
+&"give": SubResource("Animation_hco56"),
+&"hold_hands": SubResource("Animation_o12hi"),
+&"hug": SubResource("Animation_j0gs2"),
+&"idle": SubResource("Animation_mcklf"),
+&"look_up": SubResource("Animation_f2op3"),
+&"pick_up": SubResource("Animation_80cw6"),
+&"play": SubResource("Animation_gfygr"),
+&"run": SubResource("Animation_pvcxt"),
+&"sad": SubResource("Animation_a67j6"),
+&"shake_hands": SubResource("Animation_2ois7"),
+&"sit": SubResource("Animation_baaqs"),
+&"talk": SubResource("Animation_6g8ti"),
+&"throw": SubResource("Animation_0b3aj"),
+&"walk": SubResource("Animation_yoig0"),
+&"wave": SubResource("Animation_1js6n"),
+&"whistle": SubResource("Animation_j4q7k")
 }
 
-[node name="Marigold" type="Node3D" unique_id=1453753085]
+[node name="Marigold" type="Node3D" unique_id=352690407]
 
-[node name="Body" type="Node3D" parent="." unique_id=1382934998]
+[node name="Body" type="Node3D" parent="." unique_id=1042394774]
 
-[node name="Outfit" type="MeshInstance3D" parent="Body" unique_id=1921386244]
+[node name="Outfit" type="MeshInstance3D" parent="Body" unique_id=1969595037]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 0)
 mesh = SubResource("CapsuleMesh_wpx26")
 
-[node name="Head" type="MeshInstance3D" parent="Body" unique_id=2049399750]
+[node name="Head" type="MeshInstance3D" parent="Body" unique_id=447936274]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
 mesh = SubResource("SphereMesh_cdp8o")
 
-[node name="Eye" type="MeshInstance3D" parent="Body" unique_id=908893661]
+[node name="Eye" type="MeshInstance3D" parent="Body" unique_id=1357436896]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.06, 1.48, -0.155)
 mesh = SubResource("SphereMesh_4oqtn")
 
-[node name="Eye2" type="MeshInstance3D" parent="Body" unique_id=876646308]
+[node name="Eye2" type="MeshInstance3D" parent="Body" unique_id=169477984]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 1.48, -0.155)
 mesh = SubResource("SphereMesh_bfc4a")
 
-[node name="ArmL" type="Node3D" parent="Body" unique_id=1070217810]
+[node name="ArmL" type="Node3D" parent="Body" unique_id=1575633720]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, 1.18, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmL" unique_id=365393883]
+[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmL" unique_id=160044357]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_etd7y")
 
-[node name="Hand" type="MeshInstance3D" parent="Body/ArmL" unique_id=1851726182]
+[node name="Hand" type="MeshInstance3D" parent="Body/ArmL" unique_id=1248738455]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 mesh = SubResource("SphereMesh_kj668")
 
-[node name="LegL" type="Node3D" parent="Body" unique_id=633849721]
+[node name="LegL" type="Node3D" parent="Body" unique_id=1004879884]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.5, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="Body/LegL" unique_id=1873344185]
+[node name="Trouser" type="MeshInstance3D" parent="Body/LegL" unique_id=1504078412]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_ourf1")
 
-[node name="ArmR" type="Node3D" parent="Body" unique_id=1608841243]
+[node name="ArmR" type="Node3D" parent="Body" unique_id=678753189]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 1.18, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmR" unique_id=480661641]
+[node name="Sleeve" type="MeshInstance3D" parent="Body/ArmR" unique_id=103118081]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_3noh8")
 
-[node name="Hand" type="MeshInstance3D" parent="Body/ArmR" unique_id=645478082]
+[node name="Hand" type="MeshInstance3D" parent="Body/ArmR" unique_id=1687391479]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 mesh = SubResource("SphereMesh_2qvn0")
 
-[node name="LegR" type="Node3D" parent="Body" unique_id=1695404825]
+[node name="LegR" type="Node3D" parent="Body" unique_id=252754945]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.5, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="Body/LegR" unique_id=765156246]
+[node name="Trouser" type="MeshInstance3D" parent="Body/LegR" unique_id=1354795671]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("CylinderMesh_qaoxt")
 
-[node name="Skirt" type="MeshInstance3D" parent="Body" unique_id=1982540566]
+[node name="Skirt" type="MeshInstance3D" parent="Body" unique_id=236472566]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 mesh = SubResource("CylinderMesh_bwh05")
 
-[node name="Hair" type="MeshInstance3D" parent="Body" unique_id=226203147]
+[node name="Hair" type="MeshInstance3D" parent="Body" unique_id=1164262380]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.46, 0.05)
 mesh = SubResource("SphereMesh_ted82")
 
-[node name="Brim" type="MeshInstance3D" parent="Body" unique_id=2092480469]
+[node name="Brim" type="MeshInstance3D" parent="Body" unique_id=21751500]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, 0)
 mesh = SubResource("CylinderMesh_7mnqx")
 
-[node name="Crown" type="MeshInstance3D" parent="Body" unique_id=1545575172]
+[node name="Crown" type="MeshInstance3D" parent="Body" unique_id=1332517674]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 mesh = SubResource("CylinderMesh_frmgo")
 
-[node name="Flower" type="MeshInstance3D" parent="Body" unique_id=2146217667]
+[node name="Flower" type="MeshInstance3D" parent="Body" unique_id=1062095851]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 1.65, -0.13)
 mesh = SubResource("SphereMesh_u4jde")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1284451045]
-libraries/ = SubResource("AnimationLibrary_yoig0")
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1411849572]
+libraries/ = SubResource("AnimationLibrary_wkmv6")

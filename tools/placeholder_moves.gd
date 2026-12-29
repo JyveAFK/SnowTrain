@@ -82,6 +82,11 @@ static func moves(nodRoot: Node3D) -> void:
 	_add(libMoves, "shake_hands", 0.5, {"ArmR": [0.0, Vector3(62, 0, -6), 0.25, Vector3(84, 0, -6), 0.5, Vector3(62, 0, -6)], "Body": [0.0, Vector3(-4, 0, 0)]})
 	_add(libMoves, "play", 1.0, {"ArmL": [0.0, Vector3(58, 0, 4), 0.25, Vector3(74, 0, -14), 0.5, Vector3(58, 0, 4), 0.75, Vector3(74, 0, -14), 1.0, Vector3(58, 0, 4)], "ArmR": [0.0, Vector3(74, 0, 14), 0.25, Vector3(58, 0, -4), 0.5, Vector3(74, 0, 14), 0.75, Vector3(58, 0, -4), 1.0, Vector3(74, 0, 14)], "Body": [0.0, Vector3(0, 0, 4), 0.5, Vector3(0, 0, -4), 1.0, Vector3(0, 0, 4)], "Body:position": [0.0, Vector3.ZERO, 0.25, Vector3(0, 0.03, 0), 0.5, Vector3.ZERO, 0.75, Vector3(0, 0.03, 0), 1.0, Vector3.ZERO]})
 	_add(libMoves, "sad", 3.0, {"ArmL": [0.0, Vector3(14, 0, 2)], "ArmR": [0.0, Vector3(14, 0, -2)], "Body": [0.0, Vector3(-13, 0, 2), 1.5, Vector3(-15, 0, -2), 3.0, Vector3(-13, 0, 2)]})
+	_add(libMoves, "hold_hands", 1.6, {"ArmL": [0.0, Vector3(46, 0, -4), 0.8, Vector3(56, 0, -12), 1.6, Vector3(46, 0, -4)], "ArmR": [0.0, Vector3(46, 0, 4), 0.8, Vector3(56, 0, 12), 1.6, Vector3(46, 0, 4)], "Body": [0.0, Vector3(0, 0, 2), 0.8, Vector3(0, 0, -2), 1.6, Vector3(0, 0, 2)]})
+	_add(libMoves, "dance", 1.2, {"ArmL": [0.0, Vector3(60, 0, -60), 0.3, Vector3(20, 0, -110), 0.6, Vector3(60, 0, -60), 0.9, Vector3(20, 0, -20), 1.2, Vector3(60, 0, -60)], "ArmR": [0.0, Vector3(60, 0, 60), 0.3, Vector3(20, 0, 20), 0.6, Vector3(60, 0, 60), 0.9, Vector3(20, 0, 110), 1.2, Vector3(60, 0, 60)],
+		"LegL": [0.0, Vector3.ZERO, 0.3, Vector3(24, 0, -8), 0.6, Vector3.ZERO, 1.2, Vector3.ZERO], "LegR": [0.0, Vector3.ZERO, 0.6, Vector3.ZERO, 0.9, Vector3(24, 0, 8), 1.2, Vector3.ZERO],
+		"Body": [0.0, Vector3.ZERO, 0.3, Vector3(0, 22, 7), 0.6, Vector3.ZERO, 0.9, Vector3(0, -22, -7), 1.2, Vector3.ZERO], "Body:position": [0.0, Vector3.ZERO, 0.3, Vector3(0, 0.09, 0), 0.6, Vector3.ZERO, 0.9, Vector3(0, 0.09, 0), 1.2, Vector3.ZERO]})
+	_add(libMoves, "look_up", 3.0, {"ArmL": [0.0, Vector3(-6, 0, -6)], "ArmR": [0.0, Vector3(-6, 0, 6)], "Body": [0.0, Vector3(13, 0, 2), 1.5, Vector3(16, 0, -2), 3.0, Vector3(13, 0, 2)]})
 	aplMoves.add_animation_library("", libMoves)
 
 

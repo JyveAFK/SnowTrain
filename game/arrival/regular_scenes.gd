@@ -3,7 +3,8 @@ extends RefCounted
 ## Acts out the regulars' stories (Regulars has the chapters and who is who) during an arrival scene, without
 ## words: movement, the PersonMoves animations and the bubbles of game/arrival/icons/.
 ##
-## - What happens on the platform (Regulars.dicHere): begin() calls the function for its scene.
+## - What happens on the platform (Regulars.dicHere): begin() calls the function for its scene, or has a StoryPlayer
+##   act it out when it's one of the SlowStories.
 ## - Their parcels: bring() puts whoever sends it by the van, hand_in() gives it to the porter,
 ##   receive() is what the one it's for does with it (dog_home() for the dog).
 ## - Themselves as passengers: set_off() before they queue, after_reunion() after the hug.
@@ -24,6 +25,8 @@ const FLT_BESIDE := 0.8 # m between two people who hand each other something.
 ## The regulars' scenes at this stop, for the log and the checks; and those that got to their end.
 var arrOn: Array[String] = []
 var arrDone: Array[String] = []
+## What acts out the slow story at this stop, if there is one.
+var objPlayer: StoryPlayer
 
 var _nodStage: ArrivalScene
 var _nodStation: Station
@@ -55,9 +58,27 @@ static func carried_size(dicItem: Dictionary) -> float:
 func begin(fltMiddle: float) -> void:
 	var strScene := str(_objRegulars.dicHere.get("scene", ""))
 	var bolRoom := false
+	if (_objRegulars.dicHere.get("chapter", {}) as Dictionary).has("beats"):
+		objPlayer = StoryPlayer.new()
+		objPlayer.setup(_nodStage, _nodStation, _nodCast, _objCrowd, _rngPick)
+		bolRoom = objPlayer.play(_objRegulars.dicHere.chapter, fltMiddle, _over.bind(strScene))
+		strScene = strScene if bolRoom else "%s: %s" % [_objRegulars.dicHere.story, strScene]
+	else:
+		bolRoom = _begin_first(strScene, fltMiddle)
+	if strScene == "":
+		return
+	if bolRoom:
+		arrOn.append(strScene)
+		_nodStage.add_busy(1)
+	else:
+		print("[RegularScenes] no room for \"%s\" here" % strScene)
+		_objRegulars.dicHere = {} # The next stop, then.
+
+
+## One of the first stories' scenes; true when there was room for it.
+func _begin_first(strScene: String, fltMiddle: float) -> bool:
+	var bolRoom := false
 	match strScene:
-		"":
-			return
 		"lost dog":
 			bolRoom = _lost_dog(fltMiddle)
 		"fetch":
@@ -76,12 +97,7 @@ func begin(fltMiddle: float) -> void:
 			bolRoom = _together(fltMiddle)
 		"reunion":
 			bolRoom = _reunion_here(fltMiddle)
-	if bolRoom:
-		arrOn.append(strScene)
-		_nodStage.add_busy(1)
-	else:
-		print("[RegularScenes] no room for \"%s\" here" % strScene)
-		_objRegulars.dicHere = {} # The next stop, then.
+	return bolRoom
 
 
 ## The scene on the platform got to its end.
@@ -341,6 +357,11 @@ func _together(fltMiddle: float) -> bool:
 		return false
 	var objBarnaby := arrTwo[0]
 	var objMarigold := arrTwo[1]
+	if GameSettings.enmSeason == Seasons.Season.SPRING: # (Showers: they share an umbrella.)
+		var nodUmbrella := ModelOverride.instantiate("story/umbrella")
+		if nodUmbrella != null:
+			objBarnaby.add_child(nodUmbrella)
+			objBarnaby.fltTall += 0.6
 	objBarnaby.wait(4.0).then(func() -> void: _film("together", arrTwo, 9.0))
 	_say(objBarnaby, "flower", 2.2)
 	objBarnaby.wait(2.2).then(func() -> void: objBarnaby.show_icon("heart", 2.8)).hug(2.8).then(func() -> void: _over("together"))
@@ -356,7 +377,7 @@ func _together(fltMiddle: float) -> bool:
 func _reunion_here(fltMiddle: float) -> bool:
 	var strStory := str(_objRegulars.dicHere.story)
 	var dicChapter := {}
-	for dicTry: Dictionary in Regulars.DIC_STORIES[strStory].chapters:
+	for dicTry: Dictionary in Regulars.dicStories[strStory].chapters:
 		if str(dicTry.scene) == "reunion":
 			dicChapter = dicTry
 	var vc2Meet := _objCrowd.clear_spot(Vector2(_objLittle.off_the_house(fltMiddle), 4.0), 0.8)
