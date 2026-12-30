@@ -6,11 +6,17 @@ extends Node
 ## meanwhile (WebShaders). Everything at once would be seconds in which no button works, so this holds
 ## back whatever has a material not drawn before, and lets one such new look in each frame; the
 ## buttons get their turn in between. Things that look like something already in view come in straight away.
+## At night a lamp too faint to see also shines on the ground ahead, beyond the headlamp's beam: ground and trees
+## lit by a lamp alone have shaders of their own, first needed when the carriage windows light them on the ride.
 ## The nodes themselves stay as they are but for `layers`, which is put back, so scripts don't notice.
 ##
 ## Drop it in: nothing to add; the LoadingScreen makes one, waits until is_done(), and frees it, which lets in
 ## all that is left.
 
+const FLT_LAMP_AHEAD := 250.0 # m from the camera, further than the headlamp shines.
+const FLT_LAMP_RANGE := 150.0 # m
+
+var _lgtLamp: OmniLight3D # The faint lamp, at night.
 var _dicHeld: Dictionary[int, int] = {} # What is held back (instance ids: it may be freed meanwhile) -> its own layers.
 var _dicSeen: Dictionary[String, bool] = {} # The looks let in so far.
 
@@ -37,6 +43,7 @@ func is_done() -> bool:
 
 
 func _process(_fltDelta: float) -> void:
+	_shine_ahead()
 	var bolNew := false
 	for intOne: int in _dicHeld.keys():
 		var nodOne := instance_from_id(intOne) as GeometryInstance3D
@@ -52,6 +59,22 @@ func _process(_fltDelta: float) -> void:
 			bolNew = true
 			_dicSeen[strLook] = true
 		_let_in(nodOne)
+
+
+## Keeps the faint lamp in front of the camera while the lamps are on.
+func _shine_ahead() -> void:
+	var camNow := get_viewport().get_camera_3d()
+	if camNow == null or GameSettings.fltNightLights <= 0.0:
+		return
+	if _lgtLamp == null:
+		_lgtLamp = OmniLight3D.new()
+		_lgtLamp.light_energy = 0.0001
+		_lgtLamp.light_specular = 0.0
+		_lgtLamp.omni_range = FLT_LAMP_RANGE
+		add_child(_lgtLamp) # (Goes when this does.)
+	var vc3Ahead := -camNow.global_basis.z
+	vc3Ahead.y = 0.0
+	_lgtLamp.global_position = camNow.global_position + vc3Ahead.normalized() * FLT_LAMP_AHEAD
 
 
 func _exit_tree() -> void:

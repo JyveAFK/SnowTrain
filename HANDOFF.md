@@ -894,6 +894,10 @@ The owner's web build (Firefox, GTX 980, Direct3D 11) stood still for about 80 s
 - The owner's first log after it (30 Dec): loaded in 56.7 s instead of 102.7 s. Of 36.9 s of shaders, 24.4 s were
   the two that move the smoke's `GPUParticles3D` (under 1 s each in the test above). `EngineSmoke` now uses a
   `CPUParticles3D` in web builds; the desktop smoke is as it was. **Avoid new `GPUParticles3D` in the game** for that reason.
+- Never give a moving `CPUParticles3D` a sorted `draw_order` (Godot 4.8): on each move it mixes up the puffs' places and colours,
+  so they flicker. The web smoke did until it went back to the plain order.
+- At night `GradualView` also shines a faint lamp ahead: ground and trees lit by a lamp but not the headlamp's beam have
+  shaders of their own, which used to come a minute into the ride.
 - After a Godot update, or with a LightmapGI or AreaLight3D in the game: read the top of `web_shaders.gd`.
 
 Also: less than 1 m too far past a platform is a good stop (`RailStation.overhang()`); "Peeep!" and the bubbles
