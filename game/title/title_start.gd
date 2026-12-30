@@ -15,7 +15,7 @@ const STR_RIDE := "res://game/main.tscn"
 
 func _ready() -> void:
 	WebShaders.start()
-	go(get_tree())
+	go.call_deferred(get_tree()) # (Not now: the tree is still adding this scene.)
 
 
 ## The title screen, over the journey played last (or the other one, if that is the only one left).
