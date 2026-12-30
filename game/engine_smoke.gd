@@ -13,6 +13,17 @@ extends GPUParticles3D
 ## (game/loco.tscn has one, "Smoke"). It finds the Train above it by itself; with no Train
 ## (the title screen) it puffs as if working at `fltWorkWithoutTrain`. Everything it needs
 ## (process and draw materials) is made in code unless you set your own.
+##
+## In a web build a CPUParticles3D child ("Puffs") makes the same puffs instead: the graphics card's way needs
+## two shaders that took 12 s each to prepare in Firefox on Windows, with the page standing still. It has no
+## turbulence, which also holds the puffs back, so they are slowed another way there (FLT_HOLD).
+
+## Let the processor move the puffs (web builds). Set it before the smoke is ready.
+static var bolOnProcessor: bool = OS.has_feature("web")
+## How hard its puffs are slowed as they set out, for each m/s they left with (1/s), easing off to nothing
+## over FLT_HOLD_LIFE of their life: about as high and as far as the others get.
+const FLT_HOLD := 0.85
+const FLT_HOLD_LIFE := 0.3
 
 @export_group("Look")
 ## Most puffs alive at once.
@@ -53,6 +64,8 @@ extends GPUParticles3D
 
 var _nodTrain: Train
 var _matProcess: ParticleProcessMaterial
+var _nodPuffs: CPUParticles3D # The puffs when bolOnProcessor; this node then draws nothing.
+var _fltOwed := 0.0 # For it: the share of a puff due (it has no amount_ratio).
 var _fltPhase := 0.0 # Chuff beat, in chuffs.
 var _grdFade: Gradient # The puffs' fade over their life (made here), squeezed when the camera is behind.
 var _fltBehind := 0.0 # 0: camera not behind the train, 1: right behind it (eased).
@@ -75,6 +88,8 @@ func _ready() -> void:
 	_matProcess = process_material as ParticleProcessMaterial
 	if draw_pass_1 == null:
 		draw_pass_1 = _make_puff_mesh()
+	if bolOnProcessor:
+		_make_puffs()
 	var nodUp := get_parent()
 	while nodUp != null and not (nodUp is Train):
 		nodUp = nodUp.get_parent()
@@ -83,8 +98,10 @@ func _ready() -> void:
 
 func _process(fltDelta: float) -> void:
 	var fltAmount: float = GameSettings.ARR_SMOKE_AMOUNT[GameSettings.intSmoke]
-	emitting = fltAmount > 0.0
-	if not emitting or _matProcess == null:
+	emitting = fltAmount > 0.0 and _nodPuffs == null
+	if fltAmount <= 0.0 or _matProcess == null:
+		if _nodPuffs != null:
+			_nodPuffs.emitting = false
 		return
 	var fltWork := fltWorkWithoutTrain
 	var fltSpeed := fltSpeedWithoutTrain
@@ -99,12 +116,48 @@ func _process(fltDelta: float) -> void:
 	var fltBeat := fltWork * clampf(1.0 - fltChuffRate / fltBlurChuffs, 0.0, 1.0) * clampf(fltChuffRate * 2.0, 0.0, 1.0)
 	var fltRate := lerpf(fltIdleAmount, 1.0, fltWork)
 	fltRate *= lerpf(1.0, 0.1 + 1.8 * fltPulse, fltBeat)
-	amount_ratio = clampf(fltRate * fltAmount, 0.0, 1.0)
+	var fltShare := clampf(fltRate * fltAmount, 0.0, 1.0)
 	var fltOut := lerpf(fltIdleSpeed, fltWorkingSpeed, fltWork) * (1.0 + fltPulse * fltBeat * 0.8)
-	_matProcess.initial_velocity_min = fltOut * 0.8
-	_matProcess.initial_velocity_max = fltOut * 1.2
-	_matProcess.color = colIdle.lerp(colWorking, fltWork)
+	var colNow := colIdle.lerp(colWorking, fltWork)
+	if _nodPuffs == null:
+		amount_ratio = fltShare
+		_matProcess.initial_velocity_min = fltOut * 0.8
+		_matProcess.initial_velocity_max = fltOut * 1.2
+		_matProcess.color = colNow
+	else:
+		# Puffs due in this frame come out or not: over a few frames that makes the share.
+		_fltOwed += fltShare
+		_nodPuffs.emitting = _fltOwed >= 1.0
+		if _nodPuffs.emitting:
+			_fltOwed -= 1.0
+		_nodPuffs.initial_velocity_min = fltOut * 0.8
+		_nodPuffs.initial_velocity_max = fltOut * 1.2
+		_nodPuffs.damping_min = fltOut * FLT_HOLD * 0.8
+		_nodPuffs.damping_max = fltOut * FLT_HOLD * 1.1
+		_nodPuffs.color = colNow
 	_fade_behind(fltDelta)
+
+
+## The same puffs, moved by the processor. This node lets go of its own, so their shaders are never made.
+func _make_puffs() -> void:
+	draw_order = GPUParticles3D.DRAW_ORDER_INDEX # (The other kind numbers these differently.)
+	_nodPuffs = CPUParticles3D.new()
+	_nodPuffs.name = "Puffs"
+	_nodPuffs.convert_from_particles(self)
+	_nodPuffs.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	_nodPuffs.preprocess = 0.0 # (It would let out every puff, whatever the share.)
+	_nodPuffs.gravity = Vector3(0.0, 0.12, 0.0) + vc3Breeze * 0.2 # (Nothing holds these back later on.)
+	_nodPuffs.spread = 14.0
+	var crvHold := Curve.new()
+	crvHold.add_point(Vector2(0.0, 1.0), 0.0, -1.0 / FLT_HOLD_LIFE)
+	crvHold.add_point(Vector2(FLT_HOLD_LIFE, 0.0), -1.0 / FLT_HOLD_LIFE, 0.0)
+	crvHold.add_point(Vector2(1.0, 0.0))
+	_nodPuffs.damping_curve = crvHold
+	_nodPuffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	emitting = false
+	process_material = null
+	draw_pass_1 = null
+	add_child(_nodPuffs)
 
 
 ## Squeezes the puffs' fade into a shorter life while the camera is behind the train, so
