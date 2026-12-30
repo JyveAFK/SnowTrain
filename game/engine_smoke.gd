@@ -144,7 +144,9 @@ func _make_puffs() -> void:
 	_nodPuffs = CPUParticles3D.new()
 	_nodPuffs.name = "Puffs"
 	_nodPuffs.convert_from_particles(self)
-	_nodPuffs.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	# Never sorted by depth: on a moving train Godot 4.8 then gives puffs each other's colours and fades, and they
+	# flicker and fade as the view turns.
+	_nodPuffs.draw_order = CPUParticles3D.DRAW_ORDER_INDEX
 	_nodPuffs.preprocess = 0.0 # (It would let out every puff, whatever the share.)
 	_nodPuffs.gravity = Vector3(0.0, 0.12, 0.0) + vc3Breeze * 0.2 # (Nothing holds these back later on.)
 	_nodPuffs.spread = 14.0
