@@ -890,7 +890,10 @@ The owner's web build (Firefox, GTX 980, Direct3D 11) stood still for about 80 s
   after the menu is up is about 2 s (the ground, whose shader takes 0.5 to 1.2 s for each version).
 - The console says which shaders took over 0.25 s, and the total when loading is done.
 - Tested as a real web export in Chromium with a software renderer: no draw used an emptied shader, Continue and New
-  journey work while it loads. **Not tried: Firefox, a real graphics card.**
+  journey work while it loads.
+- The owner's first log after it (30 Dec): loaded in 56.7 s instead of 102.7 s. Of 36.9 s of shaders, 24.4 s were
+  the two that move the smoke's `GPUParticles3D` (under 1 s each in the test above). `EngineSmoke` now uses a
+  `CPUParticles3D` in web builds; the desktop smoke is as it was. **Avoid new `GPUParticles3D` in the game** for that reason.
 - After a Godot update, or with a LightmapGI or AreaLight3D in the game: read the top of `web_shaders.gd`.
 
 Also: less than 1 m too far past a platform is a good stop (`RailStation.overhang()`); "Peeep!" and the bubbles
