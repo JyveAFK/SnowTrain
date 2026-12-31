@@ -121,6 +121,26 @@ The levers do nothing while it plays. Options > "Station arrival scenes" turns i
 comes back, and the card only comes up once the journey can be completed). The people are ModelOverride ids `station/passenger` (and `station/passenger_1` to `_8`), `people/porter` and
 `people/guard` (placeholders by `tools/build_people.gd`).
 
+**Special days:** on some days someone else blows the whistle, by the date on your computer (not the journey's season):
+
+| Who | When | Says | ModelOverride id |
+| --- | --- | --- | --- |
+| Santa | 1 December to 6 January, but for New Year | Ho ho ho! | `people/guard_santa` |
+| New Year: a party hat, a blower, fireworks over the station | 31 December and 1 January | Toooot! | `people/guard_new_year` |
+| Cupid, with hearts all over the platform | 14 February | Peeep! | `people/guard_cupid` |
+| A leprechaun | 17 March | Peeep! | `people/guard_leprechaun` |
+| A dog in the conductor's cap | 1 April | Woof! | `people/guard_april_fool` |
+| A giant rabbit | Good Friday to Easter Monday | Peeep! | `people/guard_rabbit` |
+| A pirate with a parrot | 19 September | Arrr! | `people/guard_pirate` |
+| A ghost | 24 to 31 October | Wooooo! | `people/guard_ghost` |
+| A giant turkey | Thanksgiving in the USA (the fourth Thursday of November) | Gobble gobble! | `people/guard_turkey` |
+
+To see one on any other day pick them in Options > Conductor: they are there from the next station on, until the game is
+started again. The table and the dates are in `game/arrival/special_guards.gd`; the placeholders are made by
+`tools/build_special_guards.gd`, and your own models need no animations (`idle` and `whistle` are seen most).
+
+![The conductors of special days](docs/special_guards.jpg)
+
 **Little scenes:** at most stops two or three small wordless stories go on besides, told with movement and small
 pictures over people's heads: a child runs to whoever they're meeting, someone has a present behind their back, a
 latecomer dashes for the train, friends say goodbye, a forgotten case is brought back, a child comes to see what was in

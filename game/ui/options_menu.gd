@@ -2,7 +2,7 @@ class_name OptionsMenu
 extends PanelContainer
 ## The options card: sound (master and music volume, the music's instrument), engine smoke, weather (falling snow, rain, leaves and
 ## blossom), chase camera distance, detail, the on-screen read-out, the key hints,
-## arrival scenes and fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
+## arrival scenes, the conductor (to try the ones of special days, SpecialGuards; not saved) and fullscreen. Every change is applied and saved at once (GameSettings, user://settings.cfg);
 ## in the ride (Esc) sound, smoke, weather, camera, read-out and fullscreen change at once, detail from the
 ## next ride. Follows SolarPunk Glider's options card.
 ##
@@ -75,6 +75,9 @@ func _ready() -> void:
 		GameSettings.bolArrivalScene = bolOn
 		_changed())
 	vbxOuter.add_child(chkArrival)
+	var optGuard := Ui.options(SpecialGuards.option_names(), SpecialGuards.get_option(), SpecialGuards.pick_option)
+	optGuard.tooltip_text = "Who blows the whistle, from the next station on. Special days bring someone else;\npick one to see them today. It goes by the date again when the game is started again."
+	vbxOuter.add_child(Ui.row("Conductor", optGuard))
 	if not OS.has_feature("web"):
 		var chkFullscreen := CheckBox.new()
 		chkFullscreen.text = "Fullscreen"
@@ -83,7 +86,7 @@ func _ready() -> void:
 			GameSettings.bolFullscreen = bolOn
 			_changed())
 		vbxOuter.add_child(chkFullscreen)
-	vbxOuter.add_child(Ui.text("Detail sets how far the mountains are drawn in fine detail,\nfrom the next ride. Everything else changes at once.", 15))
+	vbxOuter.add_child(Ui.text("Detail sets how far the mountains are drawn in fine detail,\nfrom the next ride, Conductor who is at the next station.\nEverything else changes at once.", 15))
 
 	var btnBack := Ui.button("Back", func() -> void: closed.emit(), 50.0)
 	vbxOuter.add_child(btnBack)

@@ -37,7 +37,8 @@ extends Node
 ##
 ## People and props are ModelOverride ids, so your own models are used where you have them:
 ## station/passenger and station/passenger_1 to _8 (passengers, greeters and the people parcels
-## are for; PassengerLook picks the model, height and coat), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard. Their
+## are for; PassengerLook picks the model, height and coat), station/parcel (and the season's cargo/*, SeasonProps), people/porter and people/guard (on
+## special days someone else instead, people/guard_*: SpecialGuards, with GuardExtras round them). Their
 ## own animations are played (PersonMoves has the names).
 ##
 ## Drop it in: a Node in the main scene with this script; point it at the Journey, Train,
@@ -51,7 +52,6 @@ signal journey_completed
 
 const FLT_KEYS_AFTER := 0.6 # s before Space or Enter carry on (Space is the brake too).
 const STR_PORTER := "people/porter"
-const STR_GUARD := "people/guard"
 const INT_ARMFUL := 3 # Parcels the porter carries at once.
 const STR_OPEN_DOOR := "train/open_door"
 const FLT_VAN_BESIDE := 2.8 # m from the last door to where the parcels go in, without a VanDoor marker.
@@ -126,6 +126,8 @@ var _bolAllHere := false
 var _arrSteps: Array[Dictionary] = []
 var _arrGettingOn: Array[Dictionary] = [] # {"step", "who"}: those waiting who haven't set off for the doors yet.
 var _objGuard: Walker
+var _strGuard := "" # Who that is today (SpecialGuards; "": the usual one).
+var _nodExtras: GuardExtras # What goes on round them, on some days.
 var _objPorter: Walker
 var _dicMeeting := {} # Pair key -> people arrived at the meeting point.
 var _objCrowd: PlatformCrowd
@@ -204,6 +206,7 @@ func _open(objStation: RailStation) -> void:
 
 func _start(objStation: RailStation, nodStation: Station) -> void:
 	_clear_stayed()
+	_clear_extras()
 	_open(objStation)
 	_nodStation = nodStation
 	nodStation.build_pieces(INF) # Everything up now, waiting people included.
@@ -502,16 +505,24 @@ func _watch_stayed() -> void:
 		return
 	if not is_instance_valid(_nodStayed):
 		_clear_stayed()
+		_clear_extras()
 		return
 	var vc3Away := nodTrain.arrCars[0].global_position - _nodStayed.global_position
 	if Vector2(vc3Away.x, vc3Away.z).length() > FLT_FAR: # (The station node itself is at height 0.)
 		_clear_stayed()
+		_clear_extras()
 
 
 func _clear_stayed() -> void:
 	if _nodStayed != null and is_instance_valid(_nodStayed):
 		_nodStayed.queue_free()
 	_nodStayed = null
+
+
+func _clear_extras() -> void:
+	if _nodExtras != null and is_instance_valid(_nodExtras):
+		_nodExtras.queue_free()
+	_nodExtras = null
 
 
 ## True while the guard blows the whistle, until the train is gone or the card comes up.
@@ -659,10 +670,17 @@ func room_near(vc3Near: Vector3, fltRadius: float = 0.35) -> Vector3:
 	return _objCrowd.to_point(_objCrowd.clear_spot(_objCrowd.to_place(vc3Near), fltRadius))
 
 
-## The guard, near the edge just past the van, out of everyone's way, ready with the whistle.
+## The guard (or who stands in today), near the edge just past the van, out of everyone's way, ready with the whistle.
 func _cast_guard() -> void:
-	_objGuard = _walker(STR_GUARD, room_near(_vc3Van + _out_at(_vc3Van) * 0.5 - _ahead() * 2.0))
+	_strGuard = SpecialGuards.today()
+	var dicGuard := SpecialGuards.about(_strGuard)
+	_objGuard = _walker(str(dicGuard.model), room_near(_vc3Van + _out_at(_vc3Van) * 0.5 - _ahead() * 2.0))
+	_objGuard.fltTall = float(dicGuard.tall)
 	_objGuard.bolStays = true
+	if dicGuard.has("extra"):
+		_nodExtras = GuardExtras.new()
+		_nodExtras.setup(str(dicGuard.extra), _objCrowd)
+		_nodStation.add_child(_nodExtras)
 
 
 ## Someone getting off: steps out of a door once it's free, then walks off to the station house, or (if
@@ -1089,8 +1107,10 @@ func _blow_whistle() -> void:
 	if _objGuard == null or not is_instance_valid(_objGuard):
 		return
 	_objGuard.act("whistle", fltWhistleTime)
+	if _nodExtras != null and is_instance_valid(_nodExtras):
+		_nodExtras.be_lively(fltWhistleTime / fltPace)
 	var lblWhistle := Label3D.new()
-	lblWhistle.text = "Peeep!" # (No ♪: a browser has no font for it.)
+	lblWhistle.text = str(SpecialGuards.about(_strGuard).says) # (No ♪: a browser has no font for it.)
 	lblWhistle.font_size = 48
 	lblWhistle.pixel_size = 0.005
 	lblWhistle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1098,7 +1118,7 @@ func _blow_whistle() -> void:
 	lblWhistle.outline_render_priority = 1 # Both after the glow of lit carriage windows, or it shines through them.
 	lblWhistle.render_priority = 2
 	lblWhistle.modulate = Color(1.0, 0.95, 0.7)
-	lblWhistle.position = Vector3(0.0, 2.3, 0.0)
+	lblWhistle.position = Vector3(0.0, _objGuard.fltTall + 0.55, 0.0)
 	_objGuard.add_child(lblWhistle)
 	var twnGone := lblWhistle.create_tween() # (The guard stays on the platform when the train goes.)
 	twnGone.tween_interval(fltWhistleTime / fltPace)

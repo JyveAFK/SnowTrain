@@ -903,6 +903,19 @@ The owner's web build (Firefox, GTX 980, Direct3D 11) stood still for about 80 s
 Also: less than 1 m too far past a platform is a good stop (`RailStation.overhang()`); "Peeep!" and the bubbles
 over people are drawn after the glow of lit windows; "♪" is gone (no font for it in a browser).
 
+## Done (conductors of special days, 31 Dec 2026)
+
+- `SpecialGuards.today()` is asked at each stop, so one comes or goes at midnight. Owner's decisions: the real date,
+  not the journey's season; nine of them, no birthday (that date isn't to be collected).
+- Where two fall together the single day wins: on 1 April 2029, Easter Sunday, it is the dog, with the rabbit on the
+  days round it.
+- Options > Conductor (`SpecialGuards.strTry`) isn't saved, so nobody is left with a pirate for good.
+- `GuardExtras` draws the fireworks and hearts as `Sprite3D` pictures like the icons, not particles (see above). The
+  fireworks burst in the part of the sky the camera sees, and go on until the train is 250 m away.
+- They whistle with the left arm down, unlike the guard: it hid their faces from the first view.
+
+Checks: `special_guards_check`, `arrival_check`.
+
 ## Notes
 
 - `moisture()` is kept at 0.45 or more on purpose: NoiseTerrain skips tree squares where it
