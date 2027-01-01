@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_56poo"]
+
+[resource]
+script = ExtResource("1_56poo")
+strName = "Pad Starlight"
+fltGain = 0.11
+fltSaw = 0.35
+fltPulse = 0.2
+fltSine = 0.7
+intUnison = 4
+fltDetune = 16.0
+fltFmRatio = 2.0
+fltFmDepth = 0.9
+fltFmDecay = 3.0
+fltCutoffHz = 4200.0
+fltAttack = 0.3
+fltRelease = 1.2
+fltSeconds = 3.8
+bolLoop = true

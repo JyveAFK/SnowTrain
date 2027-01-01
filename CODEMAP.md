@@ -51,7 +51,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `title/`: `title_start.gd` (`TitleStart`: which title screen, from anywhere: `go()`, `new_journey()`), `title_camera.gd` (`TitleCamera`: the view of the train behind the menu in the main scene), `title_scene.gd` (the title for a new journey: the place picked, with its own small ground, trees and track). The title over the ride: `SnowTrainMain._open_title()`.
 - `ui/`: `title_menu.gd` (also the pause menu), `new_journey_menu.gd` (`NewJourneyMenu`: ride, mountains, place, season), `options_menu.gd`, `about_menu.gd` (credits from `credits.txt`, then Godot's licences from the engine), `score_card.gd`, `loading_screen.gd`, `gradual_view.gd` (`GradualView`: web only, lets the 3D scene in a few new looks at a time behind the loading screen), `journey_panel.gd` (bottom card, slim between stations), `train_dials.gd` (drawn over the cab levers), `route_map_card.gd`, `hud_buttons.gd`, `key_hints.gd` (which key hints have been used and hidden, `user://key_hints.cfg`), `ui.gd` (shared look). `hud.gd`: the small read-out (fly keys; frame rate if the option is on) and snow line keys.
 - `cab/`: `throttle_control.gd`, `reverser_control.gd` (on `cab_control.gd`); `points_control.gd` (on `cab_popup.gd`, stacked above the reverser by `cab_popup_rack.gd`); `cab_model_view.gd` shows the 3D lever.
-- `music/ride_music.gd` (`RideMusic`): synthesised music, no audio files.
+- `music/`: `ride_music.gd` (`RideMusic`): what plays when (the ride, each station's own tune), the guard's whistle and the bell; `tune_maker.gd` (`TuneMaker`): makes the start of the next tune ahead of time; `lead_marimba.tres`: an instrument for the options. The music itself comes from `addons/noise_tunes/`.
 
 ## `game/season/`: seasons and weather
 
@@ -76,6 +76,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 - `shaders/carriage_windows.gdshader`: the lit carriage windows and the people in them.
 - `shaders/snow_terrain.gdshader`: the ground. Its thaw pattern mirrors `SnowMountainSettings.thaw()`; change both together. `tunnel_cutout.gdshaderinc`: the tunnel mouths.
 - `addons/noise_terrain/`: streamed terrain, trees and clouds. `addons/model_override/`: swaps placeholders for your own models by id. Both are copied from JyveAFK/NoisyTerrain and JyveAFK/ModelOverride, so fix things there. The terrain is unchanged but for the impostor fix of NoisyTerrain's PR 51 (see HANDOFF.md), which the next full copy brings by itself.
+- `addons/noise_tunes/`: makes and plays the music. Copied unchanged from JyveAFK/NoiseTunes, so fix things there; the styles used here are in `styles/train/`.
 - `model_placeholders.cfg`: ids of models made from code. The placeholder scenes are built by `tools/build_*.gd`, whose headers give the size, origin and markers a replacement model needs; re-running one overwrites its scenes.
 - **Exports:** `addons/model_override/export_files.gd` puts `model_placeholders.cfg` into every exported game (web too); without it everything made with `ModelOverride.instantiate()` is missing there.
 - `credits.txt`: what the About screen says about us and anything from someone else; `addons/credits_export/plugin.gd` puts it into every export.
@@ -110,6 +111,7 @@ Not here: how to play and every scene node ([README.md](README.md)), and design 
 | Replay: what is worth playing again, how long, recording and playing | `scene_replay.gd` | `regulars_check`, `arrival_check` |
 | People bumping into things on the platform | `platform_crowd.gd`, `platform_door.gd`, `Station.get_things()` | `arrival_check` |
 | Completing a journey: the card, the confirm, the way to the upgrades | `station_panel.gd`, `arrival_scene.gd`, `SnowTrainMain._complete_journey()` | `career_check -- --part=station` |
+| Music: when it changes, how it follows the train, the whistle | `ride_music.gd`, `SnowTrainMain._feed_music()` and `_on_whistle()` | `music_check` |
 | Cameras | `chase_camera.gd` | `camera_check` |
 | A new HUD lever that appears when needed | extend `CabPopup`, put it under `HUD/Popups` | `junction_check` |
 | A new option, mountain type or time of day | `game_settings.gd`, `options_menu.gd` | `title_check` |

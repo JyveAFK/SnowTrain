@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_f2qig"]
+
+[resource]
+script = ExtResource("1_f2qig")
+strName = "Lead Sync"
+fltGain = 0.24
+fltPulse = 0.5
+intUnison = 3
+fltDetune = 22.0
+fltPulseWidth = 0.2
+fltCutoffHz = 3400.0
+fltResonance = 0.5
+fltFilterEnv = 1.8
+fltFilterDecay = 0.7
+fltFilterSustain = 0.45
+fltDrive = 3.0
+fltAttack = 0.006
+fltSustain = 0.85
+fltRelease = 0.1
+fltSeconds = 2.6
+bolLoop = true

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Pad Snow"
+fltGain = 0.17
+fltSaw = 0.25
+fltTriangle = 0.5
+fltSine = 0.4
+intUnison = 3
+fltDetune = 10.0
+fltCutoffHz = 950.0
+fltKeyFollow = 0.3
+fltAttack = 0.7
+fltRelease = 1.4
+fltSeconds = 3.8
+bolLoop = true

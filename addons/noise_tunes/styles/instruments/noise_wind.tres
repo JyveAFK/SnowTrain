@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_wind"]
+
+[resource]
+script = ExtResource("1_wind")
+strName = "Noise Wind"
+fltGain = 0.2
+fltSaw = 0.0
+fltNoise = 1.0
+fltCutoffHz = 700.0
+fltResonance = 0.8
+fltFilterEnv = 1.2
+fltFilterAttack = 1.6
+fltFilterDecay = 2.5
+fltAttack = 0.3
+fltSeconds = 3.8
+bolLoop = true

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_usy35"]
+
+[resource]
+script = ExtResource("1_usy35")
+strName = "Hat Closed"
+fltGain = 0.38
+fltNoise = 0.35
+fltNoiseDecay = 0.04
+fltNoiseLowHz = 6500.0
+fltNoiseHighHz = 15000.0
+fltMetal = 1.0
+fltMetalDecay = 0.045
+fltSeconds = 0.07

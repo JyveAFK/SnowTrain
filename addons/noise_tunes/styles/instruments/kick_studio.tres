@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_f662t"]
+
+[resource]
+script = ExtResource("1_f662t")
+strName = "Kick Studio"
+fltGain = 0.58
+fltTone = 1.0
+fltToneFromHz = 210.0
+fltToneToHz = 52.0
+fltToneFall = 0.028
+fltToneDecay = 0.32
+fltClick = 0.35
+fltDrive = 1.6
+fltSeconds = 0.4

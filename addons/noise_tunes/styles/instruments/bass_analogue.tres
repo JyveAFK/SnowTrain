@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_sjsy7"]
+
+[resource]
+script = ExtResource("1_sjsy7")
+strName = "Bass Analogue"
+fltGain = 0.39
+fltSaw = 0.7
+fltPulse = 0.35
+fltSub = 0.35
+intUnison = 2
+fltDetune = 9.0
+fltCutoffHz = 390.0
+fltKeyFollow = 0.5
+fltResonance = 0.35
+fltFilterEnv = 3.2
+fltFilterDecay = 0.22
+fltFilterSustain = 0.12
+fltDrive = 1.5
+fltSustain = 0.55
+fltRelease = 0.05
+fltSeconds = 1.6

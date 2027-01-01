@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_etytn"]
+
+[resource]
+script = ExtResource("1_etytn")
+strName = "Lead Wood Flute"
+fltGain = 0.33
+fltSaw = 0.08
+fltTriangle = 0.7
+fltSine = 0.4
+fltNoise = 0.12
+fltCutoffHz = 3600.0
+fltKeyFollow = 0.6
+fltFilterEnv = 0.8
+fltFilterAttack = 0.05
+fltFilterDecay = 0.3
+fltFilterSustain = 0.5
+fltAttack = 0.06
+fltSustain = 0.9
+fltRelease = 0.3
+fltSeconds = 2.8
+bolLoop = true

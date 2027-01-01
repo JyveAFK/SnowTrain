@@ -255,6 +255,7 @@ no miss for an overrun, and the time of day at each preset's hour.
   (same hash in uint). Defaults: 380 m, 3 km patches, share 0.15 (fells 0.1). Measured over
   30 km: 0 to 25% of the line below the snow line, in 0 to 5 stretches, by seed and type.
   The planner is unchanged, so lines and saves are the same as before.
+- (Replaced on 31 Dec 2026, see "NoiseTunes music" below.)
 - **Music:** `RideMusic` (`game/music/ride_music.gd`), the glider's `music.gd` in prefixed
   camelCase. `carry()` moves it to the root before a scene change, `take_carried()` swaps it
   into the next scene's `Music` node (title <-> ride, reloads). `fltHush` 0..1 replaces the
@@ -874,6 +875,18 @@ Owner's wish: quicker to continue, easier to start a new game with options, afte
 - Compromise: leaving the title for New journey drops the ride being loaded, so Back loads it again.
 
 Checks: `title_ride_check`, `title_check`, `career_check`, `journey_check`.
+
+## Done (NoiseTunes music, 31 Dec 2026)
+
+- The glider's music is gone; `RideMusic` now tells NoiseTunes (`addons/noise_tunes`, an unchanged copy) what to play. How it behaves: README, Music.
+- The player is at the tree's root and stays there, so nothing is carried between scenes any more.
+- The Music bus has no effects of its own now: NoiseTunes brings its low-pass and reverb. Loudness set to about that of the old music.
+- `ArrivalScene.whistle_blown` drives the change at a station. Back to the ride music: when the player returns to the train, or at the guard's last
+  whistle where Return to engine is ticked.
+- `TuneMaker` is there for the web: without it a change took 1.4 to 1.8 s with threads and 3 to 8 s without, against 1.75 s of whistle. With it, 0.7 s in
+  both. Without threads the next tune needs about 10 to 20 s of ride, or 20 to 50 s at a station, to be ready (60 and 30 frames a second); leave sooner and
+  the change takes the longer time.
+- Measured in small web builds with only the music in them. Not checked: the whole game in a browser, and how the whistle and levels sound.
 
 ## Done (web build standing still while it loads, 29 Dec 2026)
 

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_3gqsr"]
+
+[resource]
+script = ExtResource("1_3gqsr")
+strName = "Hat Chip"
+fltGain = 0.32
+fltNoise = 1.0
+fltNoiseDecay = 0.035
+fltNoiseLowHz = 5500.0
+fltNoiseHighHz = 14000.0
+fltSeconds = 0.05
+intBits = 4

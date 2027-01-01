@@ -115,7 +115,7 @@ const ARR_DETAIL_NAMES: Array[String] = ["Low: shorter view, faster", "Normal", 
 ## from the train; at 2 the skyline visibly shrinks, so Low stays at 3 (the web build's limit too).
 const ARR_DETAIL_VIEW_CELLS: Array[int] = [3, 4, 6]
 ## The music's lead instruments (RideMusic), in its order.
-const ARR_INSTRUMENT_NAMES: Array[String] = ["Felt piano", "Electric piano", "Soft marimba", "Breathy flute", "Music box"]
+const ARR_INSTRUMENT_NAMES: Array[String] = ["Felt piano", "Electric piano", "Soft marimba", "Breathy flute", "Music box", "Celeste"]
 ## Audio buses made in code (besides Master), each sending to Master.
 const ARR_BUSES: Array[String] = ["Music"]
 
@@ -243,9 +243,8 @@ static func load_settings() -> void:
 	intMusicInstrument = clampi(int(cfgFile.get_value("audio", "instrument", intMusicInstrument)), -1, ARR_INSTRUMENT_NAMES.size() - 1)
 
 
-## Makes the buses in ARR_BUSES once (no bus layout file needed). Music gets a low-pass
-## (effect 0, wide open; RideMusic closes it for tunnels and the pause menu) and a big, soft
-## reverb.
+## Makes the buses in ARR_BUSES once (no bus layout file needed). NoiseTunes puts its own inside Music, with
+## the low-pass and the reverb on them.
 static func _make_buses() -> void:
 	for strBus: String in ARR_BUSES:
 		if AudioServer.get_bus_index(strBus) >= 0:
@@ -254,17 +253,6 @@ static func _make_buses() -> void:
 		var intBus := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(intBus, strBus)
 		AudioServer.set_bus_send(intBus, "Master")
-		if strBus == "Music":
-			var fxLowpass := AudioEffectLowPassFilter.new()
-			fxLowpass.cutoff_hz = 20000.0
-			AudioServer.add_bus_effect(intBus, fxLowpass)
-			var fxReverb := AudioEffectReverb.new()
-			fxReverb.room_size = 0.9
-			fxReverb.damping = 0.35
-			fxReverb.wet = 0.5
-			fxReverb.dry = 0.75
-			fxReverb.spread = 1.0
-			AudioServer.add_bus_effect(intBus, fxReverb)
 
 
 ## Sets world settings up for the chosen seed and type of mountains, before they are

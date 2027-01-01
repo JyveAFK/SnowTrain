@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_kk1g6"]
+
+[resource]
+script = ExtResource("1_kk1g6")
+strName = "Arp Bone"
+fltGain = 0.34
+fltSaw = 0.0
+fltSine = 1.0
+fltNoise = 0.1
+fltFmRatio = 2.4
+fltFmDepth = 3.0
+fltFmDecay = 0.05
+fltCutoffHz = 5200.0
+fltDecay = 0.14
+fltSustain = 0.0
+fltSeconds = 0.25

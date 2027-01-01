@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="NtStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_5jv6i"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/arp_crystal.tres" id="2_27ykm"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_deep.tres" id="3_h3py0"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bell_digital.tres" id="4_pl6hw"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_wood_flute.tres" id="5_lmiv3"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_starlight.tres" id="6_77gj3"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/crash.tres" id="7_yi6xw"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_closed.tres" id="8_d8hkd"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/kick_808.tres" id="9_j5g6f"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/drum_frame.tres" id="10_rou63"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_style.gd" id="11_cqvj3"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/ambiences/elves.tres" id="amb"]
+
+[resource]
+script = ExtResource("11_cqvj3")
+strName = "Elves"
+vc2Bpm = Vector2(84, 96)
+fltSwing = 0.06
+strForm = PackedStringArray("Intro C pa", "Intro C pal", "Verse V bpa", "Verse V dbpa", "Verse V dbpal", "Verse V dbpal", "Chorus C dbpal", "Chorus C dbpal", "Break B pa", "Break B bpal", "Verse2 V dbpal", "Chorus2 C dbpah", "Chorus2 C dbpah", "Outro V bpa", "Outro C pal")
+strIntros = PackedStringArray("C pa, C pal", "C pal", "V pa")
+fltBridge = 0.7
+strScales = PackedStringArray("0 2 4 6 7 9 11")
+strVerseChords = PackedStringArray("5 5 2 4", "5 1 2 4", "2 5 1 4")
+strChorusChords = PackedStringArray("5 2 5 4")
+strBridgeChords = PackedStringArray("1 1 2 2", "1 4 2 5")
+bolSevenths = true
+arrBass = Array[ExtResource("1_5jv6i")]([ExtResource("3_h3py0")])
+arrPad = Array[ExtResource("1_5jv6i")]([ExtResource("6_77gj3")])
+arrArp = Array[ExtResource("1_5jv6i")]([ExtResource("2_27ykm")])
+arrLead = Array[ExtResource("1_5jv6i")]([ExtResource("5_lmiv3")])
+arrBell = Array[ExtResource("1_5jv6i")]([ExtResource("4_pl6hw")])
+resKick = ExtResource("9_j5g6f")
+resSnare = ExtResource("10_rou63")
+resHat = ExtResource("8_d8hkd")
+resTom = ExtResource("10_rou63")
+resCrash = ExtResource("7_yi6xw")
+strVerseDrums = PackedStringArray("x.........o.....|........x.......|..o...o...o...oo", "x......o..x.....|........x.....o.|o.o.o.o.o.o.o.o.")
+strChorusDrums = PackedStringArray("X.....x...x.....|....x.......x...|x.o.x.o.x.o.x.oo|||.......5......53", "X......x..x.....|....x..o....x...|o.x.o.x.o.x.o.x.|||..........5..3..")
+strVerseBass = PackedStringArray("r-----------5---", "r-------r-----n-")
+strChorusBass = PackedStringArray("r-----r-R---5---", "r-------5-----n-")
+strVerseArps = PackedStringArray("0.2.4.5.4.2.3.1.", "4.5.3.4.2.3.1.2.")
+strChorusArps = PackedStringArray("0246542013574321", "4567654345672345", "0.4.2.5.3.6.4.7.")
+strPadRhythms = PackedStringArray("x---------------")
+strLeadRhythms = PackedStringArray("x-----x-x---x---", "x---x-----x-x---", "..x-x---x-------", "x-------..x-x-x-")
+strLeadEndings = PackedStringArray("x---x-----------", "x---------------")
+strMotif = PackedStringArray("4-----6-7-------", "6---4-3-4-------", "2-----3-4---7---", "6-------------..", "4-----6-7-------", "6---4-3-4-------", "2-----3-4---7---", "4-------6-----..")
+fltGloomDrumsDb = -6.0
+strGloomDrums = PackedStringArray("x...............|........o.......||||", "x.........o.....|................||||........3.......")
+strCalmVerseChords = PackedStringArray("0 1 0 4", "0 4 1 0")
+strCalmChorusChords = PackedStringArray("0 4 5 0")
+fltBassDb = -2.0
+fltArpDb = -0.5
+fltLeadDb = -1.0
+fltPump = 0.15
+fltReverb = 0.6
+resAmbience = ExtResource("amb")

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_1hfj1"]
+
+[resource]
+script = ExtResource("1_1hfj1")
+strName = "Snare Gated"
+fltGain = 0.63
+fltTone = 0.55
+fltToneFromHz = 290.0
+fltToneToHz = 185.0
+fltToneDecay = 0.16
+fltNoise = 0.9
+fltNoiseDecay = 0.12
+fltNoiseLowHz = 700.0
+fltNoiseHighHz = 9500.0
+fltGate = 0.75
+fltGateSeconds = 0.24
+fltDrive = 1.8
+fltSeconds = 0.3

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_debiw"]
+
+[resource]
+script = ExtResource("1_debiw")
+strName = "Bass Chip"
+fltGain = 0.39
+fltSaw = 0.0
+fltPulse = 0.25
+fltTriangle = 1.0
+fltPulseWidth = 0.25
+fltCutoffHz = 3900.0
+fltDecay = 0.25
+fltSustain = 0.7
+fltRelease = 0.03
+fltSeconds = 0.9
+intBits = 8
+fltRate = 0.52

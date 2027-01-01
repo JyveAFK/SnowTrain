@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Lead Clarinet"
+fltGain = 0.27
+fltSaw = 0.0
+fltPulse = 0.7
+fltTriangle = 0.5
+fltNoise = 0.02
+fltCutoffHz = 1500.0
+fltKeyFollow = 0.6
+fltFilterEnv = 0.5
+fltFilterAttack = 0.04
+fltFilterDecay = 0.3
+fltFilterSustain = 0.6
+fltAttack = 0.03
+fltSustain = 0.9
+fltRelease = 0.1
+fltSeconds = 2.6
+bolLoop = true

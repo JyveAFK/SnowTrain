@@ -18,7 +18,7 @@ extends Node3D
 ## card, dials and cab levers), the top part only (read-out and route map), none, then both
 ## again. The keys still work whatever shows. The buttons themselves (HudButtons) always show.
 ##
-## Music (RideMusic, the Music node): the seed's tune, carried on from the title screen.
+## Music (RideMusic, the Music node): the seed's tune, on from the title screen, and each station's own.
 ## The train's speed drives how often phrases come, tunnels and the pause menu muffle it, the
 ## bell rings coming out of a tunnel, and it settles home at every station stop.
 ## Time of day: GameSettings' preset or the device's clock; with real time ticked it moves on
@@ -66,7 +66,7 @@ static var bolTitle := false
 @export var nodTopHud: CanvasItem
 ## The corner buttons (pause, HUD, cameras).
 @export var nodButtons: HudButtons
-## The music. A tune carried on from the title screen takes its place.
+## The music. The tune from the title screen plays on.
 @export var nodMusic: RideMusic
 ## Use the title screen's choices. Off: everything as set in the editor.
 @export var bolUseChoices: bool = true
@@ -85,6 +85,8 @@ const FLT_PAUSE_HUSH := 0.6
 const FLT_TITLE_HUSH := 0.3
 ## Metres above the snow line for the music's most open view.
 const FLT_OPEN_HEIGHT := 350.0
+## Seconds between looks at which station is next, for its tune.
+const FLT_EXPECT_STEP := 2.0
 
 var _nodConfirm: CanvasLayer
 var _nodMenu: CanvasLayer
@@ -96,6 +98,7 @@ var _fltTimeWait := 0.0
 var _dicLight := {} # The time of day's look shown now, before the weather.
 var _fltOvercastShown := 0.0
 var _intHudMode := 0
+var _fltExpectWait := 0.0 # Seconds until the music is told again which station is next.
 var _fltTunnelWas := 0.0 # The camera's depth in a tunnel last frame (for the bell coming out).
 
 
@@ -179,13 +182,12 @@ func _apply_career(dicCareer: Dictionary) -> void:
 
 
 func _ready() -> void:
-	nodMusic = RideMusic.take_carried(nodMusic)
 	if nodMusic != null:
 		nodMusic.play_seed(GameSettings.intWorldSeed)
-		nodMusic.carry_on()
-		if nodJourney != null:
-			nodJourney.call_started.connect(func(_objStation: RailStation) -> void: nodMusic.resolve())
 	if nodJourney != null and nodJourney.nodArrival != null:
+		if nodMusic != null:
+			nodJourney.nodArrival.whistle_blown.connect(_on_whistle)
+			nodJourney.nodArrival.closed.connect(nodMusic.set_off)
 		nodJourney.nodArrival.journey_completed.connect(_complete_journey)
 	if nodButtons != null:
 		nodButtons.pause_pressed.connect(func() -> void:
@@ -254,8 +256,18 @@ func _process(fltDelta: float) -> void:
 		_show_light(_dicLight)
 
 
+## The guard's whistle in the arrival scene: the first changes the music to the station's tune. That stays until the player
+## goes back to the train (`closed`), or until the last whistle where that is about to happen by itself.
+func _on_whistle(bolFirst: bool) -> void:
+	if bolFirst and nodJourney.objHere != null:
+		nodMusic.arrive(nodJourney.objHere.strName)
+	elif not bolFirst and GameSettings.bolReturnToDriving:
+		nodMusic.set_off()
+	nodMusic.blow_whistle()
+
+
 ## The music follows the ride: speed, how high and open the view is, tunnels (muffled, and
-## the bell coming out), and carrying on once the train has left a station.
+## the bell coming out), and the stations where there is no arrival scene to change it.
 func _feed_music() -> void:
 	if nodMusic == null or nodTrain == null or nodRailway == null:
 		return
@@ -271,8 +283,18 @@ func _feed_music() -> void:
 	# (By the winter snow line, so the music opens up on the heights in summer too.)
 	var fltAbove := nodTrain.get_height_above_snow_line() + float(Seasons.look(GameSettings.enmSeason).snow_lift)
 	nodMusic.fltOpenness = clampf(fltAbove / FLT_OPEN_HEIGHT, 0.0, 1.0) * (1.0 - fltTunnel)
-	if nodMusic.is_resolved() and nodJourney != null and nodJourney.enmPhase == Journey.Phase.TRAVELLING:
-		nodMusic.carry_on()
+	if nodJourney == null:
+		return
+	_fltExpectWait -= get_process_delta_time()
+	if nodMusic.is_at_station() and nodJourney.enmPhase == Journey.Phase.TRAVELLING:
+		nodMusic.set_off()
+	elif nodJourney.enmPhase == Journey.Phase.TRAVELLING and _fltExpectWait <= 0.0:
+		_fltExpectWait = FLT_EXPECT_STEP
+		var objNext := nodTrain.get_next_stop().get("station") as RailStation
+		if objNext != null:
+			nodMusic.expect(objNext.strName)
+	elif nodJourney.enmPhase == Journey.Phase.CALLING and nodJourney.objHere != null and not nodJourney.is_scene_playing():
+		nodMusic.arrive(nodJourney.objHere.strName)
 
 
 ## Real time: the hour moves on (the clock's own time when following the clock).
@@ -310,12 +332,11 @@ func _set_paused(bolPaused: bool) -> void:
 		nodMusic.fltHush = FLT_PAUSE_HUSH if bolPaused else 0.0
 
 
-## Before reloading or leaving the scene: the tune carries on.
+## Before reloading or leaving the scene. (The tune plays on by itself.)
 func _leave() -> void:
 	_set_paused(false)
 	if nodMusic != null:
 		nodMusic.fltHush = 0.0
-		nodMusic.carry()
 
 
 # ------------------------------------------------------------------ the title screen

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_nod5w"]
+
+[resource]
+script = ExtResource("1_nod5w")
+strName = "Lead Siren"
+fltGain = 0.23
+fltSaw = 0.6
+fltPulse = 0.7
+intUnison = 2
+fltDetune = 20.0
+fltPulseMove = 0.3
+fltPulseMoveHz = 0.8
+fltCutoffHz = 3400.0
+fltResonance = 0.35
+fltDrive = 2.2
+fltAttack = 0.04
+fltSustain = 0.95
+fltRelease = 0.35
+fltSeconds = 2.8
+bolLoop = true

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_h4ga0"]
+
+[resource]
+script = ExtResource("1_h4ga0")
+strName = "Clank"
+fltGain = 0.24
+fltTone = 0.7
+fltToneFromHz = 860.0
+fltToneToHz = 610.0
+fltToneFall = 0.01
+fltToneDecay = 0.09
+fltNoise = 0.3
+fltNoiseDecay = 0.03
+fltNoiseLowHz = 1500.0
+fltMetal = 2.2
+fltMetalHz = 690.0
+fltMetalDecay = 0.22
+fltDrive = 2.6
+fltSeconds = 0.32

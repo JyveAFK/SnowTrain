@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_3r14a"]
+
+[resource]
+script = ExtResource("1_3r14a")
+strName = "Stab Electric Piano"
+fltGain = 0.2
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 1.0
+fltFmDepth = 2.2
+fltFmDecay = 0.9
+fltCutoffHz = 3600.0
+fltDecay = 2.6
+fltSustain = 0.0
+fltRelease = 0.35
+fltSeconds = 3.0

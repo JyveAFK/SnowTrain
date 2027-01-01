@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_gv01c"]
+
+[resource]
+script = ExtResource("1_gv01c")
+strName = "Pad Choir"
+fltGain = 0.18
+fltSaw = 0.6
+fltNoise = 0.05
+intUnison = 4
+fltDetune = 22.0
+fltCutoffHz = 1680.0
+fltKeyFollow = 0.1
+fltResonance = 0.55
+fltAttack = 0.4
+fltRelease = 1.0
+fltSeconds = 3.8
+bolLoop = true

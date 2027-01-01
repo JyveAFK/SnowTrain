@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_crypt"]
+
+[resource]
+script = ExtResource("1_crypt")
+strName = "Bell Crypt"
+fltGain = 0.22
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 1.41
+fltFmDepth = 1.0
+fltFmDecay = 1.0
+fltCutoffHz = 5000.0
+fltDecay = 2.6
+fltSustain = 0.0
+fltRelease = 1.0
+fltSeconds = 2.8

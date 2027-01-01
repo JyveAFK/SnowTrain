@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_0d3sl"]
+
+[resource]
+script = ExtResource("1_0d3sl")
+strName = "Pad Brass"
+fltGain = 0.18
+intUnison = 3
+fltDetune = 15.0
+fltCutoffHz = 1090.0
+fltFilterEnv = 2.4
+fltFilterAttack = 0.25
+fltFilterDecay = 1.6
+fltFilterSustain = 0.45
+fltAttack = 0.09
+fltRelease = 0.7
+fltSeconds = 3.6
+bolLoop = true

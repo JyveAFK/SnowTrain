@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="NtAmbience" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_ambience.gd" id="a"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_ambience_layer.gd" id="l"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_starlight.tres" id="i0"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_wood_flute.tres" id="i1"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("l")
+resPatch = ExtResource("i0")
+strNotes = "24 31 36"
+fltDb = 0.0
+fltStretch = 20.0
+fltSeconds = 37.0
+fltLowpassHz = 5000.0
+intBlur = 1
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("l")
+resPatch = ExtResource("i1")
+strNotes = "36 43"
+fltDb = -9.0
+fltStretch = 30.0
+fltSeconds = 43.0
+fltLowpassHz = 5000.0
+intBlur = 2
+
+[resource]
+script = ExtResource("a")
+strName = "Elves"
+arrLayers = Array[ExtResource("l")]([SubResource("s0"), SubResource("s1")])

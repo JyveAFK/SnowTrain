@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="NtStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_c2gf1"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/arp_pluck.tres" id="2_3i78q"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/arp_square.tres" id="3_cw4yy"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_analogue.tres" id="4_e04ge"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bell_digital.tres" id="5_qff4j"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_flute.tres" id="6_ycj6b"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_saw.tres" id="7_0axda"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_hollow.tres" id="8_wphnp"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_strings.tres" id="9_c0pby"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_brass.tres" id="10_kp7gw"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/clap.tres" id="11_vak5p"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/crash.tres" id="12_dnlwi"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_closed.tres" id="13_c148s"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/kick_studio.tres" id="14_xg0ey"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_open.tres" id="15_cwpm5"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/snare_gated.tres" id="16_s0khi"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/tom_gated.tres" id="17_xujgj"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_style.gd" id="18_ko0ak"]
+
+[resource]
+script = ExtResource("18_ko0ak")
+strName = "Outrun"
+vc2Bpm = Vector2(98, 116)
+strForm = PackedStringArray("Intro V p", "Intro V pa", "Verse V dbpa", "Verse V dbpa", "Verse V dbpal", "Verse V dbpal", "Chorus C dbpal", "Chorus C dbpal", "Break B pal", "Break B bpal", "Verse2 V dbpal", "Verse2 V dbpal", "Chorus2 C dbpah", "Chorus2 C dbpah", "Chorus2 C dbpah", "Chorus2 C dbpah", "Outro V dbpa", "Outro V pa")
+strIntros = PackedStringArray("V p, V pa", "V pa", "", "C dbpa")
+fltBridge = 0.6
+strScales = PackedStringArray("0 2 3 5 7 8 10", "0 2 3 5 7 8 10", "0 2 3 5 7 9 10")
+strVerseChords = PackedStringArray("0 5 2 6", "0 0 5 6", "0 6 5 6", "0 3 5 6")
+strChorusChords = PackedStringArray("5 6 0 0", "5 2 6 0", "5 6 0 2", "2 6 0 5")
+strBridgeChords = PackedStringArray("3 0 5 6", "5 5 6 6", "3 3 5 6")
+arrBass = Array[ExtResource("1_c2gf1")]([ExtResource("4_e04ge")])
+arrPad = Array[ExtResource("1_c2gf1")]([ExtResource("9_c0pby"), ExtResource("10_kp7gw")])
+arrArp = Array[ExtResource("1_c2gf1")]([ExtResource("2_3i78q"), ExtResource("3_cw4yy")])
+arrLead = Array[ExtResource("1_c2gf1")]([ExtResource("7_0axda"), ExtResource("8_wphnp")])
+arrBell = Array[ExtResource("1_c2gf1")]([ExtResource("5_qff4j"), ExtResource("6_ycj6b")])
+resKick = ExtResource("14_xg0ey")
+resSnare = ExtResource("16_s0khi")
+resHat = ExtResource("13_c148s")
+resOpenHat = ExtResource("15_cwpm5")
+resClap = ExtResource("11_vak5p")
+resTom = ExtResource("17_xujgj")
+resCrash = ExtResource("12_dnlwi")
+strVerseDrums = PackedStringArray("X.......X.......|....X.......X...|x.o.x.o.x.o.x.o.", "X.......X.x.....|....X.......X...|..x...x...x...x.", "X.....x.X.......|....X.......X...|xoxoxoxoxoxoxoxo")
+strChorusDrums = PackedStringArray("X...X...X...X...|....X.......X...|x.o.x.o.x.o.x.o.|..x...x...x...x.", "X.....x.X.x.....|....X.......X..o|xoxoxoxoxoxoxoxo|..............x.|....x.......x...", "X...X...X...X.x.|....X.......X...|..x...x...x...x.||............x...")
+strVerseBass = PackedStringArray("r.r.r.r.r.r.r.r.", "r.R.r.R.r.R.r.R.", "r.rrr.rrr.rrr.rn")
+strChorusBass = PackedStringArray("r.R.r.R.r.R.r.R.", "rrRrrrRrrrRrrrRn", "r.rRr.rRr.rRr.5n")
+strVerseArps = PackedStringArray("0.2.4.2.0.2.4.2.", "01230123.1230123", "0.1.2.3.4.3.2.1.")
+strChorusArps = PackedStringArray("0123432101234321", "0213243502132435", "0430430430430430")
+strPadRhythms = PackedStringArray("x---------------")
+strLeadRhythms = PackedStringArray("x-----x-x---x---", "x--x--x-----x-x-", "x---x-x---x-----", "..x-x-x---x---x-", "x-----------x-x-", "x--x--x--x--x-x-")
+strLeadEndings = PackedStringArray("x---x-x---------", "x-x-x-----------", "x-----x---------", "x---------------")
+fltPump = 0.4
+fltReverb = 0.35

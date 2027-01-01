@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_gf48p"]
+
+[resource]
+script = ExtResource("1_gf48p")
+strName = "Snare Hard"
+fltGain = 0.58
+fltTone = 0.8
+fltToneFromHz = 340.0
+fltToneToHz = 175.0
+fltToneFall = 0.02
+fltToneDecay = 0.15
+fltNoise = 1.1
+fltNoiseDecay = 0.12
+fltNoiseLowHz = 600.0
+fltNoiseHighHz = 10000.0
+fltGate = 0.6
+fltGateSeconds = 0.16
+fltClick = 0.4
+fltDrive = 3.0
+fltSeconds = 0.24

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_8hnpt"]
+
+[resource]
+script = ExtResource("1_8hnpt")
+strName = "Bass Deep"
+fltGain = 0.43
+fltSaw = 0.35
+fltTriangle = 0.6
+fltSine = 0.6
+fltCutoffHz = 360.0
+fltFilterEnv = 1.6
+fltFilterDecay = 0.5
+fltFilterSustain = 0.3
+fltAttack = 0.01
+fltDecay = 1.2
+fltSustain = 0.6
+fltRelease = 0.2
+fltSeconds = 3.4
+bolLoop = true

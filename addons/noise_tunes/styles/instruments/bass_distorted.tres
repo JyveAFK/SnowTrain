@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_budrb"]
+
+[resource]
+script = ExtResource("1_budrb")
+strName = "Bass Distorted"
+fltGain = 0.33
+fltSub = 0.45
+intUnison = 3
+fltDetune = 16.0
+fltCutoffHz = 630.0
+fltResonance = 0.45
+fltFilterEnv = 3.4
+fltFilterDecay = 0.16
+fltFilterSustain = 0.2
+fltDrive = 4.5
+fltDecay = 0.4
+fltSustain = 0.7
+fltRelease = 0.035
+fltSeconds = 1.2

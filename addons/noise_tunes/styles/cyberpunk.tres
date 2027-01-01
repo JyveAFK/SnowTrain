@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="NtStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_xbjp0"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/arp_glitch.tres" id="2_urlbd"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_growl.tres" id="3_nd37c"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_siren.tres" id="4_aw6es"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_brass.tres" id="5_53f11"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_growl.tres" id="6_xghxg"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/clank.tres" id="7_lgdo2"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/crash.tres" id="8_c2xy3"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_closed.tres" id="9_cwks8"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/kick_hard.tres" id="10_8rswd"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_open.tres" id="11_s220j"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/snare_hard.tres" id="12_tp3mx"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/tom_gated.tres" id="13_x6ln4"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_style.gd" id="14_sart4"]
+
+[resource]
+script = ExtResource("14_sart4")
+strName = "Cyberpunk"
+vc2Bpm = Vector2(100, 115)
+strForm = PackedStringArray("Intro V b", "Intro V db", "Verse V dba", "Verse V dba", "Verse V dbpa", "Verse V dbpal", "Chorus C dbpal", "Chorus C dbpal", "Break B bpa", "Break B dbpl", "Verse2 V dba", "Verse2 V dbpal", "Chorus2 C dbpah", "Chorus2 C dbpah", "Chorus2 C dbpah", "Outro V dba", "Outro V ba")
+strIntros = PackedStringArray("V b, V db", "V db", "V b", "")
+fltBridge = 0.5
+strScales = PackedStringArray("0 2 3 5 7 8 10", "0 1 3 5 7 8 10")
+strVerseChords = PackedStringArray("0 0 0 1", "0 0 5 4", "0 0 3 5")
+strChorusChords = PackedStringArray("0 5 3 4", "5 6 0 0", "0 6 5 4")
+strBridgeChords = PackedStringArray("5 5 4 4", "1 0 5 4")
+bolLeadingNote = true
+arrBass = Array[ExtResource("1_xbjp0")]([ExtResource("3_nd37c")])
+arrPad = Array[ExtResource("1_xbjp0")]([ExtResource("5_53f11"), ExtResource("6_xghxg")])
+arrArp = Array[ExtResource("1_xbjp0")]([ExtResource("2_urlbd")])
+arrLead = Array[ExtResource("1_xbjp0")]([ExtResource("4_aw6es")])
+arrBell = Array[ExtResource("1_xbjp0")]([ExtResource("4_aw6es")])
+resKick = ExtResource("10_8rswd")
+resSnare = ExtResource("12_tp3mx")
+resHat = ExtResource("9_cwks8")
+resOpenHat = ExtResource("11_s220j")
+resClap = ExtResource("7_lgdo2")
+resTom = ExtResource("13_x6ln4")
+resCrash = ExtResource("8_c2xy3")
+strVerseDrums = PackedStringArray("X..x......X..x..|....X..o.o..X...|x.x.xx.xx.x.x.xx||..x....x......x.", "X.....x..X......|....X.......X..o|x.xxx.x.x.xxx.x.|......x.........|...x..x....x....")
+strChorusDrums = PackedStringArray("X..x..x...X..x..|....X..o....X..o|xxx.xxx.xxx.xxx.|..............x.|..x..x....x..x..", "X.x....x.xX.....|....X.......X.oo|x.x.xx.xx.x.x.xx|......x.........|x......x..x.....")
+strVerseBass = PackedStringArray("r-..r.r...r-.rR.", "r-r..rr..r..r-3n", "r--r..r.r--.5.r.")
+strChorusBass = PackedStringArray("r-rr.rR.r-rr.r5n", "r-.r-.r-rr.r-.R.")
+strVerseArps = PackedStringArray("01.0..12.0.33...", "0.0012...21.4..4", "..012..0..34..1.")
+strChorusArps = PackedStringArray("0120.3420120.555", "0.41.30.24.1.350", "001122.4400.3322")
+strPadRhythms = PackedStringArray("x---------------")
+strLeadRhythms = PackedStringArray("x-------x-------", "x---------x-----", "x-----x-----x---", "....x-------x---")
+strLeadEndings = PackedStringArray("x-------x-------", "x-----------....")
+strMotif = PackedStringArray()
+fltGlitch = 0.22
+intGlide = 14
+strGloomDrums = PackedStringArray("X..x............|............X...|||......x.......o.", "X.........x.....|....x..o........||||..............1.")
+strCalmVerseChords = PackedStringArray("5 6 0 2", "5 2 6 0")
+strCalmChorusChords = PackedStringArray("5 6 2 2", "2 6 5 6")
+fltPump = 0.35

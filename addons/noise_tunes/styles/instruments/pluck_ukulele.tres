@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Pluck Ukulele"
+fltGain = 0.2
+fltSaw = 0.35
+fltTriangle = 0.8
+fltCutoffHz = 1500.0
+fltKeyFollow = 0.5
+fltFilterEnv = 1.8
+fltFilterDecay = 0.09
+fltAttack = 0.002
+fltDecay = 0.6
+fltSustain = 0.0
+fltRelease = 0.12
+fltSeconds = 0.8

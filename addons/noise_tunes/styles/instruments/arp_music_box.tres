@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Arp Music Box"
+fltGain = 0.3
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 6.0
+fltFmDepth = 0.5
+fltFmDecay = 0.12
+fltCutoffHz = 9000.0
+fltAttack = 0.002
+fltDecay = 1.6
+fltSustain = 0.0
+fltRelease = 0.9
+fltSeconds = 2.0

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_638u5"]
+
+[resource]
+script = ExtResource("1_638u5")
+strName = "Snare Chip"
+fltGain = 0.5
+fltTone = 0.5
+fltToneFromHz = 420.0
+fltToneToHz = 200.0
+fltToneFall = 0.02
+fltToneDecay = 0.08
+fltNoise = 1.2
+fltNoiseDecay = 0.15
+fltNoiseLowHz = 900.0
+fltNoiseHighHz = 8000.0
+fltDrive = 1.6
+fltSeconds = 0.2
+intBits = 5
