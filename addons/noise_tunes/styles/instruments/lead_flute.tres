@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_2i4c7"]
+
+[resource]
+script = ExtResource("1_2i4c7")
+strName = "Lead Flute"
+fltGain = 0.28
+fltSaw = 0.12
+fltTriangle = 0.9
+fltNoise = 0.08
+fltCutoffHz = 4800.0
+fltAttack = 0.05
+fltSustain = 0.9
+fltRelease = 0.2
+fltSeconds = 2.6
+bolLoop = true

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_nulyh"]
+
+[resource]
+script = ExtResource("1_nulyh")
+strName = "Bass Growl"
+fltGain = 0.31
+fltSaw = 0.8
+fltPulse = 0.6
+fltSub = 0.4
+intUnison = 3
+fltDetune = 24.0
+fltPulseWidth = 0.4
+fltPulseMove = 0.3
+fltPulseMoveHz = 6.0
+fltCutoffHz = 480.0
+fltKeyFollow = 0.3
+fltResonance = 0.6
+fltFilterEnv = 2.6
+fltFilterAttack = 0.05
+fltFilterDecay = 0.35
+fltFilterSustain = 0.25
+fltDrive = 5.0
+fltDecay = 0.6
+fltSustain = 0.75
+fltRelease = 0.05
+fltSeconds = 1.6

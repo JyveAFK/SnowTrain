@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_0v62e"]
+
+[resource]
+script = ExtResource("1_0v62e")
+strName = "Kick Soft"
+fltGain = 0.52
+fltTone = 1.0
+fltToneFromHz = 120.0
+fltToneToHz = 55.0
+fltToneDecay = 0.25
+fltSeconds = 0.3

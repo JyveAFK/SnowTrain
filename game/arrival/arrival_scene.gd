@@ -48,6 +48,8 @@ extends Node
 signal closed
 ## The player chose to complete the journey here. The scene stays as it is, without its card.
 signal journey_completed
+## The guard blows the whistle: the first time as the scene opens, the second when everyone is done. For the sound and the music.
+signal whistle_blown(bolFirst: bool)
 
 const FLT_KEYS_AFTER := 0.6 # s before Space or Enter carry on (Space is the brake too).
 const STR_PORTER := "people/porter"
@@ -252,7 +254,7 @@ func _go_on_opening() -> void:
 	var intViews := _objCameras.arrShown.size()
 	if not _bolFirstWhistle and _fltClock >= FLT_FIRST_WHISTLE:
 		_bolFirstWhistle = true
-		_blow_whistle()
+		_blow_whistle(true)
 		_objGuard.face(_vc3Van + _ahead() * 30.0)
 	if not _bolDoorsOpen and (intViews >= 2 or _fltClock > FLT_DOORS_LATEST):
 		_bolDoorsOpen = true
@@ -349,7 +351,7 @@ func _process(fltDelta: float) -> void:
 		return
 	if _fltWhistleAt < 0.0 and (_intBusy <= 0 and _objCameras.may_cut() or _fltClock > fltLongest):
 		_fltWhistleAt = _fltClock
-		_blow_whistle()
+		_blow_whistle(false)
 		film("the whistle", [_objGuard], _objGuard.vc2Place, ArrivalCameras.FLT_AT_ONCE, fltWhistleTime)
 	elif _fltWhistleAt >= 0.0 and _fltClock - _fltWhistleAt >= fltWhistleTime:
 		_all_aboard()
@@ -1085,7 +1087,8 @@ func alight(objWho: Walker, fltNear: float, bolEngine: bool, cbDone: Callable) -
 			cbDone.call())
 
 
-func _blow_whistle() -> void:
+func _blow_whistle(bolFirst: bool) -> void:
+	whistle_blown.emit(bolFirst)
 	if _objGuard == null or not is_instance_valid(_objGuard):
 		return
 	_objGuard.act("whistle", fltWhistleTime)

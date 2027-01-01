@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_8dn0v"]
+
+[resource]
+script = ExtResource("1_8dn0v")
+strName = "Lead Chip"
+fltGain = 0.24
+fltSaw = 0.0
+fltPulse = 1.0
+fltPulseWidth = 0.3
+fltPulseMove = 0.18
+fltPulseMoveHz = 1.6
+fltCutoffHz = 12000.0
+fltDecay = 0.4
+fltSustain = 0.7
+fltRelease = 0.06
+fltSeconds = 2.0
+bolLoop = true
+intBits = 8
+fltRate = 0.6

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_uqsxv"]
+
+[resource]
+script = ExtResource("1_uqsxv")
+strName = "Snare Machine"
+fltGain = 0.53
+fltTone = 0.6
+fltToneFromHz = 250.0
+fltToneToHz = 180.0
+fltToneFall = 0.02
+fltToneDecay = 0.12
+fltNoise = 1.0
+fltNoiseDecay = 0.18
+fltNoiseLowHz = 1200.0
+fltNoiseHighHz = 11000.0
+fltDrive = 1.4
+fltSeconds = 0.28

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_flyjc"]
+
+[resource]
+script = ExtResource("1_flyjc")
+strName = "Arp Pluck"
+fltGain = 0.36
+fltSaw = 0.8
+fltPulse = 0.4
+intUnison = 2
+fltDetune = 10.0
+fltCutoffHz = 1260.0
+fltResonance = 0.4
+fltFilterEnv = 3.0
+fltFilterDecay = 0.18
+fltDecay = 0.35
+fltSustain = 0.0
+fltSeconds = 0.6

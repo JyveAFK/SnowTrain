@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_h0pok"]
+
+[resource]
+script = ExtResource("1_h0pok")
+strName = "Bell Toll"
+fltGain = 0.34
+fltSaw = 0.0
+fltTriangle = 0.25
+fltSine = 1.0
+fltFmRatio = 2.76
+fltFmDepth = 1.2
+fltFmDecay = 1.0
+fltCutoffHz = 4200.0
+fltKeyFollow = 0.2
+fltDecay = 3.6
+fltSustain = 0.0
+fltRelease = 1.6
+fltSeconds = 3.4

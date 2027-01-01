@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="NtStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_ajlr6"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/arp_pluck.tres" id="2_h0hoe"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/arp_glass.tres" id="3_b46lg"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_deep.tres" id="4_e3lyj"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_analogue.tres" id="5_x8apn"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bell_shrine.tres" id="6_2rkih"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_flute.tres" id="7_gdvxm"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/lead_hollow.tres" id="8_5g0x6"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_choir.tres" id="9_3chlt"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_cold.tres" id="10_xf1oc"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/clap.tres" id="11_m4cgx"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/crash.tres" id="12_6ppyy"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_closed.tres" id="13_7dd31"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/kick_808.tres" id="14_3pp0k"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_open.tres" id="15_nrnlm"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/snare_gated.tres" id="16_h1361"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/drum_ritual.tres" id="17_hlkvm"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_style.gd" id="18_xluqt"]
+
+[resource]
+script = ExtResource("18_xluqt")
+strName = "Street Magic"
+vc2Bpm = Vector2(88, 104)
+strForm = PackedStringArray("Intro V pl", "Intro V dpa", "Verse V dbpa", "Verse V dbpa", "Verse V dbpal", "Verse V dbpal", "Chorus C dbpal", "Chorus C dbpal", "Rite B dpl", "Rite B dbpal", "Verse2 V dbpal", "Chorus2 C dbpah", "Chorus2 C dbpah", "Chorus2 C dbpah", "Outro V dpa", "Outro V p")
+strIntros = PackedStringArray("V pl, V dpa", "V dpa", "V pl")
+fltBridge = 0.8
+strScales = PackedStringArray("0 1 4 5 7 8 10", "0 2 3 6 7 8 11", "0 1 3 5 7 8 10")
+strVerseChords = PackedStringArray("0 1", "0 0 1 0", "0 0 0 1")
+strChorusChords = PackedStringArray("0 1 0 6", "5 0 1 0", "0 5 1 0")
+strBridgeChords = PackedStringArray("0 0 1 1", "5 1")
+arrBass = Array[ExtResource("1_ajlr6")]([ExtResource("4_e3lyj"), ExtResource("5_x8apn")])
+arrPad = Array[ExtResource("1_ajlr6")]([ExtResource("9_3chlt"), ExtResource("10_xf1oc")])
+arrArp = Array[ExtResource("1_ajlr6")]([ExtResource("2_h0hoe"), ExtResource("3_b46lg")])
+arrLead = Array[ExtResource("1_ajlr6")]([ExtResource("7_gdvxm"), ExtResource("8_5g0x6")])
+arrBell = Array[ExtResource("1_ajlr6")]([ExtResource("6_2rkih")])
+resKick = ExtResource("14_3pp0k")
+resSnare = ExtResource("16_h1361")
+resHat = ExtResource("13_7dd31")
+resOpenHat = ExtResource("15_nrnlm")
+resClap = ExtResource("11_m4cgx")
+resTom = ExtResource("17_hlkvm")
+resCrash = ExtResource("12_6ppyy")
+strVerseDrums = PackedStringArray("X.....x...x.....|............x...|x.oox.oox.oox.oo|||..x..x..x.....xx", "X..x..x.....x...|....x.......x...|..x...x...x...x.|||x.....x.x...x...")
+strChorusDrums = PackedStringArray("X..x..x.X..x..x.|....X.......X...|xoxoxoxoxoxoxoxo|..............x.|....x.......x...|..x.....x.....xx")
+strVerseBass = PackedStringArray("r-..r-r-..r-r-n-", "r-----r-r-..5-n-")
+strChorusBass = PackedStringArray("r-r-R-r-r-r-5-n-", "r--r--r-r--r--n-")
+strVerseArps = PackedStringArray("0.12..0.12..3.2.", "3..2..1..0......")
+strChorusArps = PackedStringArray("0121232101212321", "0.1.2.1.3.2.1.0.")
+strPadRhythms = PackedStringArray("x---------------")
+strLeadRhythms = PackedStringArray("x---xxx-x-------", "x-----xxx---x---", "x-xxx---x-x-x---", "x-------x-xxx---")
+strLeadEndings = PackedStringArray("x-xxx-----------", "x-----------....", "x---xxx---------")
+fltDrumsDb = -1.5
+fltPump = 0.25
+fltReverb = 0.55

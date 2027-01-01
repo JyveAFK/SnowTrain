@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_fbfmd"]
+
+[resource]
+script = ExtResource("1_fbfmd")
+strName = "Kick 808"
+fltGain = 0.58
+fltTone = 1.0
+fltToneFromHz = 130.0
+fltToneToHz = 46.0
+fltToneFall = 0.04
+fltToneDecay = 0.8
+fltClick = 0.12
+fltDrive = 1.2
+fltSeconds = 0.85

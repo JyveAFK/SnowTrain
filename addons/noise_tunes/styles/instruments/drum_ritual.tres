@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_2dkrq"]
+
+[resource]
+script = ExtResource("1_2dkrq")
+strName = "Drum Ritual"
+fltGain = 0.44
+fltTone = 1.0
+fltToneFromHz = 150.0
+fltToneToHz = 78.0
+fltToneFall = 0.05
+fltToneDecay = 0.6
+fltNoise = 0.3
+fltNoiseDecay = 0.03
+fltNoiseLowHz = 300.0
+fltNoiseHighHz = 2500.0
+fltDrive = 1.8
+fltSeconds = 0.7

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Bell Glockenspiel"
+fltGain = 0.26
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 5.0
+fltFmDepth = 0.8
+fltFmDecay = 0.1
+fltCutoffHz = 9500.0
+fltAttack = 0.002
+fltDecay = 1.2
+fltSustain = 0.0
+fltRelease = 0.6
+fltSeconds = 1.5

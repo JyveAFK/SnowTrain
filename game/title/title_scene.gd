@@ -35,7 +35,7 @@ static var bolCameFree := false
 @export var camTitle: Camera3D
 ## Holds the TrainCar scenes, loco first.
 @export var nodCars: Node3D
-## The music (RideMusic). A tune carried back from the ride takes its place.
+## The music (RideMusic). It plays on from the ride and into the next.
 @export var nodMusic: RideMusic
 ## How hushed the music is behind the title menu (0 to 1).
 @export_range(0.0, 1.0) var fltMenuHush: float = 0.3
@@ -118,9 +118,7 @@ func _ready() -> void:
 	mshTree = SnowyTree.for_season(GameSettings.enmSeason)
 	if matBallast is StandardMaterial3D:
 		(matBallast as StandardMaterial3D).albedo_color = Seasons.look(GameSettings.enmSeason).ballast
-	nodMusic = RideMusic.take_carried(nodMusic)
 	if nodMusic != null:
-		nodMusic.carry_on()
 		nodMusic.fltSpeed = 0.0
 		nodMusic.fltOpenness = 0.3
 		nodMusic.play_seed(GameSettings.intWorldSeed)
@@ -187,8 +185,6 @@ func _make_menus() -> void:
 			_place_train())
 	_nodNew.season_changed.connect(func() -> void:
 		bolPickNew = true
-		if nodMusic != null:
-			nodMusic.carry()
 		get_tree().reload_current_scene())
 	_nodTitle.visible = not bolPickNew
 	if not bolPickNew and TitleStart.is_choosing():
@@ -213,8 +209,6 @@ func _leave_new() -> void:
 		GameSettings.bolFreeRide = bolPicked
 		_show_new(false)
 		return
-	if nodMusic != null:
-		nodMusic.carry()
 	TitleStart.go(get_tree())
 
 
@@ -574,6 +568,4 @@ func _on_drive() -> void:
 	if _intTask >= 0:
 		WorkerThreadPool.wait_for_task_completion(_intTask)
 		_intTask = -1
-	if nodMusic != null:
-		nodMusic.carry() # The tune plays on into the ride.
 	get_tree().change_scene_to_file(TitleStart.STR_RIDE)

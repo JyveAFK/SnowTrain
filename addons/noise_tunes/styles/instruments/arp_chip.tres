@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_ajyl8"]
+
+[resource]
+script = ExtResource("1_ajyl8")
+strName = "Arp Chip"
+fltGain = 0.28
+fltSaw = 0.0
+fltPulse = 1.0
+fltPulseWidth = 0.25
+fltCutoffHz = 11700.0
+fltDecay = 0.22
+fltSustain = 0.0
+fltSeconds = 0.4
+intBits = 8
+fltRate = 0.6

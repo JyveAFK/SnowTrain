@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="NtStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_nrb85"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/keys_lobby.tres" id="2_gnl7e"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_round.tres" id="3_siex4"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bell_jingle.tres" id="4_4byeg"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_soft_choir.tres" id="5_cs15s"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hat_brush.tres" id="6_5gpap"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/hum_building.tres" id="7_dcfmf"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/kick_soft.tres" id="8_dh4ip"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/finger_snap.tres" id="9_g5i1i"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_style.gd" id="10_dwg02"]
+
+[resource]
+script = ExtResource("10_dwg02")
+strName = "Corpo Lobby"
+vc2Bpm = Vector2(80, 92)
+fltSwing = 0.2
+strForm = PackedStringArray("Intro V pb", "Intro C pbl", "Verse V dbpa", "Verse V dbpa", "Verse V dbpal", "Verse V dbpal", "Chorus C dbpal", "Chorus C dbpal", "Break B bpa", "Break B bpal", "Verse2 V dbpal", "Chorus2 C dbpah", "Chorus2 C dbpah", "Outro V bpa", "Outro C bph")
+strIntros = PackedStringArray("V pb, C pbl", "C pbl", "V pb", "")
+fltBridge = 0.6
+strScales = PackedStringArray("0 2 4 5 7 8 11")
+strVerseChords = PackedStringArray("0 2 0 4", "0 0 2 3", "0 4 2 5")
+strChorusChords = PackedStringArray("0 2 3 4")
+strBridgeChords = PackedStringArray("2 4 3 3", "0 5 0 4")
+bolSevenths = true
+arrBass = Array[ExtResource("1_nrb85")]([ExtResource("3_siex4")])
+arrPad = Array[ExtResource("1_nrb85")]([ExtResource("5_cs15s")])
+arrArp = Array[ExtResource("1_nrb85")]([ExtResource("2_gnl7e")])
+arrLead = Array[ExtResource("1_nrb85")]([ExtResource("4_4byeg")])
+arrBell = Array[ExtResource("1_nrb85")]([ExtResource("2_gnl7e")])
+resKick = ExtResource("8_dh4ip")
+resSnare = ExtResource("9_g5i1i")
+resHat = ExtResource("6_5gpap")
+resCrash = ExtResource("6_5gpap")
+strVerseDrums = PackedStringArray("X.......x.......|....x.......x...|x.o.x.oox.o.x.o.", "X.....o.x.......|....x.......x...|..x...x...x...x.")
+strChorusDrums = PackedStringArray("X.....o.x.....o.|....x.......x..o|x.oox.oox.oox.oo", "X.......x.o.....|....x.......x...|x.o.x.o.x.o.x.oo")
+strVerseBass = PackedStringArray("r-----5-R-----n-", "r-------5---r-n-")
+strChorusBass = PackedStringArray("r-----r-5---R-n-", "r---5---R---5-n-")
+strVerseArps = PackedStringArray("0...3.2...4.1...", "..1.2.3...2.1...")
+strChorusArps = PackedStringArray("0.2.3.4.5.4.3.2.", "0..3..2..4..3..5")
+strPadRhythms = PackedStringArray("x---------------")
+strLeadRhythms = PackedStringArray("x---x-x---------", "..x-x---x-------", "x-----x-x-x-----")
+strLeadEndings = PackedStringArray("x---x-----------", "x---------......")
+strMotif = PackedStringArray("0---2-4---6-----", "4---2-1---2-----", "3---5-7---5-----", "4---3-1---......", "0---2-4---6-----", "4---2-1---2-----", "3---5-7---5-----", "4---6---4-----..")
+fltSourCents = -28.0
+resHum = ExtResource("7_dcfmf")
+fltGloomDrumsDb = -4.0
+strGloomDrums = PackedStringArray("X...............|............o...|..o...o...o...o.")
+strCalmVerseChords = PackedStringArray()
+strCalmChorusChords = PackedStringArray()
+fltPadDb = 1.0
+fltPump = 0.1
+fltReverb = 0.45

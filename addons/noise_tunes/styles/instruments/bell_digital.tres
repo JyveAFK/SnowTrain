@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_jfox6"]
+
+[resource]
+script = ExtResource("1_jfox6")
+strName = "Bell Digital"
+fltGain = 0.22
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 3.5
+fltFmDepth = 2.6
+fltFmDecay = 0.9
+fltCutoffHz = 7000.0
+fltKeyFollow = 0.2
+fltDecay = 2.2
+fltSustain = 0.0
+fltRelease = 0.8
+fltSeconds = 2.4

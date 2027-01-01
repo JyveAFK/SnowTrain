@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Snare Brush"
+fltGain = 0.3
+fltTone = 0.25
+fltToneFromHz = 230.0
+fltToneToHz = 180.0
+fltToneDecay = 0.07
+fltNoise = 1.0
+fltNoiseDecay = 0.16
+fltNoiseLowHz = 1300.0
+fltNoiseHighHz = 7500.0
+fltSeconds = 0.22

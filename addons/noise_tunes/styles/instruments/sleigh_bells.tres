@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Sleigh Bells"
+fltGain = 0.13
+fltNoise = 0.25
+fltNoiseDecay = 0.1
+fltNoiseLowHz = 6000.0
+fltNoiseHighHz = 13000.0
+fltMetal = 1.0
+fltMetalHz = 2350.0
+fltMetalDecay = 0.22
+fltSeconds = 0.3

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_yvb11"]
+
+[resource]
+script = ExtResource("1_yvb11")
+strName = "Hat Open"
+fltGain = 0.32
+fltNoise = 0.4
+fltNoiseDecay = 0.28
+fltNoiseLowHz = 6000.0
+fltNoiseHighHz = 15000.0
+fltMetal = 1.0
+fltMetalDecay = 0.3
+fltSeconds = 0.32

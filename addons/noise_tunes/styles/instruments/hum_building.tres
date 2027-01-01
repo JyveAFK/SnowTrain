@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_4ii1q"]
+
+[resource]
+script = ExtResource("1_4ii1q")
+strName = "Hum Building"
+fltGain = 0.13
+fltSaw = 0.25
+fltPulse = 0.2
+fltSine = 1.0
+intUnison = 2
+fltDetune = 22.0
+fltCutoffHz = 260.0
+fltResonance = 0.3
+fltAttack = 0.25
+fltRelease = 0.5
+fltSeconds = 3.8
+bolLoop = true

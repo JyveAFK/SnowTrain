@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Lead Marimba"
+fltGain = 0.4
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 4.0
+fltFmDepth = 0.9
+fltFmDecay = 0.08
+fltCutoffHz = 5000.0
+fltAttack = 0.004
+fltDecay = 1.1
+fltSustain = 0.0
+fltRelease = 0.4
+fltSeconds = 1.4

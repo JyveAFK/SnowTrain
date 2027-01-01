@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_v23ln"]
+
+[resource]
+script = ExtResource("1_v23ln")
+strName = "Drum Tribal"
+fltGain = 0.46
+fltTone = 1.0
+fltToneFromHz = 210.0
+fltToneToHz = 92.0
+fltToneFall = 0.04
+fltToneDecay = 0.34
+fltNoise = 0.4
+fltNoiseDecay = 0.03
+fltNoiseLowHz = 300.0
+fltNoiseHighHz = 4000.0
+fltClick = 0.3
+fltDrive = 2.6
+fltSeconds = 0.42

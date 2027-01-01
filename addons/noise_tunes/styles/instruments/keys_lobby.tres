@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_ktlsw"]
+
+[resource]
+script = ExtResource("1_ktlsw")
+strName = "Keys Lobby"
+fltGain = 0.26
+fltSaw = 0.0
+fltTriangle = 0.12
+fltSine = 1.0
+fltFmRatio = 1.0
+fltFmDepth = 2.0
+fltFmDecay = 1.1
+fltCutoffHz = 5200.0
+fltDecay = 3.2
+fltSustain = 0.0
+fltRelease = 0.5
+fltSeconds = 3.4

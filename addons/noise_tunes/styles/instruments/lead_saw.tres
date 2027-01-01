@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_mii6b"]
+
+[resource]
+script = ExtResource("1_mii6b")
+strName = "Lead Saw"
+fltGain = 0.27
+intUnison = 3
+fltDetune = 14.0
+fltCutoffHz = 4400.0
+fltResonance = 0.2
+fltFilterEnv = 1.2
+fltFilterDecay = 0.5
+fltFilterSustain = 0.4
+fltAttack = 0.012
+fltDecay = 0.6
+fltSustain = 0.75
+fltRelease = 0.18
+fltSeconds = 2.6
+bolLoop = true

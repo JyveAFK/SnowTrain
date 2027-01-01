@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_3swnh"]
+
+[resource]
+script = ExtResource("1_3swnh")
+strName = "Arp Square"
+fltGain = 0.33
+fltSaw = 0.0
+fltPulse = 1.0
+fltCutoffHz = 1620.0
+fltResonance = 0.3
+fltFilterEnv = 2.4
+fltFilterDecay = 0.2
+fltDecay = 0.32
+fltSustain = 0.0
+fltSeconds = 0.6

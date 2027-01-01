@@ -290,13 +290,16 @@ The pause screen has a **scoreboard** on the right: km along the line, the track
 the snow line, passengers carried, parcels delivered, distance driven, stations called at
 and missed, and what's aboard.
 
-**Music:** SolarPunk Glider's synthesised music (`game/music/ride_music.gd`, `RideMusic`; no
-audio files). Each seed has its own tune (key, mode, tempo, chords, lead instrument). It
-starts on the title screen and carries on into the ride without starting again (and back).
-The faster the train goes the more often phrases come; tunnels muffle it and a bell rings
-coming out; at every station stop it settles home on the key's chord, and picks up again as
-you pull away; behind the pause menu it is muffled. Options: Master volume, Music volume and
-Instrument (By seed or one of five). `tools/music_check.gd` checks it headless.
+**Music:** made while the game runs by [NoiseTunes](https://github.com/JyveAFK/NoiseTunes)
+(`addons/noise_tunes`), told what to play by `RideMusic` (`game/music/ride_music.gd`); no audio files.
+On the move it is a music box, a soft pad and a tune on felt piano or celeste. Each seed has its own, which starts on
+the title screen and carries on into the ride without starting again (and back), and each leg after a
+station has another. More of it joins in as the train goes faster; tunnels and the pause menu muffle it, and a
+bell rings coming out of a tunnel. Every station has a cheerful tune of its own, made from its name, so it is the same
+at each visit. The guard's whistle blows over each change; without arrival scenes it blows too. The next tune is
+made ahead of time, so the change takes under a second. Options: Master volume, Music
+volume (not the whistle) and Instrument, what plays the tune on the move (By seed or one of six).
+`tools/music_check.gd` checks it headless.
 
 **Camera:** **C** cycles the views: chase (behind and above) -> front of the train looking
 ahead -> back of the train looking back -> free flight -> chase. In the chase view, hold the
@@ -470,7 +473,7 @@ Every node is its own node in the scene, to adjust in the editor:
 | `HUD/Lower` | The lower HUD, hidden with Tab: `JourneyPanel` (the card at the bottom: next stop and its platform, stopping help, who's getting on and off, what's aboard, `game/ui/journey_panel.gd`), `Dials`, `Throttle` and `Reverser` (`game/cab/`). |
 | `HUD/Top/RouteMap` | The route map strip (`game/ui/route_map_card.gd`), M shows / hides it. |
 | `HUD/Buttons` | The corner buttons (`game/ui/hud_buttons.gd`): pause, HUD, camera. |
-| `Music` | The music (`game/music/ride_music.gd`): instrument levels, how often phrases come, the bell's gap, how muffled tunnels are. Swapped for the tune carried on from the title screen. |
+| `Music` | The music (`game/music/ride_music.gd`): how loud it, the whistle and the bell are, how much of it plays standing still, the bell's gap. The player itself stays at the tree's root through every scene. |
 | `Arrival` | The station arrival scene (`game/arrival/arrival_scene.gd`): walking pace, gap between people, whistle time, longest it may run, how long it waits with Return to engine ticked, how long each view stays. Untick `bolEnabled` (or the option) for quick calls. |
 | `PlatformCamera` | The Camera3D the arrival scene uses; its fov and range are yours to set. |
 | `HUD/Popups` | `CabPopupRack` (`game/cab/cab_popup_rack.gd`): cab controls that only show when needed slide in above the reverser, stacked up the right edge. `Points` (`PointsControl`) is the first; a new one (refuelling, say) extends `CabPopup`, overrides `is_needed()` and goes under it. |

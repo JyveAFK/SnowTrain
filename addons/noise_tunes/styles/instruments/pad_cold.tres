@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_w830n"]
+
+[resource]
+script = ExtResource("1_w830n")
+strName = "Pad Cold"
+fltGain = 0.18
+fltSaw = 0.4
+fltPulse = 0.7
+intUnison = 3
+fltDetune = 18.0
+fltPulseWidth = 0.4
+fltPulseMove = 0.2
+fltPulseMoveHz = 0.55
+fltCutoffHz = 2310.0
+fltFilterEnv = 0.6
+fltFilterAttack = 0.8
+fltFilterDecay = 2.0
+fltFilterSustain = 0.5
+fltAttack = 0.35
+fltRelease = 0.9
+fltSeconds = 3.8
+bolLoop = true

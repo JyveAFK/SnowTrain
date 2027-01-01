@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_qxg4y"]
+
+[resource]
+script = ExtResource("1_qxg4y")
+strName = "Bell Jingle"
+fltGain = 0.24
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 4.0
+fltFmDepth = 0.9
+fltFmDecay = 0.5
+fltCutoffHz = 8000.0
+fltDecay = 1.8
+fltSustain = 0.0
+fltRelease = 0.8
+fltSeconds = 2.0

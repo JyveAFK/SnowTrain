@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_3sdxo"]
+
+[resource]
+script = ExtResource("1_3sdxo")
+strName = "Arp Crystal"
+fltGain = 0.3
+fltSaw = 0.0
+fltTriangle = 0.2
+fltSine = 1.0
+fltFmRatio = 4.0
+fltFmDepth = 1.6
+fltFmDecay = 0.3
+fltCutoffHz = 9000.0
+fltDecay = 1.1
+fltSustain = 0.0
+fltSeconds = 1.3

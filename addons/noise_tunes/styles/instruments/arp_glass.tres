@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_iwdjp"]
+
+[resource]
+script = ExtResource("1_iwdjp")
+strName = "Arp Glass"
+fltGain = 0.33
+fltSaw = 0.0
+fltSine = 1.0
+fltFmRatio = 3.0
+fltFmDepth = 2.0
+fltFmDecay = 0.25
+fltCutoffHz = 11700.0
+fltDecay = 0.7
+fltSustain = 0.0

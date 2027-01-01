@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Wood Block"
+fltGain = 0.26
+fltTone = 1.0
+fltToneFromHz = 860.0
+fltToneToHz = 780.0
+fltToneFall = 0.01
+fltToneDecay = 0.07
+fltClick = 0.15
+fltSeconds = 0.12

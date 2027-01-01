@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_5opht"]
+
+[resource]
+script = ExtResource("1_5opht")
+strName = "Pad Glass"
+fltGain = 0.17
+fltSaw = 0.25
+fltTriangle = 0.3
+fltSine = 0.8
+intUnison = 3
+fltDetune = 14.0
+fltFmRatio = 2.0
+fltFmDepth = 1.2
+fltFmDecay = 2.5
+fltCutoffHz = 4620.0
+fltAttack = 0.12
+fltRelease = 1.0
+fltSeconds = 3.6
+bolLoop = true

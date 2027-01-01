@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_m3w56"]
+
+[resource]
+script = ExtResource("1_m3w56")
+strName = "Kick Hard"
+fltGain = 0.56
+fltTone = 1.0
+fltToneFromHz = 320.0
+fltToneFall = 0.022
+fltToneDecay = 0.3
+fltClick = 0.6
+fltDrive = 3.2
+fltSeconds = 0.36

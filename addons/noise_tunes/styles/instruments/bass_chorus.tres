@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_3cq3b"]
+
+[resource]
+script = ExtResource("1_3cq3b")
+strName = "Bass Chorus"
+fltGain = 0.39
+fltSaw = 0.5
+fltPulse = 0.5
+intUnison = 2
+fltDetune = 14.0
+fltPulseWidth = 0.35
+fltCutoffHz = 780.0
+fltResonance = 0.1
+fltFilterEnv = 2.2
+fltFilterDecay = 0.3
+fltFilterSustain = 0.25
+fltDecay = 0.9
+fltSustain = 0.4
+fltRelease = 0.07
+fltSeconds = 1.8

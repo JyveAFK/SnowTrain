@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Lead Celeste"
+fltGain = 0.34
+fltSaw = 0.0
+fltTriangle = 0.1
+fltSine = 1.0
+fltFmRatio = 4.0
+fltFmDepth = 0.7
+fltFmDecay = 0.25
+fltCutoffHz = 7000.0
+fltDecay = 2.2
+fltSustain = 0.0
+fltRelease = 0.8
+fltSeconds = 2.6

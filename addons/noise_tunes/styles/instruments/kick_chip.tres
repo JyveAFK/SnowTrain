@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_4lyjc"]
+
+[resource]
+script = ExtResource("1_4lyjc")
+strName = "Kick Chip"
+fltGain = 0.5
+fltTone = 1.0
+fltToneFromHz = 420.0
+fltToneToHz = 55.0
+fltDrive = 3.5
+fltSeconds = 0.24
+intBits = 6

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="NtAmbience" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_ambience.gd" id="a"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_ambience_layer.gd" id="l"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/bass_deep.tres" id="i0"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/instruments/pad_crypt_choir.tres" id="i1"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("l")
+resPatch = ExtResource("i0")
+strNotes = "0 7"
+fltDb = 0.0
+fltStretch = 20.0
+fltSeconds = 37.0
+fltLowpassHz = 700.0
+intBlur = 0
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("l")
+resPatch = ExtResource("i1")
+strNotes = "7 12"
+fltDb = -6.0
+fltStretch = 40.0
+fltSeconds = 43.0
+fltLowpassHz = 900.0
+intBlur = 4
+
+[resource]
+script = ExtResource("a")
+strName = "Sewers"
+arrLayers = Array[ExtResource("l")]([SubResource("s0"), SubResource("s1")])

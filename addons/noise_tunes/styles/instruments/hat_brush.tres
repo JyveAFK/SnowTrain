@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_6pfud"]
+
+[resource]
+script = ExtResource("1_6pfud")
+strName = "Hat Brush"
+fltGain = 0.26
+fltNoise = 1.0
+fltNoiseDecay = 0.11
+fltNoiseLowHz = 3500.0
+fltNoiseHighHz = 12000.0
+fltSeconds = 0.14

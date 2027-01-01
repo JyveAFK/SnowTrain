@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_3s8om"]
+
+[resource]
+script = ExtResource("1_3s8om")
+strName = "Pad Strings"
+fltGain = 0.17
+intUnison = 5
+fltDetune = 26.0
+fltCutoffHz = 3150.0
+fltKeyFollow = 0.3
+fltFilterEnv = 1.0
+fltFilterAttack = 0.5
+fltFilterDecay = 1.2
+fltFilterSustain = 0.5
+fltAttack = 0.22
+fltRelease = 0.6
+fltSeconds = 3.6
+bolLoop = true

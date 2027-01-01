@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_vjoac"]
+
+[resource]
+script = ExtResource("1_vjoac")
+strName = "Drum Frame"
+fltGain = 0.44
+fltTone = 1.0
+fltToneFromHz = 190.0
+fltToneToHz = 120.0
+fltToneDecay = 0.22
+fltNoise = 0.5
+fltNoiseDecay = 0.06
+fltNoiseLowHz = 1500.0
+fltNoiseHighHz = 7000.0
+fltSeconds = 0.3

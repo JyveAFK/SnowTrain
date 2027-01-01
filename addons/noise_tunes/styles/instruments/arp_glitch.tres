@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_jojgv"]
+
+[resource]
+script = ExtResource("1_jojgv")
+strName = "Arp Glitch"
+fltGain = 0.45
+fltSaw = 0.0
+fltPulse = 1.0
+fltNoise = 0.08
+fltPulseWidth = 0.2
+fltCutoffHz = 7000.0
+fltDecay = 0.16
+fltSustain = 0.0
+fltSeconds = 0.3
+intBits = 5
+fltRate = 0.5

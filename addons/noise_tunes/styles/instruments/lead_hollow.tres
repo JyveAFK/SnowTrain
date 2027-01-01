@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1_cqv4c"]
+
+[resource]
+script = ExtResource("1_cqv4c")
+strName = "Lead Hollow"
+fltGain = 0.25
+fltSaw = 0.0
+fltPulse = 1.0
+intUnison = 2
+fltDetune = 8.0
+fltPulseMove = 0.12
+fltPulseMoveHz = 0.7
+fltCutoffHz = 3600.0
+fltFilterEnv = 0.8
+fltFilterDecay = 0.6
+fltFilterSustain = 0.5
+fltAttack = 0.02
+fltSustain = 0.8
+fltRelease = 0.22
+fltSeconds = 2.8
+bolLoop = true

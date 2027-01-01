@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NtDrumPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_drum_patch.gd" id="1_hltot"]
+
+[resource]
+script = ExtResource("1_hltot")
+strName = "Clap"
+fltGain = 0.3
+fltNoise = 1.0
+fltNoiseDecay = 0.16
+fltNoiseLowHz = 900.0
+fltNoiseHighHz = 5500.0
+intBursts = 4
+fltDrive = 1.6
+fltSeconds = 0.3
